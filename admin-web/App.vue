@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
+import Workspace from "./Workspace.vue";
+const workspace = ref<InstanceType<typeof Workspace>>();
 import { request, ApiError } from "./api";
 const username = ref(""),
   password = ref(""),
@@ -7,6 +9,7 @@ const username = ref(""),
   error = ref(""),
   busy = ref(true);
 async function session(action: "check" | "login" | "logout") {
+  if (action === "logout" && !workspace.value?.leave()) return;
   busy.value = true;
   error.value = "";
   try {
@@ -60,4 +63,5 @@ onMounted(() => session("check"));
       {{ busy ? "请稍候" : "登录" }}
     </button>
   </form>
+  <Workspace v-else ref="workspace" :inert="busy" />
 </template>

@@ -1,0 +1,457 @@
+<script setup lang="ts">
+import { ref, computed, onMounted, onUnmounted } from "vue";
+import type { components } from "../generated/api";
+import { request, ApiError } from "./api";
+type S = components["schemas"];
+type Cat = S["AdminCat"];
+type Page = {
+  items: {
+    id: string;
+    name: string;
+    status: Cat["status"];
+    hasDraft: boolean;
+  }[];
+  hasMore: boolean;
+};
+const base = "/admin/cats";
+const labels = { draft: "未发布", published: "已发布", unpublished: "已下架" };
+const page = ref<Page>(),
+  offset = ref(0),
+  config = ref<S["Config"]>(),
+  cat = ref<Cat>(),
+  form = ref<S["Draft"]>();
+const busy = ref(false),
+  message = ref(""),
+  error = ref(""),
+  preview = ref<HTMLDialogElement>(),
+  baseline = ref("");
+const aliases = ref("");
+const snapshot = () => JSON.stringify([form.value, aliases.value]);
+const dirty = computed(() => !!form.value && snapshot() !== baseline.value);
+const campus = computed(
+  () => config.value?.campuses.find((c) => c.id === form.value?.campusId)?.name,
+);
+const coat = computed(
+  () =>
+    config.value?.coatColors.find((c) => c.code === form.value?.coatColor)
+      ?.label,
+);
+const ready = computed(
+  () =>
+    !!(
+      form.value?.name.trim() &&
+      campus.value &&
+      coat.value &&
+      form.value.photoIds.length
+    ),
+);
+const image = (id: string, size = "card") =>
+  "/api/v1/admin/media/" + id + "/" + size;
+function leave() {
+  return !busy.value && (!dirty.value || confirm("放弃尚未保存的修改？"));
+}
+defineExpose({ leave });
+function guard(e: BeforeUnloadEvent) {
+  if (dirty.value || busy.value) e.preventDefault();
+}
+async function run(task: () => Promise<void>) {
+  if (busy.value) return;
+  busy.value = true;
+  message.value = "";
+  error.value = "";
+  try {
+    await task();
+  } catch (e) {
+    error.value =
+      e instanceof ApiError ? e.message : "连接失败，请检查网络后重试";
+  } finally {
+    busy.value = false;
+  }
+}
+function show(c: Cat) {
+  cat.value = c;
+  const d = c.draft ?? c.published!;
+  form.value = {
+    name: d.name,
+    aliases: [...d.aliases],
+    campusId: d.campusId,
+    coatColor: d.coatColor,
+    marks: d.marks,
+    bio: d.bio,
+    photoIds: [...d.photoIds],
+  };
+  aliases.value = d.aliases.join("\n");
+  baseline.value = snapshot();
+  history.replaceState(null, "", "?id=" + c.id);
+}
+async function list(start = 0) {
+  page.value = await request<Page>(base + "?offset=" + start);
+  offset.value = start;
+}
+function open(id?: string) {
+  if (!leave()) return;
+  run(async () => {
+    show(
+      id
+        ? await request<Cat>(base + "/" + id)
+        : await request<Cat>(base, "POST"),
+    );
+    if (!id) await list();
+  });
+}
+function initialize() {
+  return run(async () => {
+    config.value = await request<S["Config"]>("/config");
+    await list();
+    const id = new URLSearchParams(location.search).get("id");
+    if (id && /^[a-f0-9-]{36}$/i.test(id))
+      show(await request<Cat>(base + "/" + id));
+  });
+}
+onMounted(() => {
+  window.addEventListener("beforeunload", guard);
+  initialize();
+});
+onUnmounted(() => window.removeEventListener("beforeunload", guard));
+
+function upload(event: Event) {
+  const el = event.target as HTMLInputElement,
+    file = el.files?.[0];
+  el.value = "";
+  if (!file) return;
+  run(async () => {
+    if (file.size > 10485760)
+      throw new ApiError(413, "请选择不超过 10 MiB 的照片");
+    const body = new FormData();
+    body.append("file", file);
+    const { id } = await request<{ id: string }>("/admin/media", "POST", body);
+    form.value!.photoIds.push(id);
+  });
+}
+function change(action: "draft" | "publish" | "unpublish") {
+  if (!cat.value || !form.value) return;
+  if (
+    action === "unpublish" &&
+    !confirm("下架后，访客将无法打开此档案。确定下架？")
+  )
+    return;
+  preview.value?.close();
+  run(async () => {
+    const current = cat.value!;
+    const draft =
+      action === "draft"
+        ? {
+            ...form.value,
+            aliases: aliases.value
+              .split("\n")
+              .map((s) => s.trim())
+              .filter(Boolean),
+          }
+        : undefined;
+    show(
+      await request<Cat>(
+        base + "/" + current.id + "/" + action,
+        action === "draft" ? "PUT" : "POST",
+        { expectedVersion: current.version, draft },
+      ),
+    );
+    message.value = {
+      draft: "草稿已保存",
+      publish: "档案已发布",
+      unpublish: "档案已下架",
+    }[action];
+    await list();
+  });
+}
+</script>
+<template>
+  <main>
+    <aside class="panel">
+      <div class="row">
+        <h2>档案</h2>
+        <button class="primary" :disabled="busy || !page" @click="open()">
+          新建档案
+        </button>
+      </div>
+      <button v-if="!page && !busy" @click="initialize">重新连接</button>
+      <button
+        v-for="item in page?.items"
+        class="item"
+        :aria-current="item.id === cat?.id"
+        :disabled="busy"
+        @click="open(item.id)"
+      >
+        <strong>{{ item.name || "未命名" }}</strong><small
+          >{{ labels[item.status]
+          }}{{
+            item.status === "published" && item.hasDraft ? " · 有草稿" : ""
+          }}
+          · {{ item.id.slice(-6) }}</small
+        >
+      </button>
+      <div class="row" v-if="offset || page?.hasMore">
+        <button
+          :disabled="busy || !offset"
+          @click="run(() => list(offset - 20))"
+        >
+          上一页</button
+        ><button
+          :disabled="busy || !page?.hasMore"
+          @click="run(() => list(offset + 20))"
+        >
+          下一页
+        </button>
+      </div>
+    </aside>
+    <section class="panel">
+      <h1 v-if="!cat">
+        {{
+          busy
+            ? "正在读取…"
+            : page?.items.length
+              ? "选择一份档案"
+              : "新建第一份档案"
+        }}
+      </h1>
+      <template v-if="cat && form">
+        <div class="row">
+          <h1>编辑档案</h1>
+          <span
+            >{{ labels[cat.status] }} · v{{ cat.version
+            }}{{ dirty ? " · 未保存" : cat.draft ? " · 有草稿" : "" }}</span
+          >
+        </div>
+        <small
+          >档案 ID　<code>{{ cat.id }}</code></small
+        >
+        <fieldset :disabled="busy">
+          <label
+            >主名<input v-model="form.name" placeholder="最多 40 字"
+          /></label>
+          <div class="pair">
+            <label
+              >校区<select v-model="form.campusId">
+                <option :value="null">请选择</option>
+                <option v-for="c in config?.campuses" :value="c.id">
+                  {{ c.name }}
+                </option>
+              </select></label
+            >
+            <label
+              >花色<select v-model="form.coatColor">
+                <option :value="null">请选择</option>
+                <option v-for="c in config?.coatColors" :value="c.code">
+                  {{ c.label }}
+                </option>
+              </select></label
+            >
+          </div>
+          <div class="photos">
+            <div v-for="(id, i) in form.photoIds" :key="id">
+              <img :src="image(id)" :alt="'照片 ' + (i + 1)" />
+              <button
+                v-if="i"
+                @click="form.photoIds.unshift(...form.photoIds.splice(i, 1))"
+              >
+                设封面</button
+              ><small v-else>封面　</small>
+              <button @click="form.photoIds.splice(i, 1)">移除</button>
+            </div>
+          </div>
+          <label v-if="form.photoIds.length < 12"
+            >上传照片<input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              @change="upload"
+            /><small
+              >首张为封面 · 每张最多 10 MiB · 上传失败可重新选择</small
+            ></label
+          >
+          <label
+            >别名<textarea
+              rows="2"
+              placeholder="每行一个，最多 12 个"
+              v-model="aliases"
+            />
+          </label>
+          <label>辨认特征<input v-model="form.marks" /></label>
+          <label
+            >简介<textarea
+              rows="4"
+              placeholder="最多 2000 字，请勿填写具体位置"
+              v-model="form.bio"
+            />
+          </label>
+          <small>发布前请填好主名、校区和花色，上传封面并保存草稿。</small>
+          <div class="actions">
+            <button
+              v-if="cat.published"
+              :disabled="dirty"
+              @click="change('unpublish')"
+            >
+              下架
+            </button>
+            <button @click="open(cat.id)">重新读取</button>
+            <button :disabled="!dirty" @click="change('draft')">
+              保存草稿
+            </button>
+            <button
+              class="primary"
+              :disabled="dirty || !cat.draft || !ready"
+              @click="preview?.showModal()"
+            >
+              预览发布
+            </button>
+          </div>
+        </fieldset>
+        <dialog ref="preview">
+          <h2>发布预览 · v{{ cat.version }}</h2>
+          <img
+            v-for="id in form.photoIds"
+            :src="image(id, 'detail')"
+            alt="档案照片"
+          />
+          <h1>{{ form.name }}</h1>
+          <p>{{ campus }} · {{ coat }}</p>
+          <p>{{ form.aliases.join("、") }}</p>
+          <p>{{ form.marks }}</p>
+          <p>{{ form.bio }}</p>
+          <p>请确认照片已获授权，文字和照片未暴露具体位置。</p>
+          <div class="actions">
+            <button @click="preview?.close()">返回编辑</button
+            ><button class="primary" @click="change('publish')">
+              确认发布
+            </button>
+          </div>
+        </dialog>
+      </template>
+      <p v-if="error" role="alert">{{ error }}</p>
+      <p role="status">{{ busy ? "处理中…" : message }}</p>
+    </section>
+  </main>
+</template>
+<style scoped>
+main {
+  margin: 30px auto;
+  width: min(92%, 1100px);
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+aside,
+section,
+dialog {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+aside {
+  display: grid;
+  gap: 12px;
+  max-height: 80vh;
+  overflow: auto;
+}
+.item {
+  text-align: left;
+  white-space: normal;
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.item[aria-current="true"] {
+  background: #eef5f1;
+  border-color: #236552;
+}
+small {
+  color: #51665b;
+}
+fieldset {
+  margin: 20px 0 0;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+}
+input,
+select,
+textarea {
+  min-width: 0;
+}
+textarea {
+  resize: vertical;
+}
+.row,
+.actions,
+.photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.row {
+  justify-content: space-between;
+}
+.actions {
+  justify-content: flex-end;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.photos:empty {
+  display: none;
+}
+.photos img {
+  display: block;
+  width: 145px;
+  height: 110px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.photos button {
+  padding: 4px 8px;
+  font-size: 14px;
+  margin-top: 6px;
+}
+dialog {
+  width: min(92%, 480px);
+  border: none;
+  border-radius: 16px;
+  padding: 24px;
+  color: inherit;
+}
+dialog::backdrop {
+  background: #16272099;
+}
+dialog img {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  object-fit: contain;
+  margin: 14px 0;
+}
+dialog p {
+  white-space: pre-wrap;
+  margin-bottom: 12px;
+}
+[role="status"],
+[role="alert"] {
+  position: sticky;
+  bottom: 0;
+}
+[role="status"]:not(:empty) {
+  padding: 12px;
+  color: #236552;
+  background: #eef5f1;
+}
+@media (max-width: 760px) {
+  main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  aside {
+    max-height: 32vh;
+  }
+}
+</style>

@@ -9,7 +9,8 @@
   "scripts": {
     "format:check": "prettier --check README.md docs/*.md docs/*.json scripts package.json global.json",
     "check": "npm run format:check && node scripts/check.mjs",
-    "build:admin": "vue-tsc -p admin-web --noEmit && vite build admin-web"
+    "build:admin": "npm run types && vue-tsc -p admin-web --noEmit && vite build admin-web",
+    "types": "openapi-typescript docs/openapi.json -o generated/api.d.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
