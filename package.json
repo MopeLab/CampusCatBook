@@ -8,13 +8,19 @@
   },
   "scripts": {
     "format:check": "prettier --check README.md docs/*.md docs/*.json scripts package.json global.json",
-    "check": "npm run format:check && node scripts/check.mjs"
+    "check": "npm run format:check && node scripts/check.mjs",
+    "build:admin": "vue-tsc -p admin-web --noEmit && vite build admin-web"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@vitejs/plugin-vue": "6.1.1",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "openapi-typescript": "7.13.0",
     "prettier": "3.10.2",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vite": "8.4.1",
+    "vue": "3.5.47",
+    "vue-tsc": "3.3.14"
   }
 }

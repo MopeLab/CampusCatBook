@@ -12,7 +12,14 @@ builder.Services.AddDbContext<Store>((services, options) =>
     options.UseNpgsql(connection.ConnectionString);
 });
 builder.Services.AddSingleton<Storage>();
+Auth.Configure(builder.Services);
 var app = builder.Build();
+if (command == "init-admin")
+{
+    await Auth.Bootstrap(app.Services);
+    return;
+}
+var admin = Auth.Map(app);
 if (command == "migrate")
 {
     using var scope = app.Services.CreateScope();
