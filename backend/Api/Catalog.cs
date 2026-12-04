@@ -32,6 +32,7 @@ public static partial class Catalog
 
     public static void Map(WebApplication app, RouteGroupBuilder admin)
     {
+        MapPublication(app, admin);
         app.MapGet("/api/v1/config", Config);
         admin.MapPost("/cats", async (Store db, HttpContext ctx) =>
         {

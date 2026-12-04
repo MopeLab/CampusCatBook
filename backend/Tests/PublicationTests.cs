@@ -1,0 +1,70 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
+using System.Net;
+using System.Net.Http.Json;
+using Xunit;
+
+public partial class Flow
+{
+    static async Task<AdminCat> Result(Task<HttpResponseMessage> task) =>
+        (await (await task).EnsureSuccessStatusCode().Content.ReadFromJsonAsync<AdminCat>())!;
+    Task<HttpResponseMessage> Change(AdminCat c, string action = "publish") =>
+        client.PostAsJsonAsync(Admin + "/cats/" + c.Id + "/" + action, new Transition(c.Version));
+
+    [Fact]
+    public async Task PublishRollbackWithdrawAndRepublish()
+    {
+        await SignIn();
+        using var guest = Client();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Store>();
+        var cat = await NewCat();
+        string path = "/api/v1/cats/" + cat.Id;
+        string Image(Guid id) => "/api/v1/media/" + id + "/detail";
+        async Task Hidden(string url)
+        {
+            var response = await guest.GetAsync(url);
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            Assert.True(response.Headers.CacheControl!.NoStore);
+        }
+        await Hidden(path);
+        var a = await Photo();
+        var b = await Photo();
+        var campus = await db.Campuses.SingleAsync();
+        var d = cat.Draft! with { Name = "团子", CampusId = campus.Id, CoatColor = "unknown" };
+        cat = await Result(Save(cat, d));
+        Assert.Equal(HttpStatusCode.BadRequest, (await Change(cat)).StatusCode);
+        cat = await Result(Save(cat, d with { PhotoIds = [a] }));
+        var preview = cat;
+        cat = await Result(Change(cat));
+        Assert.Equal(HttpStatusCode.Conflict, (await Change(preview)).StatusCode);
+        var first = (await guest.GetFromJsonAsync<Detail>(path))!;
+        Assert.Equal(a, first.CoverId);
+        var west = new Campus(Guid.NewGuid(), "西", "西", true, 1);
+        db.Add(west);
+        await db.SaveChangesAsync();
+        cat = await Result(Save(cat, d with { Name = "豆包", CampusId = west.Id, PhotoIds = [b] }));
+        await Hidden(Image(b));
+        Assert.Equal("团子", (await guest.GetFromJsonAsync<Detail>(path))!.Name);
+        // Force the final audit insert to fail after the previous revision was deactivated.
+        var conflict = new Audit(Guid.NewGuid(), cat.Id, Guid.NewGuid(), "test", cat.Version + 1, DateTime.UtcNow);
+        db.Add(conflict);
+        await db.SaveChangesAsync();
+        Assert.Equal(HttpStatusCode.InternalServerError, (await Change(cat)).StatusCode);
+        Assert.Equal(campus.Id, (await guest.GetFromJsonAsync<Detail>(path))!.CampusId);
+        (await guest.GetAsync(Image(a))).EnsureSuccessStatusCode();
+        db.Remove(conflict);
+        await db.SaveChangesAsync();
+        cat = await Result(Change(cat));
+        await Hidden(Image(a));
+        Assert.Equal(west.Id, (await guest.GetFromJsonAsync<Detail>(path))!.CampusId);
+        cat = await Result(Change(cat, "unpublish"));
+        Assert.Equal("豆包", cat.Draft!.Name);
+        await Hidden(path);
+        await Hidden(Image(b));
+        cat = await Result(Change(cat));
+        Assert.Equal(first.FirstPublishedAt, cat.Published!.FirstPublishedAt);
+        (await guest.GetAsync(Image(b))).EnsureSuccessStatusCode();
+        Assert.Equal(4, await db.Set<Audit>().CountAsync());
+    }
+}
