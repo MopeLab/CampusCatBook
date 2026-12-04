@@ -1,24 +1,44 @@
 # 校猫志 · CampusCatBook
 
-面向高校猫协的校园猫咪图鉴，每所学校独立部署。当前交付范围是首版页面设计、接口契约和本地检查。ASP.NET Core、PostgreSQL、微信小程序和 Web 后台尚未实现，没有可启动的业务服务。
+高校猫协可以独立部署校猫志，在 Web 后台建档、保存草稿、上传照片和发布，再从微信小程序按固定 ID 打开猫咪详情。后台编辑已发布档案时，访客继续看到上一次发布的版本。下架会同时撤销详情及该档案独占照片的公开访问。
 
-## 本地预览与检查
+## 本机启动
 
-直接用浏览器打开[页面线框](docs/screens.svg)。对照[使用与接口约定](docs/contract.md)、[公开 OpenAPI](docs/openapi.json) 和[虚构样例](docs/examples.json)阅读。无需数据库、微信账号或真实照片。
-
-安装 Node.js 24.19.0 和 npm 11.17.0，在仓库根运行以下命令。使用 fnm 时可先运行 `fnm install` 和 `fnm use`，版本取自 `.node-version`。
+安装带 Compose v2 的 Docker，在仓库根复制 `deploy/.env.example` 为 `deploy/.env`，为 `DB_PASSWORD` 和 `POSTGRES_PASSWORD` 分别生成一个随机密码。已有部署请沿用原配置。默认仅监听本机。
 
 ```sh
-node --version
-npm --version
-npm ci --ignore-scripts
-npm run check
+docker compose --env-file deploy/.env -f deploy/compose.yaml up -d --build --wait
+docker compose --env-file deploy/.env -f deploy/compose.yaml exec api dotnet Api.dll init-admin
 ```
 
-检查包括 Prettier 格式、样例与反例的 JSON Schema 校验、字段关联和字面搜索示例。随后从 OpenAPI 在临时目录生成类型，严格编译小程序详情和后台预览的消费示例。只查格式用 `npm run format:check`。这些检查不连接实际服务。
+按提示输入首位管理员的账号和密码。打开 [本机后台](https://localhost:8443/admin/)，新建档案，选择校区和花色，上传一张授权照片，保存草稿，再点击「预览发布」。编辑页显示的档案 ID 可直接用于小程序。
 
-## 版本与本地资料
+本机使用 Caddy 的本地 CA，浏览器可能提示证书未受信任。可以用下面的命令导出此实例的**公开根证书**，供本地测试客户端校验证书。
 
-后端 SDK 固定为 .NET 10.0.404，安装后在根目录运行 `dotnet --version` 核对。当前没有 NuGet 项目。新增项目时首次还原生成并提交各自的 `packages.lock.json`，后续使用 `dotnet restore --locked-mode`。Node 检查工具使用精确版本并提交 `package-lock.json`。升级时同步修改版本文件、更新锁文件并重跑检查。
+```sh
+docker compose --env-file deploy/.env -f deploy/compose.yaml cp web:/data/caddy/pki/authorities/local/root.crt deploy/local-root.crt
+curl --cacert deploy/local-root.crt https://localhost:8443/api/v1/config
+```
 
-真实配置放在被忽略的 `.env`，仅提交无凭证的 `.env.example`。本地照片放在根目录或 deploy 下的 media 目录，备份放在 backups 目录。容器构建以仓库根为上下文。
+PostgreSQL、私有图片、登录密钥和证书分别保存在命名卷中。`docker compose --env-file deploy/.env -f deploy/compose.yaml down` 可停机并保留卷。初始化后请妥善保存环境文件。
+
+## 小程序
+
+使用 Node.js 24.19.0 和 npm 11.17.0，在仓库根运行以下命令。
+
+```sh
+npm ci --ignore-scripts
+npm run build:mini
+```
+
+微信开发者工具导入 `miniprogram/dist`。默认构建使用测试号占位和本机 HTTPS 地址。模拟器本地联调时可在该测试项目的详情设置中临时关闭合法域名和证书校验。将后台显示的 ID 粘贴到首页，或在编译模式中设置页面 `pages/cat/detail` 和参数 `id=<档案 ID>`。
+
+真机联调前，在构建环境设置 `WX_APPID` 和 `API_BASE`（如 `https://cats.example.edu/api/v1`），重新构建。手机需能访问这个域名，微信侧需配置合法域名和可信 HTTPS 证书。本机默认地址仅用于桌面调试。
+
+## 开发检查
+
+- `npm run check` 检查格式、OpenAPI 与匿名样例。`npm run build:admin` 构建 Vue 后台，`npm run test:mini` 检查详情、缓存和请求失败时的表现。
+- 后端使用 .NET SDK 10.0.404。设置环境变量 `DB_PASSWORD` 为独立开发库密码，然后运行 `docker compose -f deploy/dev.yaml up -d --wait`、`dotnet restore backend --locked-mode` 和 `dotnet test backend --no-restore`。集成测试在本机 55432 端口上创建并清理随机命名的 PostgreSQL 测试库。
+- 浏览器端到端测试使用 Playwright。构建小程序并安装 Chromium（`npx playwright install chromium`），或设置 `BROWSER_CHANNEL=msedge` 使用已安装的 Edge。在仓库根运行 `node scripts/smoke.mjs`。测试使用独立实例、合成图片及本机端口 18088 和 18443，最终清理本次测试卷。
+
+[使用与接口约定](docs/contract.md) · [公开 OpenAPI](docs/openapi.json) · [虚构样例](docs/examples.json) · [页面线框](docs/screens.svg)

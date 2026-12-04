@@ -1,7 +1,16 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
+using System.Net;
 
 var command = args.FirstOrDefault();
+if (command == "probe")
+{
+    using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(6) };
+    Environment.ExitCode = (await client.GetAsync("http://127.0.0.1:8080/health/ready")).IsSuccessStatusCode ? 0 : 1;
+    return;
+}
 var builder = WebApplication.CreateBuilder(command is "migrate" or "init-admin" ? [] : args);
 builder.Services.AddDbContext<Store>((services, options) =>
 {
@@ -13,12 +22,22 @@ builder.Services.AddDbContext<Store>((services, options) =>
 });
 builder.Services.AddSingleton<Storage>();
 builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 11 * 1024 * 1024);
+if (builder.Configuration["KeyRoot"] is string keys)
+    builder.Services.AddDataProtection().SetApplicationName("CampusCatBook").PersistKeysToFileSystem(new DirectoryInfo(keys));
 Auth.Configure(builder.Services);
 var app = builder.Build();
 if (command == "init-admin")
 {
     await Auth.Bootstrap(app.Services);
     return;
+}
+if (app.Configuration["ProxyAddress"] is string proxy)
+{
+    var forwarding = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedProto };
+    forwarding.KnownIPNetworks.Clear();
+    forwarding.KnownProxies.Clear();
+    forwarding.KnownProxies.Add(IPAddress.Parse(proxy));
+    app.UseForwardedHeaders(forwarding);
 }
 var admin = Auth.Map(app);
 Catalog.Map(app, admin);
