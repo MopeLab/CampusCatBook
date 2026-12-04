@@ -10,6 +10,7 @@
 **/coverage/
 **/TestResults/
 media/
+backend/Api/media/
 deploy/media/
 **/backups/
 **/secrets/
