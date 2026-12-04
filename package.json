@@ -10,13 +10,16 @@
     "format:check": "prettier --check README.md docs/*.md docs/*.json scripts package.json global.json",
     "check": "npm run format:check && node scripts/check.mjs",
     "build:admin": "npm run types && vue-tsc -p admin-web --noEmit && vite build admin-web",
-    "types": "openapi-typescript docs/openapi.json -o generated/api.d.ts"
+    "types": "openapi-typescript docs/openapi.json -o generated/api.d.ts",
+    "build:mini": "npm run types && tsc -p miniprogram && node scripts/mini.mjs",
+    "test:mini": "npm run build:mini && node scripts/test-mini.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
     "@vitejs/plugin-vue": "6.1.1",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
+    "miniprogram-api-typings": "5.3.1",
     "openapi-typescript": "7.13.0",
     "prettier": "3.10.2",
     "typescript": "5.9.3",

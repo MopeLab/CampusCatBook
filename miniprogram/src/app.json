@@ -1,0 +1,9 @@
+{
+  "pages": ["pages/index/index", "pages/cat/detail"],
+  "window": {
+    "navigationBarTitleText": "校猫志",
+    "navigationBarBackgroundColor": "#236552",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f4f6f3"
+  }
+}

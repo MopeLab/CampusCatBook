@@ -1,0 +1,6 @@
+<view class="panel">
+  <view class="title">{{name}}</view>
+  <view class="muted">输入档案 ID 查看已发布的猫咪</view>
+  <input placeholder="粘贴档案 ID" bindinput="input" bindconfirm="open" />
+  <button bindtap="open">查看档案</button>
+</view>

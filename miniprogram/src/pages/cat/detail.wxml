@@ -1,0 +1,17 @@
+<view wx:if="{{state === 'ready'}}" class="panel">
+  <image wx:if="{{!photoError}}" src="{{cover}}" mode="aspectFit" binderror="failed"/>
+  <button wx:else bindtap="retryImage">照片加载失败，点此重试</button>
+  <view class="title">{{cat.name}}</view>
+  <view wx:if="{{aliases}}" class="muted">又名 {{aliases}}</view>
+  <view class="meta">{{campus}} {{coat}}</view>
+  <button size="mini" wx:if="{{configError}}" bindtap="config">重试学校配置</button>
+  <button size="mini" wx:elif="{{!campus || !coat}}" bindtap="load">刷新校区与花色</button>
+  <view wx:if="{{cat.marks}}" class="section">辨认特征<text>{{cat.marks}}</text></view>
+  <view wx:if="{{cat.bio}}" class="section">简介<text>{{cat.bio}}</text></view>
+</view>
+<view wx:else class="panel">
+  <view wx:if="{{state === 'hidden'}}">档案暂不可见</view>
+  <view wx:elif="{{state === 'error'}}">暂时无法连接服务<button bindtap="load">重试</button></view>
+  <view wx:else>正在读取档案…</view>
+</view>
+<button class="home" bindtap="home">回首页</button>
