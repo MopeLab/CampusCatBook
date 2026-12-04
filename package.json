@@ -1,0 +1,20 @@
+{
+  "name": "campus-cat-book",
+  "private": true,
+  "packageManager": "npm@11.17.0",
+  "engines": {
+    "node": "24.19.0",
+    "npm": "11.17.0"
+  },
+  "scripts": {
+    "format:check": "prettier --check README.md docs/*.md docs/*.json scripts package.json global.json",
+    "check": "npm run format:check && node scripts/check.mjs"
+  },
+  "devDependencies": {
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "openapi-typescript": "7.13.0",
+    "prettier": "3.10.2",
+    "typescript": "5.9.3"
+  }
+}
