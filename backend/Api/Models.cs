@@ -1,0 +1,85 @@
+using Microsoft.EntityFrameworkCore;
+
+public sealed record Settings(int Id, long Version, string SchoolName, string DisplayName,
+    Guid? LogoId, string Theme, string PrimaryColor);
+public sealed record Campus(Guid Id, string Name, string SearchName, bool Enabled, int Position);
+public sealed record Coat(string Code, string Label, int Position);
+public sealed record Asset(Guid Id, Guid Author, DateTime CreatedAt, string Purpose, int Width, int Height, long Bytes);
+public sealed record Audit(Guid Id, Guid CatId, Guid Actor, string Action, long Version, DateTime Time);
+
+public sealed class Cat
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public long Version { get; set; } = 1;
+    public DateTime? FirstPublishedAt { get; set; }
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public List<Revision> Revisions { get; set; } = [];
+}
+
+public sealed class Revision
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid CatId { get; set; }
+    public Guid Author { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? PublishedAt { get; set; }
+    public bool Live { get; set; }
+    public string Name { get; set; } = "";
+    public string SearchName { get; set; } = "";
+    public Guid? CampusId { get; set; }
+    public string? CoatColor { get; set; }
+    public string Marks { get; set; } = "";
+    public string Bio { get; set; } = "";
+    public string[] Aliases { get; set; } = [];
+    public string[] SearchAliases { get; set; } = [];
+    public List<Photo> Photos { get; set; } = [];
+}
+
+public sealed record Photo(Guid RevisionId, Guid AssetId, int Position);
+
+public sealed partial class Store
+{
+    public DbSet<Cat> Cats => Set<Cat>();
+    public DbSet<Revision> Revisions => Set<Revision>();
+    public DbSet<Campus> Campuses => Set<Campus>();
+    public DbSet<Coat> Coats => Set<Coat>();
+    public DbSet<Asset> Assets => Set<Asset>();
+
+    protected override void OnModelCreating(ModelBuilder m)
+    {
+        base.OnModelCreating(m);
+        m.Entity<Settings>().ToTable(t => t.HasCheckConstraint("singleton", "\"Id\" = 1"))
+            .HasData(new Settings(1, 1, "示例大学", "校猫志", null, "default", "#236552"));
+        m.Entity<Settings>().HasOne<Asset>().WithMany().HasForeignKey(s => s.LogoId).OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Campus>().HasIndex(c => c.SearchName).IsUnique();
+        m.Entity<Campus>().HasData(new Campus(Guid.Parse("00000000-0000-4000-8000-000000000001"), "主校区", "主校区", true, 0));
+        m.Entity<Coat>().HasKey(c => c.Code);
+        m.Entity<Coat>().HasData(
+            new Coat("orange", "橘", 0),
+            new Coat("orange-white", "橘白", 1),
+            new Coat("black", "黑", 2),
+            new Coat("black-white", "黑白", 3),
+            new Coat("white", "白", 4),
+            new Coat("tabby", "狸花", 5),
+            new Coat("calico", "三花", 6),
+            new Coat("tortoiseshell", "玳瑁", 7),
+            new Coat("other", "其他", 8),
+            new Coat("unknown", "未知", 9));
+        m.Entity<Audit>().HasIndex(a => new { a.CatId, a.Version }).IsUnique();
+        m.Entity<Cat>().Property(c => c.Id).ValueGeneratedNever();
+        m.Entity<Cat>().Property(c => c.Version).IsConcurrencyToken();
+        m.Entity<Cat>().HasIndex(c => new { c.FirstPublishedAt, c.Id });
+        m.Entity<Cat>().HasMany(c => c.Revisions).WithOne().HasForeignKey(r => r.CatId);
+        var revision = m.Entity<Revision>();
+        revision.Property(r => r.Id).ValueGeneratedNever();
+        revision.HasIndex(r => r.CatId, "one_live").IsUnique().HasFilter("\"Live\"");
+        revision.HasIndex(r => r.CatId, "one_draft").IsUnique().HasFilter("\"PublishedAt\" IS NULL");
+        revision.ToTable(t => t.HasCheckConstraint("live_is_published", "NOT \"Live\" OR (\"PublishedAt\" IS NOT NULL AND \"CampusId\" IS NOT NULL AND \"CoatColor\" IS NOT NULL AND length(\"Name\") > 0)"));
+        revision.HasOne<Campus>().WithMany().HasForeignKey(r => r.CampusId).OnDelete(DeleteBehavior.Restrict);
+        revision.HasOne<Coat>().WithMany().HasForeignKey(r => r.CoatColor).OnDelete(DeleteBehavior.Restrict);
+        revision.HasMany(r => r.Photos).WithOne().HasForeignKey(p => p.RevisionId);
+        m.Entity<Photo>().HasKey(p => new { p.RevisionId, p.AssetId });
+        m.Entity<Photo>().HasIndex(p => new { p.RevisionId, p.Position }).IsUnique();
+        m.Entity<Photo>().HasOne<Asset>().WithMany().HasForeignKey(p => p.AssetId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

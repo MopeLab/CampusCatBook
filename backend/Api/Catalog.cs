@@ -1,0 +1,147 @@
+using System.Security.Claims;
+using System.Text;
+using Microsoft.EntityFrameworkCore;
+
+public record Draft(string Name, Guid? CampusId, string? CoatColor, string[] Aliases, Guid[] PhotoIds, string Marks, string Bio);
+public record Detail(Guid Id, string Name, Guid CampusId, string CoatColor, Guid CoverId, string[] Aliases,
+    Guid[] PhotoIds, string Marks, string Bio, DateTime FirstPublishedAt, DateTime PublishedAt);
+public record AdminCat(Guid Id, long Version, string Status, Detail? Published, Draft? Draft);
+public record SaveInput(long ExpectedVersion, Draft Draft);
+
+public static partial class Catalog
+{
+    public static Guid Actor(HttpContext ctx) => Guid.Parse(ctx.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    static string Search(string s) => s.Normalize(NormalizationForm.FormKC).Trim().ToUpperInvariant();
+    static Guid[] Photos(Revision r) => r.Photos.OrderBy(p => p.Position).Select(p => p.AssetId).ToArray();
+    static Draft Editable(Revision r) => new(r.Name, r.CampusId, r.CoatColor, r.Aliases, Photos(r), r.Marks, r.Bio);
+    static Detail Published(Cat cat, Revision r)
+    {
+        var photos = Photos(r);
+        return new(cat.Id, r.Name, r.CampusId!.Value, r.CoatColor!, photos[0], r.Aliases, photos, r.Marks, r.Bio,
+            cat.FirstPublishedAt!.Value, r.PublishedAt!.Value);
+    }
+    static AdminCat View(Cat cat)
+    {
+        var live = cat.Revisions.SingleOrDefault(r => r.Live);
+        var draft = cat.Revisions.SingleOrDefault(r => r.PublishedAt == null);
+        return new(cat.Id, cat.Version, live != null ? "published" : cat.FirstPublishedAt == null ? "draft" : "unpublished",
+            live == null ? null : Published(cat, live), draft == null ? null : Editable(draft));
+    }
+
+    static IQueryable<Cat> Current(Store db) => db.Cats.Include(c => c.Revisions.Where(r => r.Live || r.PublishedAt == null)).ThenInclude(r => r.Photos);
+
+    public static void Map(WebApplication app, RouteGroupBuilder admin)
+    {
+        app.MapGet("/api/v1/config", Config);
+        admin.MapPost("/cats", async (Store db, HttpContext ctx) =>
+        {
+            var cat = new Cat { Revisions = [new Revision { Author = Actor(ctx) }] };
+            db.Add(cat);
+            await db.SaveChangesAsync();
+            return Results.Created("/api/v1/admin/cats/" + cat.Id, View(cat));
+        });
+        admin.MapGet("/cats", async (Store db, int? offset) =>
+        {
+            var cats = await Current(db).AsNoTracking().OrderByDescending(c => c.UpdatedAt).ThenBy(c => c.Id)
+                .Skip(Math.Max(offset ?? 0, 0)).Take(21).ToListAsync();
+            return new
+            {
+                items = cats.Take(20).Select(c =>
+                {
+                    var v = View(c);
+                    return new { v.Id, v.Status, name = v.Draft?.Name ?? v.Published!.Name, hasDraft = v.Draft != null };
+                }),
+                hasMore = cats.Count > 20
+            };
+        });
+        admin.MapGet("/cats/{id}", async (Store db, Guid id, HttpContext ctx) =>
+            await Current(db).AsNoTracking().SingleOrDefaultAsync(c => c.Id == id) is Cat cat ?
+                Results.Ok(View(cat)) : Auth.Error(ctx, 404));
+        admin.MapPut("/cats/{id}/draft", (Store db, Guid id, SaveInput input, HttpContext ctx) =>
+            Change(db, id, input.ExpectedVersion, ctx, cat => Save(db, cat, input.Draft, ctx)));
+    }
+
+    static async Task<IResult> Config(Store db, HttpContext ctx)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead);
+        var s = await db.Set<Settings>().SingleAsync();
+        var tag = new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{s.Version}\"");
+        ctx.Response.GetTypedHeaders().ETag = tag;
+        if (ctx.Request.GetTypedHeaders().IfNoneMatch?.Any(t => t.Tag == "*" || t.Compare(tag, false)) == true)
+            return Results.StatusCode(304);
+        var campuses = await db.Campuses.Where(c => c.Enabled).OrderBy(c => c.Position).Select(c => new { c.Id, c.Name }).ToArrayAsync();
+        var coatColors = await db.Coats.OrderBy(c => c.Position).Select(c => new { c.Code, c.Label }).ToArrayAsync();
+        return Results.Ok(new { s.Version, s.SchoolName, s.DisplayName, s.LogoId, s.Theme, s.PrimaryColor, campuses, coatColors });
+    }
+
+    static async Task<IResult> Change(Store db, Guid id, long expected, HttpContext ctx, Func<Cat, Task<IResult?>> apply)
+    {
+        if (expected < 1) return Auth.Error(ctx, 400, field: "expectedVersion");
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM \"Cats\" WHERE \"Id\"={id} FOR UPDATE");
+        var cat = await Current(db).SingleOrDefaultAsync(c => c.Id == id);
+        if (cat == null) return Auth.Error(ctx, 404);
+        if (cat.Version != expected) return Auth.Error(ctx, 409);
+        var error = await apply(cat);
+        if (error != null) return error;
+        cat.Version++;
+        cat.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        var response = View(cat);
+        await tx.CommitAsync();
+        return Results.Ok(response);
+    }
+
+    static bool TextOk(string? value, int max) => value != null && !value.Contains('\0') &&
+        !value.Contains('<') && !value.Contains('>') && value.EnumerateRunes().Count() <= max;
+
+    static async Task<IResult?> Validate(Store db, Draft? d, HttpContext ctx)
+    {
+        IResult Bad(string field, string title) => Auth.Error(ctx, 400, title: title, field: field);
+        if (d == null || !TextOk(d.Name, 40)) return Bad("name", "主名需为 40 字以内的纯文本");
+        if (!TextOk(d.Bio, 2000)) return Bad("bio", "简介需为 2000 字以内的纯文本");
+        if (!TextOk(d.Marks, 200)) return Bad("marks", "辨认特征需为 200 字以内的纯文本");
+        if (d.Aliases == null || d.Aliases.Length > 12 || d.Aliases.Any(s => !TextOk(s, 40) || Search(s) == "") ||
+            d.Aliases.Select(Search).Distinct().Count() != d.Aliases.Length)
+            return Bad("aliases", "别名不可为空或重复，最多 12 个，每个最多 40 字");
+        if (d.CampusId != null && !await db.Campuses.AnyAsync(c => c.Id == d.CampusId)) return Bad("campusId", "校区不存在");
+        if (d.CoatColor != null && (!TextOk(d.CoatColor, 40) || !await db.Coats.AnyAsync(c => c.Code == d.CoatColor)))
+            return Bad("coatColor", "花色无效");
+        if (d.PhotoIds == null || d.PhotoIds.Length > 12 ||
+            await db.Assets.CountAsync(a => a.Purpose == "cat" && d.PhotoIds.Contains(a.Id)) != d.PhotoIds.Length)
+            return Bad("photoIds", "请使用最多 12 张不重复且已处理的猫照");
+        return null;
+    }
+
+    static Revision Copy(Draft d, Guid actor)
+    {
+        var r = new Revision
+        {
+            Author = actor,
+            Name = d.Name.Trim(),
+            SearchName = Search(d.Name),
+            CampusId = d.CampusId,
+            CoatColor = d.CoatColor,
+            Aliases = d.Aliases.Select(s => s.Trim()).ToArray(),
+            SearchAliases = d.Aliases.Select(Search).ToArray(),
+            Marks = d.Marks,
+            Bio = d.Bio
+        };
+        r.Photos = d.PhotoIds.Select((id, i) => new Photo(r.Id, id, i)).ToList();
+        return r;
+    }
+
+    static async Task<IResult?> Save(Store db, Cat cat, Draft d, HttpContext ctx)
+    {
+        var error = await Validate(db, d, ctx);
+        if (error != null) return error;
+        if (cat.Revisions.SingleOrDefault(r => r.PublishedAt == null) is Revision old)
+        {
+            cat.Revisions.Remove(old);
+            db.Remove(old);
+            await db.SaveChangesAsync();
+        }
+        cat.Revisions.Add(Copy(d, Actor(ctx)));
+        return null;
+    }
+}

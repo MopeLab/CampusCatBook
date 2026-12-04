@@ -20,6 +20,7 @@ if (command == "init-admin")
     return;
 }
 var admin = Auth.Map(app);
+Catalog.Map(app, admin);
 if (command == "migrate")
 {
     using var scope = app.Services.CreateScope();
