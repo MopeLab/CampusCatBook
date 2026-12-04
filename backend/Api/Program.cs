@@ -12,6 +12,7 @@ builder.Services.AddDbContext<Store>((services, options) =>
     options.UseNpgsql(connection.ConnectionString);
 });
 builder.Services.AddSingleton<Storage>();
+builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 11 * 1024 * 1024);
 Auth.Configure(builder.Services);
 var app = builder.Build();
 if (command == "init-admin")
@@ -21,6 +22,7 @@ if (command == "init-admin")
 }
 var admin = Auth.Map(app);
 Catalog.Map(app, admin);
+Media.Map(app, admin);
 if (command == "migrate")
 {
     using var scope = app.Services.CreateScope();
