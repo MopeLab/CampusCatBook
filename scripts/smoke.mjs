@@ -1,3 +1,5 @@
+import { localPage, isolation } from "./isolation.mjs";
+import { setDefaultCACertificates } from "node:tls";
 import { chromium, expect } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -63,7 +65,7 @@ try {
   const read = (url, headers = {}) =>
     new Promise((resolve, reject) => {
       assert.equal(new URL(url).origin, origin);
-      get(url, { ca, family: 4, headers }, (res) => {
+      get(url, { ca, agent: false, family: 4, headers }, (res) => {
         const chunks = [];
         res.on("data", (chunk) => chunks.push(chunk));
         res.on("error", reject);
@@ -82,10 +84,8 @@ try {
   browser = await chromium.launch({
     channel: process.env.BROWSER_CHANNEL || undefined,
   });
-  const page = await browser.newPage({ ignoreHTTPSErrors: true });
-  await page.route("**/*", (r) =>
-    new URL(r.request().url()).origin === origin ? r.continue() : r.abort(),
-  );
+  setDefaultCACertificates([ca]);
+  const page = await localPage(browser, origin);
   const button = (name) => page.getByRole("button", { name, exact: true });
   const input = (name) => page.getByLabel(name, { exact: false });
   const status = (text) => expect(page.getByRole("status")).toHaveText(text);
@@ -112,7 +112,17 @@ try {
     mimeType: "image/png",
     buffer: Buffer.from(png, "base64"),
   });
-  await expect(page.locator(".photos img")).toBeVisible();
+  const thumbs = page.locator(".photos img");
+  await expect(thumbs).toHaveCount(1);
+  const firstPhoto = await thumbs.first().getAttribute("src");
+  await page.locator("input[type=file]").setInputFiles({
+    name: "second.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(png, "base64"),
+  });
+  await expect(thumbs).toHaveCount(2);
+  await button("后移").first().click();
+  assert.equal(await thumbs.nth(1).getAttribute("src"), firstPhoto);
   await button("保存草稿").click();
   await status("草稿已保存");
   const id = new URL(page.url()).searchParams.get("id");
@@ -126,7 +136,7 @@ try {
   await page.reload();
   await expect(input("主名")).toHaveValue("团子");
   await expect
-    .poll(() => page.locator(".photos img").evaluate((img) => img.naturalWidth))
+    .poll(() => thumbs.first().evaluate((img) => img.naturalWidth))
     .toBeGreaterThan(0);
   await button("预览发布").click();
   await expect(page.getByRole("dialog")).toContainText("小团、团团");
@@ -134,6 +144,9 @@ try {
   await status("档案已发布");
   const detail = JSON.parse((await read(path)).body);
   validate("CatDetail", detail);
+  assert.equal(detail.photoIds.length, 2);
+  assert(firstPhoto.includes(detail.photoIds[1]));
+  assert.equal(detail.coverId, detail.photoIds[0]);
 
   // Run the compiled page against real HTTPS with a minimal wx.request adapter.
   const require = createRequire(import.meta.url);
@@ -165,18 +178,54 @@ try {
   mini.onShow();
   await expect.poll(() => mini.data.campus).toBe("主校区");
   assert.equal(mini.data.cat.name, "团子");
+  const shared = mini.onShareAppMessage();
   const cover = mini.data.cover;
   const photo = await read(cover);
   assert.equal(photo.header["content-type"], "image/jpeg");
   assert.equal(photo.header["cache-control"], "no-store");
+  const stale = await localPage(browser, origin, {
+    storageState: await page.context().storageState(),
+  });
+  await stale.goto(page.url());
+  await stale.getByLabel("主名").fill("保留此修改");
   await input("主名").fill("豆包");
   await button("保存草稿").click();
   await status("草稿已保存");
+  await stale.getByRole("button", { name: "保存草稿" }).click();
+  await expect(stale.getByRole("alert")).toContainText("最新版本");
+  await expect(stale.getByLabel("主名")).toHaveValue("保留此修改");
+  await expect(
+    stale.getByRole("link", { name: "另开最新版本进行比较" }),
+  ).toBeVisible();
+  await stale.unrouteAll({ behavior: "wait" });
+  await stale.context().close();
+  await page.waitForLoadState("networkidle");
   compose(["up", "-d", "--force-recreate", "--wait"]);
   assert.deepEqual(JSON.parse((await read(path)).body), detail);
   assert.deepEqual((await read(cover)).body, photo.body);
   await page.reload();
   await expect(input("主名")).toHaveValue("豆包");
+  await button("预览发布").click();
+  await button("确认发布").click();
+  await status("档案已发布");
+  await page.waitForLoadState("networkidle");
+  await isolation({
+    browser,
+    page,
+    origin,
+    project,
+    env,
+    secret,
+    ca,
+    password,
+    id,
+  });
+  mini.onLoad({ id: shared.path.split("id=")[1] });
+  mini.onShow();
+  await expect.poll(() => mini.data.campus).toBe("东校区");
+  assert.equal(mini.data.cat.name, "豆包");
+  assert.equal(mini.onShareAppMessage().title, "东猫志 · 豆包");
+  validate("CatPage", JSON.parse((await read(origin + "/api/v1/cats")).body));
   await page.setViewportSize({ width: 390, height: 844 });
   assert(
     await page.evaluate(

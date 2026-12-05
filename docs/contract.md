@@ -67,3 +67,17 @@ OpenAPI 中的四条 GET 路径相对 `/api/v1`。样例外层仅用于分组，
 | 413       | file_too_large                                   | 压缩或更换文件                           |
 | 429       | rate_limited                                     | 稍后重试                                 |
 | 500 / 503 | internal_error / unavailable                     | 保留输入，提示重试并提供 traceId         |
+
+## 后台管理接口
+
+以下路径相对 `/api/v1/admin`。写操作要求会话和 `X-CSRF`。编辑员可读 `GET /campuses`（含停用项），可调用 `POST /auth/change-password` 提交 currentPassword 和 newPassword。下表仅供管理员使用。
+
+| 接口               | 约定                                                                                                                                                                                                              |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET、PUT /settings | 读取学校设置，或提交 expectedVersion、schoolName、displayName、logoId、theme、primaryColor 和完整有序 campuses。校区含 id、name、enabled，新增项的 id 为 null，省略已有项表示删除。所有变更原子保存，返回新版本。 |
+| POST /media        | 上传标识时 multipart 设置 purpose=logo，文件字段为 file。上传后先用于后台预览，保存设置才对外可见。猫照上传仍供编辑员使用。                                                                                       |
+| GET、POST /users   | 列出账号状态与版本，或提交 username、password、role 创建账号。角色取 Admin 或 Editor。                                                                                                                            |
+| PUT /users/{id}    | 提交 expectedVersion、enabled、role。变更撤销旧会话，至少保留一位启用的管理员。                                                                                                                                   |
+| GET /audit-events  | 可选 objectId、from（含）、until（不含）和 offset。时间带时区，按时间倒序每页最多 50 条，返回 items 和 hasMore。学校设置对象 ID 为全零 UUID。                                                                     |
+
+校区迁出通过 `GET /cats?status=published&campusId=<UUID>` 找到当前公开档案，再按正常编辑和发布流程迁出。只保存草稿时原校区仍不可停用。学校全称最多 100 字，图鉴名和校区名最多 40 字，最多 100 个校区。校区名称按搜索规则规范化后唯一。

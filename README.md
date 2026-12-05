@@ -1,6 +1,6 @@
 # 校猫志 · CampusCatBook
 
-高校猫协可以独立部署校猫志，在 Web 后台建档、保存草稿、上传照片和发布，再从微信小程序按固定 ID 打开猫咪详情。后台编辑已发布档案时，访客继续看到上一次发布的版本。下架会同时撤销详情及该档案独占照片的公开访问。
+高校猫协可以独立部署校猫志，在 Web 后台建档、保存草稿、上传照片和发布，访客可在微信小程序按名字或别名搜索、按花色和校区筛选，查看相册并分享固定 ID 的详情页。后台编辑已发布档案时，访客继续看到上一次发布的版本。下架会同时撤销详情及该档案独占照片的公开访问。
 
 ## 本机启动
 
@@ -22,6 +22,12 @@ curl --cacert deploy/local-root.crt https://localhost:8443/api/v1/config
 
 PostgreSQL、私有图片、登录密钥和证书分别保存在命名卷中。`docker compose --env-file deploy/.env -f deploy/compose.yaml down` 可停机并保留卷。初始化后请妥善保存环境文件。
 
+## 学校与人员
+
+管理员在「学校设置」修改名称、上传标识、预览主题和调整校区顺序，然后保存。校区仍有公开档案时，点击「迁出」进入已发布列表，逐份更换校区、保存并确认发布，再回到设置停用原校区。重新发布会公开该份草稿的全部改动，请先核对预览。
+
+在「人员账号」创建编辑员或管理员。编辑员可以建档、发布和下架。管理员可以调整角色、停用账号，在「操作记录」按对象 ID 和时间查询变更。调整权限或密码后旧会话失效。遇到版本冲突时，在新窗口核对最新版本，再手动合并需要保留的内容。
+
 ## 小程序
 
 使用 Node.js 24.19.0 和 npm 11.17.0，在仓库根运行以下命令。
@@ -31,7 +37,7 @@ npm ci --ignore-scripts
 npm run build:mini
 ```
 
-微信开发者工具导入 `miniprogram/dist`。默认构建使用测试号占位和本机 HTTPS 地址。模拟器本地联调时可在该测试项目的详情设置中临时关闭合法域名和证书校验。将后台显示的 ID 粘贴到首页，或在编译模式中设置页面 `pages/cat/detail` 和参数 `id=<档案 ID>`。
+微信开发者工具导入 `miniprogram/dist`。默认构建使用本机 HTTPS 地址。若开发者工具拒绝占位值 `touristappid`，请设置 `WX_APPID` 为有权限的测试号或学校 AppID，再重新构建。模拟器本地联调时可在该测试项目的详情设置中临时关闭合法域名和证书校验。可直接在首页浏览或搜索，也可点「按 ID 查看」粘贴后台显示的 ID，或在编译模式中设置页面 `pages/cat/detail` 和参数 `id=<档案 ID>`。
 
 真机联调前，在构建环境设置 `WX_APPID` 和 `API_BASE`（如 `https://cats.example.edu/api/v1`），重新构建。手机需能访问这个域名，微信侧需配置合法域名和可信 HTTPS 证书。本机默认地址仅用于桌面调试。
 
@@ -39,6 +45,6 @@ npm run build:mini
 
 - `npm run check` 检查格式、OpenAPI 与匿名样例。`npm run build:admin` 构建 Vue 后台，`npm run test:mini` 检查详情、缓存和请求失败时的表现。
 - 后端使用 .NET SDK 10.0.404。设置环境变量 `DB_PASSWORD` 为独立开发库密码，然后运行 `docker compose -f deploy/dev.yaml up -d --wait`、`dotnet restore backend --locked-mode` 和 `dotnet test backend --no-restore`。集成测试在本机 55432 端口上创建并清理随机命名的 PostgreSQL 测试库。
-- 浏览器端到端测试使用 Playwright。构建小程序并安装 Chromium（`npx playwright install chromium`），或设置 `BROWSER_CHANNEL=msedge` 使用已安装的 Edge。在仓库根运行 `node scripts/smoke.mjs`。测试使用独立实例、合成图片及本机端口 18088 和 18443，最终清理本次测试卷。
+- 浏览器端到端测试使用 Playwright。构建小程序并安装 Chromium（`npx playwright install chromium`），或设置 `BROWSER_CHANNEL=msedge` 使用已安装的 Edge。在仓库根运行 `node scripts/smoke.mjs`。测试使用同一组镜像创建两套独立实例，使用合成图片及本机端口 18088、18443、19088、19443，最终清理本次测试卷。浏览器请求通过 Playwright 转发到本机，由 Node 在测试进程内校验两套 Caddy 根证书。
 
 [使用与接口约定](docs/contract.md) · [公开 OpenAPI](docs/openapi.json) · [虚构样例](docs/examples.json) · [页面线框](docs/screens.svg)

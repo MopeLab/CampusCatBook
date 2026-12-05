@@ -13,8 +13,9 @@ public partial class Flow : IAsyncLifetime
     public Flow()
     {
         var database = "test_" + Guid.NewGuid().ToString("N");
+        var password = Environment.GetEnvironmentVariable("DB_PASSWORD") ?? "";
         factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b
-            .UseSetting("ConnectionStrings:Db", $"Host=127.0.0.1;Port=55432;Username=cats;Database={database}")
+            .UseSetting("ConnectionStrings:Db", $"Host=127.0.0.1;Port=55432;Username=cats;Password={password};Database={database};Ssl Mode=Disable;GSS Encryption Mode=Disable;Timeout=5")
             .UseSetting("MediaRoot", root));
         client = Client();
     }

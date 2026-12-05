@@ -9,7 +9,7 @@ x-api: &api
     dockerfile: deploy/api.Dockerfile
     args: { REVISION: "${REVISION:-local}" }
   environment:
-    ConnectionStrings__Db: Host=db;Database=cats;Username=cats;Timeout=5
+    ConnectionStrings__Db: Host=db;Database=cats;Username=cats;Timeout=5;GSS Encryption Mode=Disable
     DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
     MediaRoot: /photos
     KeyRoot: /keys
