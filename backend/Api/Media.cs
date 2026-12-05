@@ -8,7 +8,8 @@ public static class Media
     static readonly SemaphoreSlim Worker = new(1);
     static readonly Dictionary<string, int> Sizes = new() { ["card"] = 480, ["share"] = 800, ["detail"] = 1800 };
     static string Folder(Storage store, Guid id) => Path.Combine(store.Root, id.ToString("N"));
-    static string PathFor(Storage store, Guid id, string size) => Path.Combine(Folder(store, id), size + ".jpg");
+    static string PathFor(Storage store, Guid id, string size) => Path.Combine(Folder(store, id), size + (size == "logo" ? ".png" : ".jpg"));
+    public static bool LogoReady(Storage store, Guid id) => File.Exists(PathFor(store, id, "logo"));
     public static bool Ready(Storage store, Guid id) => Sizes.Keys.All(k => File.Exists(PathFor(store, id, k)));
 
     public static void Map(WebApplication app, RouteGroupBuilder admin)
@@ -20,7 +21,13 @@ public static class Media
 
     static async Task<IResult> Read(Guid id, string size, Store db, Storage store, HttpContext ctx, bool staff)
     {
-        if (size == "logo") return Auth.Error(ctx, 404);
+        if (size == "logo")
+        {
+            if (staff && !ctx.User.IsInRole("Admin")) return Auth.Error(ctx, 403);
+            if (!await db.Assets.AnyAsync(a => a.Id == id && a.Purpose == "logo" &&
+               (staff || db.Set<Settings>().Any(s => s.LogoId == a.Id)))) return Auth.Error(ctx, 404);
+            return LogoReady(store, id) ? Results.File(PathFor(store, id, "logo"), "image/png") : Auth.Error(ctx, 503);
+        }
         if (!Sizes.ContainsKey(size)) return Auth.Error(ctx, 400, field: "size");
         var allowed = await db.Assets.AnyAsync(a => a.Id == id && a.Purpose == "cat" &&
             (staff || db.Revisions.Any(r => r.Live && r.Photos.Any(p => p.AssetId == a.Id))));
@@ -38,13 +45,15 @@ public static class Media
         try
         {
             var form = await ctx.Request.ReadFormAsync(ctx.RequestAborted);
+            var purpose = form.ContainsKey("purpose") ? form["purpose"].ToString() : "cat";
+            if (purpose == "logo" && !ctx.User.IsInRole("Admin")) return Auth.Error(ctx, 403);
             if (form.Files.Count != 1 || form.Files.GetFile("file") is not IFormFile file || file.Length == 0 ||
-                (form.ContainsKey("purpose") && form["purpose"] != "cat")) return Auth.Error(ctx, 400, field: "file");
+                purpose is not ("cat" or "logo")) return Auth.Error(ctx, 400, field: "file");
             if (file.Length > MaxBytes) return Auth.Error(ctx, 413);
             using var buffer = new MemoryStream((int)file.Length);
             await file.CopyToAsync(buffer, ctx.RequestAborted);
             Directory.CreateDirectory(temp);
-            var asset = Encode(buffer.GetBuffer(), temp, id, Catalog.Actor(ctx));
+            var asset = Encode(buffer.GetBuffer(), temp, id, Catalog.Actor(ctx), purpose);
             if (asset == null) return Auth.Error(ctx, 400, title: "请选择有效的单帧 JPEG、PNG 或 WebP 照片，最多 2400 万像素", field: "file");
             Directory.Move(temp, Folder(store, id));
             // Only completed directories are registered. An uncertain commit must never remove live files.
@@ -74,7 +83,7 @@ public static class Media
         return false;
     }
 
-    static Asset? Encode(byte[] bytes, string folder, Guid id, Guid actor)
+    static Asset? Encode(byte[] bytes, string folder, Guid id, Guid actor, string purpose)
     {
         using var data = SKData.CreateCopy(bytes);
         using var codec = SKCodec.Create(data);
@@ -89,24 +98,24 @@ public static class Media
         bool swap = orientation >= 5;
         int width = swap ? h : w, height = swap ? w : h;
         long total = 0;
-        foreach (var (size, limit) in Sizes)
+        foreach (var (size, limit) in purpose == "logo" ? new Dictionary<string, int> { ["logo"] = 480 } : Sizes)
         {
             float scale = Math.Min(1f, (float)limit / Math.Max(width, height));
             int x = Math.Max(1, (int)Math.Round(width * scale)), y = Math.Max(1, (int)Math.Round(height * scale));
             using var output = new SKBitmap(x, y);
             using var canvas = new SKCanvas(output);
-            canvas.Clear(SKColors.White);
+            canvas.Clear(purpose == "logo" ? SKColors.Transparent : SKColors.White);
             canvas.Translate(x / 2f, y / 2f);
             canvas.Scale((float)x / width, (float)y / height);
             if (orientation is 2 or 5 or 7) canvas.Scale(-1, 1);
             if (orientation == 4) canvas.Scale(1, -1);
             canvas.RotateDegrees(orientation switch { 3 => 180, 5 or 6 => 90, 7 or 8 => -90, _ => 0 });
             canvas.DrawImage(image, -w / 2f, -h / 2f, new SKSamplingOptions(SKFilterMode.Linear));
-            using var encoded = output.Encode(SKEncodedImageFormat.Jpeg, 86);
-            using var file = File.Create(Path.Combine(folder, size + ".jpg"));
+            using var encoded = output.Encode(purpose == "logo" ? SKEncodedImageFormat.Png : SKEncodedImageFormat.Jpeg, 86);
+            using var file = File.Create(Path.Combine(folder, size + (purpose == "logo" ? ".png" : ".jpg")));
             encoded.SaveTo(file);
             total += file.Length;
         }
-        return new(id, actor, DateTime.UtcNow, "cat", width, height, total);
+        return new(id, actor, DateTime.UtcNow, purpose, width, height, total);
     }
 }

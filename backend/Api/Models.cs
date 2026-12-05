@@ -5,7 +5,7 @@ public sealed record Settings(int Id, long Version, string SchoolName, string Di
 public sealed record Campus(Guid Id, string Name, string SearchName, bool Enabled, int Position);
 public sealed record Coat(string Code, string Label, int Position);
 public sealed record Asset(Guid Id, Guid Author, DateTime CreatedAt, string Purpose, int Width, int Height, long Bytes);
-public sealed record Audit(Guid Id, Guid CatId, Guid Actor, string Action, long Version, DateTime Time);
+public sealed record Audit(Guid Id, Guid ObjectId, Guid Actor, string Action, long Version, DateTime Time);
 
 public sealed class Cat
 {
@@ -48,9 +48,13 @@ public sealed partial class Store
     protected override void OnModelCreating(ModelBuilder m)
     {
         base.OnModelCreating(m);
+        var users = m.Entity<Microsoft.AspNetCore.Identity.IdentityUser<Guid>>();
+        users.Property<bool>("Disabled").HasDefaultValue(false);
+        users.Property<long>("AccountVersion").HasDefaultValue(1L);
         m.Entity<Settings>().ToTable(t => t.HasCheckConstraint("singleton", "\"Id\" = 1"))
             .HasData(new Settings(1, 1, "示例大学", "校猫志", null, "default", "#236552"));
         m.Entity<Settings>().HasOne<Asset>().WithMany().HasForeignKey(s => s.LogoId).OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Campus>().Property<bool>("EverUsed").HasDefaultValue(false);
         m.Entity<Campus>().HasIndex(c => c.SearchName).IsUnique();
         m.Entity<Campus>().HasData(new Campus(Guid.Parse("00000000-0000-4000-8000-000000000001"), "主校区", "主校区", true, 0));
         m.Entity<Coat>().HasKey(c => c.Code);
@@ -65,7 +69,7 @@ public sealed partial class Store
             new Coat("tortoiseshell", "玳瑁", 7),
             new Coat("other", "其他", 8),
             new Coat("unknown", "未知", 9));
-        m.Entity<Audit>().HasIndex(a => new { a.CatId, a.Version }).IsUnique();
+        m.Entity<Audit>().HasIndex(a => new { a.ObjectId, a.Version }).IsUnique();
         m.Entity<Cat>().Property(c => c.Id).ValueGeneratedNever();
         m.Entity<Cat>().Property(c => c.Version).IsConcurrencyToken();
         m.Entity<Cat>().HasIndex(c => new { c.FirstPublishedAt, c.Id });

@@ -35,6 +35,7 @@ public static partial class Catalog
     public static void Map(WebApplication app, RouteGroupBuilder admin)
     {
         MapPublication(app, admin);
+        MapSchool(admin);
         app.MapGet("/api/v1/config", Config);
         app.MapGet("/api/v1/cats", ListPublic);
         admin.MapPost("/cats", async (Store db, HttpContext ctx) =>
@@ -44,16 +45,27 @@ public static partial class Catalog
             await db.SaveChangesAsync();
             return Results.Created("/api/v1/admin/cats/" + cat.Id, View(cat));
         });
-        admin.MapGet("/cats", async (Store db, int? offset) =>
+        admin.MapGet("/cats", async (Store db, int? offset, string? status, Guid? campusId, string? q) =>
         {
-            var cats = await Current(db).AsNoTracking().OrderByDescending(c => c.UpdatedAt).ThenBy(c => c.Id)
+            var query = Current(db).AsNoTracking();
+            if (status == "published") query = query.Where(c => c.Revisions.Any(r => r.Live));
+            if (status == "draft") query = query.Where(c => c.FirstPublishedAt == null);
+            if (status == "unpublished") query = query.Where(c => c.FirstPublishedAt != null && !c.Revisions.Any(r => r.Live));
+            if (q?.Contains('\0') == true) throw new BadHttpRequestException("Invalid keyword");
+            var term = Search(q ?? "");
+            query = query.Where(c => c.Revisions.Any(r => (r.Live || r.PublishedAt == null) &&
+                (campusId == null || r.CampusId == campusId) && (term == "" || r.SearchName.Contains(term) || r.SearchAliases.Any(a => a.Contains(term)))));
+            var cats = await query.OrderByDescending(c => c.UpdatedAt).ThenBy(c => c.Id)
                 .Skip(Math.Max(offset ?? 0, 0)).Take(21).ToListAsync();
+            var ids = cats.SelectMany(c => c.Revisions).Select(r => r.Author).Distinct().ToArray();
+            var authors = await db.Users.Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.UserName);
             return new
             {
                 items = cats.Take(20).Select(c =>
                 {
                     var v = View(c);
-                    return new { v.Id, v.Status, name = v.Draft?.Name ?? v.Published!.Name, hasDraft = v.Draft != null };
+                    var author = c.Revisions.FirstOrDefault(r => r.PublishedAt == null) ?? c.Revisions.Single(r => r.Live);
+                    return new { v.Id, v.Status, editor = authors.GetValueOrDefault(author.Author), liveCampusId = v.Published?.CampusId, name = v.Draft?.Name ?? v.Published!.Name, hasDraft = v.Draft != null };
                 }),
                 hasMore = cats.Count > 20
             };
@@ -137,6 +149,8 @@ public static partial class Catalog
 
     static async Task<IResult?> Save(Store db, Cat cat, Draft d, HttpContext ctx)
     {
+        if (d?.CampusId is Guid campus)
+            await db.Database.ExecuteSqlAsync($"UPDATE \"Campuses\" SET \"EverUsed\"=true WHERE \"Id\"={campus}");
         var error = await Validate(db, d, ctx);
         if (error != null) return error;
         if (cat.Revisions.SingleOrDefault(r => r.PublishedAt == null) is Revision old)
@@ -145,7 +159,7 @@ public static partial class Catalog
             db.Remove(old);
             await db.SaveChangesAsync();
         }
-        cat.Revisions.Add(Copy(d, Actor(ctx)));
+        cat.Revisions.Add(Copy(d!, Actor(ctx)));
         return null;
     }
 }

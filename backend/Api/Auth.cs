@@ -55,7 +55,7 @@ public static class Auth
             o.Events.OnRedirectToAccessDenied = c => Error(c.HttpContext, 403).ExecuteAsync(c.HttpContext);
         });
         services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.Zero);
-        services.AddAuthorizationBuilder().AddPolicy("staff", p => p.RequireRole("Admin", "Editor"));
+        services.AddAuthorizationBuilder().AddPolicy("owner", p => p.RequireRole("Admin")).AddPolicy("staff", p => p.RequireRole("Admin", "Editor"));
         services.AddAntiforgery(o => { Secure(o.Cookie, "csrf"); o.HeaderName = "X-CSRF"; });
         services.AddRateLimiter(o =>
         {
@@ -105,19 +105,22 @@ public static class Auth
         var admin = app.MapGroup("/api/v1/admin").RequireAuthorization("staff");
         admin.MapGet("/auth/csrf", (HttpContext c, IAntiforgery csrf) =>
             new { token = csrf.GetAndStoreTokens(c).RequestToken }).AllowAnonymous();
-        admin.MapPost("/auth/login", async (Login input, HttpContext c, SignInManager<User> sign) =>
+        admin.MapPost("/auth/login", async (Login input, HttpContext c, Store db, SignInManager<User> sign) =>
         {
             if (string.IsNullOrWhiteSpace(input.Username) || string.IsNullOrEmpty(input.Password)
                 || input.Username.Length > 256 || input.Password.Length > 256) return Error(c, 400);
-            var result = await sign.PasswordSignInAsync(input.Username, input.Password, false, true);
-            return result.Succeeded ? Results.NoContent() : Error(c, 401, title: "账号或密码错误，或账号暂时锁定");
+            var user = await sign.UserManager.FindByNameAsync(input.Username);
+            var ok = user != null && !db.Entry(user).Property<bool>("Disabled").CurrentValue &&
+                (await sign.PasswordSignInAsync(user, input.Password, false, true)).Succeeded;
+            return ok ? Results.NoContent() : Error(c, 401, title: "账号或密码错误，或账号暂时锁定");
         }).AllowAnonymous().RequireRateLimiting("login");
-        admin.MapGet("/auth/me", (HttpContext c) => new { username = c.User.Identity!.Name });
+        admin.MapGet("/auth/me", (HttpContext c) => new { username = c.User.Identity!.Name, isAdmin = c.User.IsInRole("Admin") });
         admin.MapPost("/auth/logout", async (SignInManager<User> sign) =>
         {
             await sign.SignOutAsync();
             return Results.NoContent();
         });
+        Accounts.Map(admin);
         return admin;
     }
 

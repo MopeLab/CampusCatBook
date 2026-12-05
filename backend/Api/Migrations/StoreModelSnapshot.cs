@@ -64,7 +64,7 @@ namespace Api.Migrations
                     b.Property<Guid>("Actor")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("CatId")
+                    b.Property<Guid>("ObjectId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("Time")
@@ -75,7 +75,7 @@ namespace Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CatId", "Version")
+                    b.HasIndex("ObjectId", "Version")
                         .IsUnique();
 
                     b.ToTable("Audit");
@@ -89,6 +89,11 @@ namespace Api.Migrations
 
                     b.Property<bool>("Enabled")
                         .HasColumnType("boolean");
+
+                    b.Property<bool>("EverUsed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -280,9 +285,19 @@ namespace Api.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("integer");
 
+                    b.Property<long>("AccountVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L);
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("text");
+
+                    b.Property<bool>("Disabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("Email")
                         .HasMaxLength(256)
