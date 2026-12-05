@@ -1,6 +1,35 @@
-<view class="panel">
-  <view class="title">{{name}}</view>
-  <view class="muted">输入档案 ID 查看已发布的猫咪</view>
-  <input placeholder="粘贴档案 ID" bindinput="input" bindconfirm="open" />
-  <button bindtap="open">查看档案</button>
+<view class="screen" style="{{style}}">
+  <view class="panel">
+    <view class="brand">
+      <image wx:if="{{logo}}" src="{{logo}}" mode="aspectFit"/>
+      <view><view class="muted">{{schoolName}}</view><view class="title">{{name}}</view></view>
+    </view>
+    <input placeholder="搜索名字或别名" value="{{keyword}}" bindinput="input"/>
+    <view class="filters">
+      <picker range="{{campuses}}" range-key="name" value="{{campus}}" bindchange="selectCampus">{{campuses[campus].name}} ﹀</picker>
+      <picker range="{{coats}}" range-key="label" value="{{coat}}" bindchange="selectCoat">{{coats[coat].label}} ﹀</picker>
+      <view wx:if="{{keyword || campus || coat}}" bindtap="clear">清空</view>
+    </view>
+    <button size="mini" wx:if="{{configError}}" bindtap="config">重试学校配置</button>
+  </view>
+  <view wx:if="{{state === 'ready'}}" class="cards">
+    <view wx:for="{{items}}" wx:key="id" class="card" data-id="{{item.id}}" bindtap="openCat">
+      <image src="{{item.src}}" mode="aspectFill" lazy-load/>
+      <view class="card-name">{{item.name}}</view>
+      <view class="muted">{{item.campus || '校区待更新'}} · {{item.coat || '花色待更新'}}</view>
+    </view>
+  </view>
+  <view wx:elif="{{state === 'loading'}}" class="panel muted">正在读取档案…</view>
+  <view wx:elif="{{state === 'empty'}}" class="panel muted">还没有公开档案</view>
+  <view wx:elif="{{state === 'filtered'}}" class="panel muted">没有匹配的猫咪<button bindtap="clear">清空筛选</button></view>
+  <view wx:else class="panel muted">网络连接失败<button bindtap="retry">重试</button></view>
+  <view class="footer">
+    <button wx:if="{{cursor}}" loading="{{more==='loading'}}" bindtap="next">{{more==='error'?'加载失败，重试本页':'加载更多'}}</button>
+    <button size="mini" bindtap="retry">刷新列表</button>
+    <button size="mini" bindtap="toggle">按 ID 查看</button>
+    <view wx:if="{{direct}}">
+      <input placeholder="粘贴档案 ID" value="{{id}}" bindinput="inputId" bindconfirm="open"/>
+      <button bindtap="open">查看档案</button>
+    </view>
+  </view>
 </view>

@@ -56,3 +56,72 @@ input {
   background: white;
   color: #236552;
 }
+.screen {
+  min-height: 100vh;
+  padding: 1rpx 0 40rpx;
+  box-sizing: border-box;
+}
+.screen button {
+  background: var(--accent, #236552);
+  color: var(--ink, white);
+}
+.brand,
+.filters,
+.cards {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+}
+.brand image {
+  width: 96rpx;
+  height: 96rpx;
+  flex: none;
+}
+.brand .title {
+  margin: 0;
+}
+.filters {
+  margin-top: 24rpx;
+  justify-content: space-between;
+}
+.filters picker {
+  flex: 1;
+  min-width: 0;
+}
+.cards {
+  margin: 28rpx;
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+.card {
+  width: calc(50% - 10rpx);
+  overflow: hidden;
+  background: white;
+  border-radius: 24rpx;
+  word-break: break-all;
+}
+.card image {
+  display: block;
+  height: 300rpx;
+  border-radius: 0;
+}
+.card-name {
+  margin: 16rpx 20rpx 0;
+  font-weight: bold;
+}
+.card .muted {
+  margin: 2rpx 20rpx 18rpx;
+  font-size: 25rpx;
+}
+.footer {
+  margin: 28rpx;
+  text-align: center;
+}
+.footer button[size="mini"] {
+  margin: 20rpx 8rpx;
+  background: white;
+  color: #31463c;
+}
+swiper {
+  height: 500rpx;
+}

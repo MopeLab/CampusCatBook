@@ -1,4 +1,12 @@
-import { school, refresh, validId, image, get, type Detail } from "../../api";
+import {
+  appearance,
+  school,
+  refresh,
+  validId,
+  image,
+  get,
+  type Detail,
+} from "../../api";
 
 Page({
   data: {
@@ -7,7 +15,9 @@ Page({
     campus: "",
     coat: "",
     cover: "",
-    photoError: false,
+    photos: [] as { src: string; failed: boolean }[],
+    style: "",
+    name: "校猫志",
     configError: false,
     state: "loading",
   },
@@ -29,6 +39,7 @@ Page({
   labels() {
     const cat = this.data.cat,
       config = school();
+    this.setData(appearance());
     if (!cat) return;
     this.setData({
       campus: config?.campuses.find((c) => c.id === cat.campusId)?.name || "",
@@ -50,7 +61,13 @@ Page({
   },
   load() {
     const seq = ++this.sequence;
-    this.setData({ cat: null, state: "loading", photoError: false, cover: "" });
+    this.setData({
+      cat: null,
+      state: "loading",
+      photos: [],
+      cover: "",
+      ...appearance(),
+    });
     if (!validId(this.id)) {
       this.setData({ state: "hidden" });
       return;
@@ -66,6 +83,10 @@ Page({
         if (r.status !== 200 || !validId(r.data?.coverId)) throw Error();
         this.setData({
           cat: r.data,
+          photos: r.data.photoIds.map((id) => ({
+            src: image(id) + "?v=" + Date.now(),
+            failed: false,
+          })),
           state: "ready",
           aliases: r.data.aliases.join("、"),
           cover: image(r.data.coverId) + "?v=" + Date.now(),
@@ -76,17 +97,40 @@ Page({
         if (this.sequence === seq) this.setData({ state: "error" });
       });
   },
-  failed() {
-    this.setData({ photoError: true });
+  failed(e: WechatMiniprogram.CustomEvent) {
+    const i = e.currentTarget.dataset.i;
+    if (this.data.photos[i]?.src === e.currentTarget.dataset.src)
+      this.setData({ ["photos[" + i + "].failed"]: true });
   },
-  retryImage() {
+  retryImage(e: WechatMiniprogram.TouchEvent) {
+    const i = e.currentTarget.dataset.i;
     if (this.data.cat)
       this.setData({
-        photoError: false,
-        cover: image(this.data.cat.coverId) + "?v=" + Date.now(),
+        ["photos[" + i + "]"]: {
+          failed: false,
+          src: image(this.data.cat.photoIds[i]) + "?v=" + Date.now(),
+        },
       });
   },
+  zoom(e: WechatMiniprogram.TouchEvent) {
+    const urls = this.data.photos.map((p) => p.src);
+    wx.previewImage({ urls, current: urls[e.currentTarget.dataset.i] });
+  },
+  onShareAppMessage() {
+    const { cat, name } = this.data;
+    return cat
+      ? {
+          title: name + " · " + cat.name,
+          path: "/pages/cat/detail?id=" + cat.id,
+          imageUrl: image(cat.coverId, "share"),
+        }
+      : { title: name, path: "/pages/index/index" };
+  },
   home() {
+    if (getCurrentPages().length > 1) {
+      wx.navigateBack();
+      return;
+    }
     wx.reLaunch({ url: "/pages/index/index" });
   },
 });

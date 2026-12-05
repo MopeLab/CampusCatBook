@@ -1,3 +1,4 @@
+import { palette } from "./theme";
 import type { components } from "../../generated/api";
 import { base } from "./env";
 export type Detail = components["schemas"]["CatDetail"];
@@ -11,7 +12,20 @@ try {
 export const school = () => cache?.config;
 export const validId = (id: string) =>
   /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
-export const image = (id: string) => base + "/media/" + id + "/detail";
+export type CatPage = components["schemas"]["CatPage"];
+export const image = (id: string, size = "detail") =>
+  base + "/media/" + id + "/" + size;
+export function appearance() {
+  const config = school();
+  const { accent, ink, paper } = palette(config?.primaryColor, config?.theme);
+  const name = config?.displayName || "校猫志";
+  wx.setNavigationBarTitle?.({ title: name });
+  wx.setNavigationBarColor?.({ backgroundColor: accent, frontColor: ink });
+  return {
+    name,
+    style: "--accent:" + accent + ";--ink:" + ink + ";background:" + paper,
+  };
+}
 
 export function get<T>(path: string, etag?: string) {
   return new Promise<{ status: number; data: T; etag: string }>(

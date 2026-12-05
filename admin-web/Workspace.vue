@@ -256,6 +256,32 @@ function change(action: "draft" | "publish" | "unpublish") {
                 设封面</button
               ><small v-else>封面　</small>
               <button @click="form.photoIds.splice(i, 1)">移除</button>
+              <div>
+                <button
+                  :disabled="!i"
+                  @click="
+                    form.photoIds.splice(
+                      i - 1,
+                      0,
+                      ...form.photoIds.splice(i, 1),
+                    )
+                  "
+                >
+                  前移
+                </button>
+                <button
+                  :disabled="i === form.photoIds.length - 1"
+                  @click="
+                    form.photoIds.splice(
+                      i + 1,
+                      0,
+                      ...form.photoIds.splice(i, 1),
+                    )
+                  "
+                >
+                  后移
+                </button>
+              </div>
             </div>
           </div>
           <label v-if="form.photoIds.length < 12"
