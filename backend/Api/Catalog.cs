@@ -53,7 +53,7 @@ public static partial class Catalog
             if (status == "unpublished") query = query.Where(c => c.FirstPublishedAt != null && !c.Revisions.Any(r => r.Live));
             if (q?.Contains('\0') == true) throw new BadHttpRequestException("Invalid keyword");
             var term = Search(q ?? "");
-            query = query.Where(c => c.Revisions.Any(r => (r.Live || r.PublishedAt == null) &&
+            query = query.Where(c => c.Revisions.Any(r => (r.Live || (status != "published" && r.PublishedAt == null)) &&
                 (campusId == null || r.CampusId == campusId) && (term == "" || r.SearchName.Contains(term) || r.SearchAliases.Any(a => a.Contains(term)))));
             var cats = await query.OrderByDescending(c => c.UpdatedAt).ThenBy(c => c.Id)
                 .Skip(Math.Max(offset ?? 0, 0)).Take(21).ToListAsync();

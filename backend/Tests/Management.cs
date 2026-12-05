@@ -33,6 +33,8 @@ public partial class Flow
         Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync(url, school)).StatusCode);
         var west = (await result.Content.ReadFromJsonAsync<SchoolInput>())!.Campuses[0];
         cat = await Result(Save(cat, draft with { CampusId = west.Id }));
+        var pending = await client.GetFromJsonAsync<JsonObject>(Admin + "/cats?status=published&campusId=" + west.Id);
+        Assert.Empty(pending!["items"]!.AsArray());
         retire = school with { ExpectedVersion = school.ExpectedVersion + 1, Campuses = [west, original with { Enabled = false }] };
         Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync(url, retire)).StatusCode);
         await Result(Change(cat));
