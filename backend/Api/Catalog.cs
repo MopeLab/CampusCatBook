@@ -7,6 +7,8 @@ public record Detail(Guid Id, string Name, Guid CampusId, string CoatColor, Guid
     Guid[] PhotoIds, string Marks, string Bio, DateTime FirstPublishedAt, DateTime PublishedAt);
 public record AdminCat(Guid Id, long Version, string Status, Detail? Published, Draft? Draft);
 public record SaveInput(long ExpectedVersion, Draft Draft);
+public record CatCard(Guid Id, string Name, Guid CampusId, string CoatColor, Guid CoverId);
+public record CatPage(CatCard[] Items, string? NextCursor);
 
 public static partial class Catalog
 {
@@ -34,6 +36,7 @@ public static partial class Catalog
     {
         MapPublication(app, admin);
         app.MapGet("/api/v1/config", Config);
+        app.MapGet("/api/v1/cats", ListPublic);
         admin.MapPost("/cats", async (Store db, HttpContext ctx) =>
         {
             var cat = new Cat { Revisions = [new Revision { Author = Actor(ctx) }] };
