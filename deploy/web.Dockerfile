@@ -3,6 +3,7 @@ WORKDIR /src
 COPY package*.json .npmrc ./
 RUN npm ci --ignore-scripts
 COPY docs/openapi.json docs/
+COPY miniprogram/src/theme.ts miniprogram/src/
 COPY admin-web admin-web
 RUN npm run build:admin
 

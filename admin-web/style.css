@@ -99,3 +99,25 @@ button:disabled {
   padding: 12px;
   text-align: center;
 }
+nav {
+  width: min(92%, 1100px);
+  margin: 20px auto;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+}
+nav button {
+  border: 0;
+  background: transparent;
+}
+nav button[aria-current="true"] {
+  color: #164e3e;
+  background: #dcece5;
+  font-weight: 600;
+}
+input[type="checkbox"] {
+  width: auto;
+}
+header {
+  flex-wrap: wrap;
+}

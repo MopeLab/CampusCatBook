@@ -1,7 +1,17 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
 import Workspace from "./Workspace.vue";
-const workspace = ref<InstanceType<typeof Workspace>>();
+import Management from "./Management.vue";
+const workspace = ref<{ leave(): boolean }>();
+const admin = ref(false),
+  tab = ref("猫咪档案"),
+  campus = ref("");
+function go(name: string, id = "") {
+  if (name === tab.value || !workspace.value?.leave()) return;
+  tab.value = name;
+  campus.value = id;
+  if (id) history.replaceState(null, "", location.pathname);
+}
 import { request, ApiError } from "./api";
 const username = ref(""),
   password = ref(""),
@@ -23,9 +33,13 @@ async function session(action: "check" | "login" | "logout") {
       staff.value = "";
       return;
     }
-    staff.value = (
-      await request<{ username: string }>("/admin/auth/me")
-    ).username;
+    const me = await request<{ username: string; isAdmin: boolean }>(
+      "/admin/auth/me",
+    );
+    staff.value = me.username;
+    admin.value = me.isAdmin;
+    tab.value = "猫咪档案";
+    campus.value = "";
   } catch (e) {
     if (!(action === "check" && e instanceof ApiError && e.status === 401))
       error.value = e instanceof ApiError ? e.message : "无法连接服务，请重试";
@@ -63,5 +77,34 @@ onMounted(() => session("check"));
       {{ busy ? "请稍候" : "登录" }}
     </button>
   </form>
-  <Workspace v-else ref="workspace" :inert="busy" />
+  <template v-else>
+    <nav aria-label="管理功能">
+      <button
+        v-for="name in admin
+          ? ['猫咪档案', '学校设置', '人员账号', '操作记录', '修改密码']
+          : ['猫咪档案', '修改密码']"
+        :disabled="busy"
+        :aria-current="name === tab"
+        @click="go(name)"
+      >
+        {{ name }}
+      </button>
+    </nav>
+    <Workspace
+      v-if="tab === '猫咪档案'"
+      ref="workspace"
+      :inert="busy"
+      :initial-campus="campus"
+    />
+    <Management
+      v-else
+      ref="workspace"
+      :key="tab"
+      :tab="tab"
+      :username="staff"
+      :inert="busy"
+      @move="(id) => go('猫咪档案', id)"
+      @signed-out="staff = ''"
+    />
+  </template>
 </template>

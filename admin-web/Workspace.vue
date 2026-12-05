@@ -4,11 +4,21 @@ import type { components } from "../generated/api";
 import { request, ApiError } from "./api";
 type S = components["schemas"];
 type Cat = S["AdminCat"];
+const props = defineProps<{ initialCampus: string }>();
+const filters = ref({
+  q: "",
+  status: props.initialCampus ? "published" : "",
+  campusId: props.initialCampus,
+});
+const campuses = ref<{ id: string; name: string; enabled: boolean }[]>([]);
+const conflict = ref(false);
 type Page = {
   items: {
     id: string;
     name: string;
     status: Cat["status"];
+    editor: string;
+    liveCampusId: string | null;
     hasDraft: boolean;
   }[];
   hasMore: boolean;
@@ -62,6 +72,7 @@ async function run(task: () => Promise<void>) {
   try {
     await task();
   } catch (e) {
+    if (e instanceof ApiError && e.status === 409) conflict.value = true;
     error.value =
       e instanceof ApiError ? e.message : "连接失败，请检查网络后重试";
   } finally {
@@ -69,6 +80,7 @@ async function run(task: () => Promise<void>) {
   }
 }
 function show(c: Cat) {
+  conflict.value = false;
   cat.value = c;
   const d = c.draft ?? c.published!;
   form.value = {
@@ -85,7 +97,10 @@ function show(c: Cat) {
   history.replaceState(null, "", "?id=" + c.id);
 }
 async function list(start = 0) {
-  page.value = await request<Page>(base + "?offset=" + start);
+  const params = new URLSearchParams({ offset: String(start) });
+  for (const [key, value] of Object.entries(filters.value))
+    if (value) params.set(key, value);
+  page.value = await request<Page>(base + "?" + params);
   offset.value = start;
 }
 function open(id?: string) {
@@ -102,6 +117,7 @@ function open(id?: string) {
 function initialize() {
   return run(async () => {
     config.value = await request<S["Config"]>("/config");
+    campuses.value = await request("/admin/campuses");
     await list();
     const id = new URLSearchParams(location.search).get("id");
     if (id && /^[a-f0-9-]{36}$/i.test(id))
@@ -173,6 +189,25 @@ function change(action: "draft" | "publish" | "unpublish") {
           新建档案
         </button>
       </div>
+      <form @submit.prevent="run(() => list())">
+        <input
+          v-model="filters.q"
+          placeholder="名字或别名"
+          aria-label="搜索档案"
+        />
+        <select v-model="filters.status" aria-label="状态筛选">
+          <option value="">全部状态</option>
+          <option v-for="(label, key) in labels" :value="key">
+            {{ label }}
+          </option>
+        </select>
+        <select v-model="filters.campusId" aria-label="范围筛选">
+          <option value="">全部校区</option>
+          <option v-for="c in campuses" :value="c.id">{{ c.name }}</option>
+        </select>
+        <button :disabled="busy">筛选</button>
+      </form>
+      <p v-if="page && !page.items.length">没有匹配的档案</p>
       <button v-if="!page && !busy" @click="initialize">重新连接</button>
       <button
         v-for="item in page?.items"
@@ -186,7 +221,8 @@ function change(action: "draft" | "publish" | "unpublish") {
           }}{{
             item.status === "published" && item.hasDraft ? " · 有草稿" : ""
           }}
-          · {{ item.id.slice(-6) }}</small
+          · {{ item.id.slice(-6) }} · {{ item.editor }}
+          {{ campuses.find((c) => c.id === item.liveCampusId)?.name }}</small
         >
       </button>
       <div class="row" v-if="offset || page?.hasMore">
@@ -232,8 +268,12 @@ function change(action: "draft" | "publish" | "unpublish") {
             <label
               >校区<select v-model="form.campusId">
                 <option :value="null">请选择</option>
-                <option v-for="c in config?.campuses" :value="c.id">
-                  {{ c.name }}
+                <option
+                  v-for="c in campuses"
+                  :value="c.id"
+                  :disabled="!c.enabled"
+                >
+                  {{ c.name }}{{ c.enabled ? "" : "（已停用）" }}
                 </option>
               </select></label
             >
@@ -351,6 +391,14 @@ function change(action: "draft" | "publish" | "unpublish") {
           </div>
         </dialog>
       </template>
+      <p v-if="conflict && cat">
+        已保留当前输入。<a
+          :href="'?id=' + cat.id"
+          target="_blank"
+          rel="noopener"
+          >另开最新版本进行比较</a
+        >，核对后再重新读取。
+      </p>
       <p v-if="error" role="alert">{{ error }}</p>
       <p role="status">{{ busy ? "处理中…" : message }}</p>
     </section>
@@ -370,6 +418,10 @@ section,
 dialog {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+aside form {
+  display: grid;
+  gap: 8px;
 }
 aside {
   display: grid;
