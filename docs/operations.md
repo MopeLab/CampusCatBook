@@ -1,0 +1,74 @@
+# 学校接入与运维
+
+## 首次部署
+
+每所学校使用独立的 Compose 项目、域名、数据卷、密码和微信 AppID。服务器需要 Docker 和 Compose v2。以下命令在 Linux 服务器的部署包根目录执行。
+
+1. 从 [GitHub Releases](https://github.com/MopeLab/CampusCatBook/releases) 下载同一版本的 `campuscatbook-deploy.tar.gz` 和 `SHA256SUMS`。运行 `sha256sum -c SHA256SUMS` 后解包。
+2. 让域名指向服务器，开放 Caddy 使用的 TCP 80 和 443。复制 `deploy/.env.example` 为 `deploy/.env` 并设为仅自己可读。分别用 `openssl rand -hex 32` 生成 `DB_PASSWORD` 和 `POSTGRES_PASSWORD`。将 `DOMAIN` 设为学校域名，`BIND` 设为 `0.0.0.0`，`HTTP_PORT`、`HTTPS_PORT` 设为 `80`、`443`。同一主机部署多个实例时，为每个实例分配不同的 Compose 项目名、监听地址或入口端口和 `NETWORK_PREFIX`。
+3. 在 `deploy/.env` 设置 `API_IMAGE=ghcr.io/mopelab/campuscatbook-api:<版本>` 和 `WEB_IMAGE=ghcr.io/mopelab/campuscatbook-web:<版本>`，两处均使用该发布的标签。若镜像需要登录，由部署账号先登录 GHCR。部署后记录两份镜像的摘要。
+
+```sh
+dc() { docker compose -p campuscat-school --env-file deploy/.env -f deploy/compose.yaml -f deploy/release.yaml "$@"; }
+dc pull
+dc up -d --wait
+dc exec -T api dotnet Api.dll probe
+dc exec api dotnet Api.dll init-admin
+```
+
+首次部署后打开 `https://<学校域名>/admin/`。配置学校名称、标识、主题、校区和人员账号。建档时使用已获授权的照片，公开位置只写到校区。发布一只测试猫，核对 `/api/v1/config`、首页列表、档案和图片，并在服务重启后复查。同机各实例在 `dc` 中使用自己的项目名和环境文件。
+
+## 微信小程序与日常编辑
+
+小程序从同一标签的源码构建。使用仓库规定的 Node.js 和 npm 版本运行 `npm ci --ignore-scripts`，再以学校自己的 `WX_APPID` 和 `API_BASE=https://<学校域名>/api/v1` 运行 `npm run build:mini`。将 `miniprogram/dist` 导入微信开发者工具，在学校账号后台登记实际使用的 HTTPS 请求和下载域名。用 iOS 和 Android 手机启用域名校验，分别检查首页检索、组合筛选、图片放大、弱网重试、群聊分享冷启动及已下架链接，再提交平台审核。记录手机系统、微信和基础库版本。
+
+编辑员先保存草稿，核对封面顺序、公开文字和校区，再确认发布。编辑已发布档案期间，访客仍读取上一公开版本。下架后旧分享链接会显示档案不可见，群聊里的旧卡片标题和缩略图可能留存。换届时先用新管理员账号完成登录和发布权限验证，再停用离任账号，交接微信主体、域名、GHCR、备份和恢复材料。已初始化的 PostgreSQL 要通过数据库角色和部署配置一起轮换密码，直接修改环境文件会使 API 和数据库凭证不一致。
+
+## 联合备份与恢复
+
+提前公告维护窗口。停掉 Web 和 API，等待它们完全退出后再备份。以下示例同时保留档案数据库、照片卷、登录密钥和 Caddy 数据。备份目录及 `deploy/.env` 都需要受限权限，复制到其他位置前加密。Caddy 的数据可能含证书私钥。
+
+```sh
+umask 077
+backup="backups/$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir -p "$backup"
+dc stop web api
+dc exec -T db pg_dump -U cats -d cats --format=custom > "$backup/cats.dump"
+dc run --rm --no-deps -T --user root --entrypoint tar api \
+  -C / -czf - photos keys > "$backup/api.tar.gz"
+dc run --rm --no-deps -T --user root --entrypoint tar web \
+  -C / -czf - data config > "$backup/caddy.tar.gz"
+dc images > "$backup/images.txt"
+dc exec -T db psql -U cats -d cats -Atc \
+  'SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY "MigrationId"' \
+  > "$backup/migrations.txt"
+(cd "$backup" && sha256sum cats.dump api.tar.gz caddy.tar.gz images.txt migrations.txt > SHA256SUMS)
+dc up -d --wait
+```
+
+逐条核对命令退出状态。任一步失败就将本次备份标为失败，排查后重新备份。单独加密保存对应的环境文件、镜像摘要和部署包。备份成功后用 `dc exec -T api dotnet Api.dll probe` 检查服务，再抽查已发布档案和照片。
+
+恢复演练应使用空白项目和新卷，先使用原发布版本及独立的网络和端口。在隔离主机恢复原域名和 Caddy 卷。若仅用本地域名测试，可以让 Caddy 创建新的证书卷。用恢复目标的 `dc` 执行以下步骤，直到成功启动前保持入口关闭。
+
+```sh
+(cd "$backup" && sha256sum -c SHA256SUMS)
+dc pull
+dc up -d --wait db
+dc exec -T db pg_restore -U cats -d cats --exit-on-error --single-transaction < "$backup/cats.dump"
+dc run --rm --no-deps -T --user root --entrypoint tar api \
+  -C / -xzf - < "$backup/api.tar.gz"
+dc run --rm --no-deps -T --user root --entrypoint tar web \
+  -C / -xzf - < "$backup/caddy.tar.gz"
+dc up -d --wait
+dc exec -T api dotnet Api.dll probe
+```
+
+核对迁移版本、档案条数、照片文件数、公开图、草稿权限、旧分享 ID 和管理员登录，再恢复流量。记录恢复耗时和备份时间。生产恢复涉及备份之后的写入时，先保存故障现场副本，确认这些写入如何补录。
+
+## 升级、回退与排障
+
+阅读目标版本的发布说明。在隔离副本先恢复最近一次备份，再拉取目标版本镜像，执行 `dc stop web api`、`dc up -d --wait` 和就绪检查。正式升级前重新备份一次，保留旧部署包与旧镜像摘要。迁移失败时保持入口关闭，查看 `dc ps -a` 与 `dc logs --tail 100 migrate`。数据库结构仍与旧版兼容时可恢复旧镜像；否则在空白项目中恢复升级前备份，再切换流量。
+
+图片或详情故障时先用公开 API 检查档案当前的发布状态，再查看 `dc logs --tail 100 api web` 和磁盘余量。访问后台失败时核查 DNS、HTTPS 和 Caddy 日志。小程序开发版能访问而真机失败时检查学校平台的合法域名、证书链和实际请求端口。对外分享日志前移除 Cookie、令牌、密码及个人数据。
+
+维护者只在验收所需的条件齐备后签名并推送 `vX.Y.Z` 标签。标签触发整套检查，通过后生成 Linux amd64 镜像、部署包和版本说明。需要特别处理的数据迁移、停机窗口和回退限制由维护者写入当期发布说明。

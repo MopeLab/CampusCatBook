@@ -19,7 +19,7 @@ const env = {
   BIND: "127.0.0.1",
   HTTP_PORT: "18088",
   HTTPS_PORT: "18443",
-  NETWORK_PREFIX: "172.29.88",
+  NETWORK_PREFIX: process.env.SMOKE_NETWORK_PREFIX || "172.29.88",
   DB_PASSWORD: secret(),
   POSTGRES_PASSWORD: secret(),
 };
@@ -243,7 +243,10 @@ try {
   await expect(button("登录")).toBeVisible();
   console.log("本机 HTTPS、后台、详情页逻辑、容器重建与下架检查通过");
 } finally {
-  await browser?.close();
-  // This randomly named project is created solely for this test.
-  compose(["down", "--volumes", "--rmi", "local"]);
+  try {
+    await browser?.close();
+  } finally {
+    // This randomly named project is created solely for this test.
+    compose(["down", "--volumes", "--rmi", "local"]);
+  }
 }

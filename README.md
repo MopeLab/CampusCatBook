@@ -46,6 +46,9 @@ npm run build:mini
 - `npm run check` 检查格式、OpenAPI 与匿名样例。`npm run build:admin` 构建 Vue 后台，`npm run test:mini` 检查详情、缓存和请求失败时的表现。
 - 后端使用 .NET SDK 10.0.404。设置环境变量 `DB_PASSWORD` 为独立开发库密码，然后运行 `docker compose -f deploy/dev.yaml up -d --wait`、`dotnet restore backend --locked-mode` 和 `dotnet test backend --no-restore`。集成测试在本机 55432 端口上创建并清理随机命名的 PostgreSQL 测试库。
 - 浏览器端到端测试使用 Playwright。构建小程序并安装 Chromium（`npx playwright install chromium`），或设置 `BROWSER_CHANNEL=msedge` 使用已安装的 Edge。在仓库根运行 `node scripts/smoke.mjs`。测试使用同一组镜像创建两套独立实例，使用合成图片及本机端口 18088、18443、19088、19443，最终清理本次测试卷。浏览器请求通过 Playwright 转发到本机，由 Node 在测试进程内校验两套 Caddy 根证书。
+- 如果默认测试网段 `172.29.88.0/24` 或 `172.29.89.0/24` 已被占用，可用 `SMOKE_NETWORK_PREFIX` 和 `SMOKE_SECOND_NETWORK_PREFIX` 分别指定空闲网段的前三段，例如 `172.29.90` 和 `172.29.91`。
+
+[学校接入、备份恢复与升级](docs/operations.md)
 
 [使用与接口约定](docs/contract.md) · [公开 OpenAPI](docs/openapi.json) · [虚构样例](docs/examples.json) · [页面线框](docs/screens.svg)
 

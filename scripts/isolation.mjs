@@ -87,7 +87,7 @@ export async function isolation({
     ...env,
     HTTP_PORT: "19088",
     HTTPS_PORT: "19443",
-    NETWORK_PREFIX: "172.29.89",
+    NETWORK_PREFIX: process.env.SMOKE_SECOND_NETWORK_PREFIX || "172.29.89",
     DB_PASSWORD: secret(),
     POSTGRES_PASSWORD: secret(),
   };

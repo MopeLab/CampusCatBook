@@ -1,0 +1,10 @@
+services:
+  migrate:
+    build: !reset null
+    image: ${API_IMAGE:?Set API_IMAGE}
+  api:
+    build: !reset null
+    image: ${API_IMAGE:?Set API_IMAGE}
+  web:
+    build: !reset null
+    image: ${WEB_IMAGE:?Set WEB_IMAGE}
