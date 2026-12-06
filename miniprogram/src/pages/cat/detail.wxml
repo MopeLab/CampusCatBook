@@ -1,26 +1,32 @@
-<view class="screen" style="{{style}}">
-<view wx:if="{{state === 'ready'}}" class="panel detail-panel">
-  <swiper indicator-dots="{{photos.length>1}}">
-    <swiper-item wx:for="{{photos}}" wx:key="src">
-      <image wx:if="{{!item.failed}}" data-i="{{index}}" data-src="{{item.src}}" src="{{item.src}}" mode="aspectFit" bindtap="zoom" binderror="failed"/>
-      <button wx:else data-i="{{index}}" bindtap="retryImage">照片加载失败，点此重试</button>
-    </swiper-item>
-  </swiper>
-  <view class="title">{{cat.name}}</view>
-  <view wx:if="{{aliases}}" class="muted">又名 {{aliases}}</view>
-  <view class="meta">{{campus}} {{coat}}</view>
-  <button size="mini" plain wx:if="{{configError}}" bindtap="config">重试学校配置</button>
-  <button size="mini" plain wx:elif="{{!campus || !coat}}" bindtap="load">刷新校区与花色</button>
-  <view wx:if="{{cat.marks}}" class="section">辨认特征<text>{{cat.marks}}</text></view>
-  <view wx:if="{{cat.bio}}" class="section">简介<text>{{cat.bio}}</text></view>
-  <view class="detail-actions">
-    <button hover-class="is-pressed" open-type="share">分享档案</button>
+<view class="detail-shell" style="{{style}}">
+  <view style="padding-top:{{navTop}}px">
+    <view class="back" style="height:{{navHeight}}px" bindtap="home" aria-role="button">〈 回首页</view>
   </view>
-</view>
-<view wx:else class="panel state-panel">
-  <view wx:if="{{state === 'hidden'}}">档案暂不可见</view>
-  <view wx:elif="{{state === 'error'}}">暂时无法连接服务<button plain bindtap="load">重试</button></view>
-  <view wx:else>正在读取档案…</view>
-</view>
-<button class="home" hover-class="is-pressed" bindtap="home">回首页</button>
+  <scroll-view scroll-y type="list" style="flex:1;height:0">
+    <view class="screen">
+    <view wx:if="{{state === 'ready'}}" class="panel detail-panel">
+      <swiper indicator-dots="{{photos.length>1}}">
+        <swiper-item wx:for="{{photos}}" wx:key="src">
+          <image wx:if="{{!item.failed}}" data-i="{{index}}" data-src="{{item.src}}" src="{{item.src}}" mode="aspectFit" bindtap="zoom" binderror="failed"/>
+          <button wx:else data-i="{{index}}" bindtap="retryImage">照片加载失败，点此重试</button>
+        </swiper-item>
+      </swiper>
+      <view class="title">{{cat.name}}</view>
+      <view wx:if="{{aliases}}" class="muted">又名 {{aliases}}</view>
+      <view class="meta">{{campus}} {{coat}}</view>
+      <button size="mini" plain wx:if="{{configError}}" bindtap="config">重试学校配置</button>
+      <button size="mini" plain wx:elif="{{!campus || !coat}}" bindtap="load">刷新校区与花色</button>
+      <view wx:if="{{cat.marks}}" class="section">辨认特征<text>{{cat.marks}}</text></view>
+      <view wx:if="{{cat.bio}}" class="section">简介<text>{{cat.bio}}</text></view>
+      <view class="detail-actions">
+        <button hover-class="is-pressed" open-type="share">分享档案</button>
+      </view>
+    </view>
+    <view wx:else class="panel state-panel">
+      <view wx:if="{{state === 'hidden'}}">档案暂不可见</view>
+      <view wx:elif="{{state === 'error'}}">暂时无法连接服务<button plain bindtap="load">重试</button></view>
+      <view wx:else>正在读取档案…</view>
+    </view>
+    </view>
+  </scroll-view>
 </view>

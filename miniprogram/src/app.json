@@ -1,9 +1,9 @@
 {
   "pages": ["pages/index/index", "pages/cat/detail"],
-  "renderer": "skyline",
+  "lazyCodeLoading": "requiredComponents",
   "rendererOptions": {
     "skyline": {
-      "defaultDisplayBlock": true
+      "defaultDisplayBlock": true, "disableABTest": true
     }
   },
   "componentFramework": "glass-easel",

@@ -1,4 +1,4 @@
-import { palette } from "./theme";
+import { palette, variables } from "./theme";
 import type { components } from "../../generated/api";
 import { base } from "./env";
 export type Detail = components["schemas"]["CatDetail"];
@@ -15,51 +15,19 @@ export const validId = (id: string) =>
 export type CatPage = components["schemas"]["CatPage"];
 export const image = (id: string, size = "detail") =>
   base + "/media/" + id + "/" + size;
-export function appearance() {
+export function appearance(nativeNavigation = true) {
   const config = school();
-  const {
-    accent,
-    accentStrong,
-    accentSoft,
-    canvas,
-    ink,
-    muted,
-    paper,
-    surface,
-    line,
-  } = palette(config?.primaryColor, config?.theme);
+  const colors = palette(config?.primaryColor, config?.theme);
   const name = config?.displayName || "校猫志";
-  wx.setNavigationBarTitle?.({ title: name });
-  wx.setNavigationBarColor?.({
-    backgroundColor: accent,
-    frontColor: ink === "#FFFCF7" ? "#ffffff" : "#000000",
-  });
-  return {
-    name,
-    style:
-      "--accent:" +
-      accent +
-      ";--accent-strong:" +
-      accentStrong +
-      ";--accent-soft:" +
-      accentSoft +
-      ";--canvas:" +
-      canvas +
-      ";--ink:" +
-      ink +
-      ";--muted:" +
-      muted +
-      ";--paper:" +
-      paper +
-      ";--surface:" +
-      surface +
-      ";--line:" +
-      line +
-      ";background:" +
-      paper,
-  };
+  if (nativeNavigation) {
+    wx.setNavigationBarTitle?.({ title: name });
+    wx.setNavigationBarColor?.({
+      backgroundColor: colors.accent,
+      frontColor: colors.onAccent,
+    });
+  }
+  return { name, style: variables(colors) };
 }
-
 export function get<T>(path: string, etag?: string) {
   return new Promise<{ status: number; data: T; etag: string }>(
     (resolve, reject) =>

@@ -94,10 +94,7 @@ async function school(save = false) {
         expectedVersion: value!.version,
       })
     : await request<Settings>("/admin/settings");
-  if (next.primaryColor.toLowerCase() === "#236552") {
-    next.primaryColor = "#D5A675";
-    next.theme = "warm";
-  }
+  next.primaryColor = palette(next.primaryColor, next.theme).accent;
   settings.value = next;
   baseline.value = JSON.stringify(settings.value);
 }
@@ -222,15 +219,15 @@ onUnmounted(() => window.removeEventListener("beforeunload", guard));
           <button
             type="button"
             @click="
-              settings.theme = 'warm';
-              settings.primaryColor = '#D5A675';
+              settings.theme = 'default';
+              settings.primaryColor = palette().accent;
             "
           >
             恢复默认主题
           </button>
         </div>
         <div class="sample" :style="{ background: colors.paper }">
-          <div :style="{ background: colors.accent, color: colors.ink }">
+          <div :style="{ background: colors.accent, color: colors.onAccent }">
             {{ settings.displayName }}
           </div>
           <div class="row">

@@ -17,6 +17,8 @@ Page({
     cover: "",
     photos: [] as { src: string; failed: boolean }[],
     style: "",
+    navTop: 24,
+    navHeight: 44,
     name: "校猫志",
     configError: false,
     state: "loading",
@@ -24,6 +26,12 @@ Page({
   id: "",
   sequence: 0,
   onLoad(options) {
+    const capsule = wx.getMenuButtonBoundingClientRect?.();
+    if (capsule?.height)
+      this.setData({
+        navTop: Math.max(0, capsule.top - 6),
+        navHeight: capsule.height + 12,
+      });
     this.id = options.id || "";
   },
   onShow() {
@@ -39,7 +47,7 @@ Page({
   labels() {
     const cat = this.data.cat,
       config = school();
-    this.setData(appearance());
+    this.setData(appearance(false));
     if (!cat) return;
     this.setData({
       campus: config?.campuses.find((c) => c.id === cat.campusId)?.name || "",
@@ -66,7 +74,7 @@ Page({
       state: "loading",
       photos: [],
       cover: "",
-      ...appearance(),
+      ...appearance(false),
     });
     if (!validId(this.id)) {
       this.setData({ state: "hidden" });

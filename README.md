@@ -48,3 +48,5 @@ npm run build:mini
 - 浏览器端到端测试使用 Playwright。构建小程序并安装 Chromium（`npx playwright install chromium`），或设置 `BROWSER_CHANNEL=msedge` 使用已安装的 Edge。在仓库根运行 `node scripts/smoke.mjs`。测试使用同一组镜像创建两套独立实例，使用合成图片及本机端口 18088、18443、19088、19443，最终清理本次测试卷。浏览器请求通过 Playwright 转发到本机，由 Node 在测试进程内校验两套 Caddy 根证书。
 
 [使用与接口约定](docs/contract.md) · [公开 OpenAPI](docs/openapi.json) · [虚构样例](docs/examples.json) · [页面线框](docs/screens.svg)
+
+[两端视觉语言](docs/visual-language.md)

@@ -17,6 +17,7 @@ for (const path of [
   "app.wxss",
   "pages/index/index.wxml",
   "pages/cat/detail.wxml",
+  "pages/cat/detail.json",
 ])
   copyFileSync("miniprogram/src/" + path, dir + path);
 writeFileSync(

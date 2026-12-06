@@ -12,13 +12,15 @@
 | `--canvas`        | `#EDE3D5` | 图片占位、导航背景和大面积辅助底色 |
 | `--surface`       | `#FFFDF9` | 卡片、表单和弹层表面               |
 | `--accent`        | `#D5A675` | 主题主色、轻量强调和控件焦点       |
-| `--accent-strong` | `#936B4D` | 主要操作、标题强调和链接           |
+| `--accent-strong` | `#795438` | 主要操作、标题强调和链接           |
 | `--accent-soft`   | `#F2E5D3` | 筛选状态、导航选中和成功提示       |
 | `--ink`           | `#302923` | 正文与高对比度文本                 |
-| `--muted`         | `#806E5D` | 辅助说明、校区和状态信息           |
+| `--muted`         | `#705E4F` | 辅助说明、校区和状态信息           |
 | `--line`          | `#E4D7C6` | 细边界和分隔线                     |
 
-后台和小程序都从 `miniprogram/src/theme.ts` 的 `palette` 读取基础令牌。学校可以设置主色，但缺省值和旧版绿色值会回到暖色基线。主色用于强调，不用于铺满页面。
+后台和小程序都从 `miniprogram/src/theme.ts` 的 `palette` 读取基础令牌。学校可以设置主色，但缺省值和 default 下的旧版绿色值会回到暖色基线。主色用于强调，不用于铺满页面。
+
+warm 底色为 #F6ECDE。主色上的文字单独使用 --on-accent，正文始终使用 --ink。焦点环使用 #936B4D，小字加深至 #795438。
 
 ## 排版与层级
 
@@ -50,7 +52,7 @@
 - 频繁操作只提供按压反馈，使用 `transform: scale(0.98)`，时长 100 至 160ms。
 - 弹层、预览和状态切换使用透明度与 transform，时长 150 至 250ms，曲线使用 `cubic-bezier(0.23, 1, 0.32, 1)`。
 - 不动画化布局尺寸、边距和颜色大范围重排。列表刷新以状态文本和内容变化为主，不添加循环装饰动画。
-- 小程序已启用 Skyline 渲染引擎。可优先使用 `hover-class` 配合 transform 与 opacity 做可中断的按压反馈，照片浏览继续交给原生 `swiper` 和 `wx.previewImage`。
+- 详情页使用 Skyline、自定义返回入口和 scroll-view。首页使用 WebView，保留原生筛选和触底分页。可优先使用 `hover-class` 配合 transform 与 opacity 做可中断的按压反馈，照片浏览继续交给原生 `swiper` 和 `wx.previewImage`。
 - `prefers-reduced-motion` 下关闭非必要过渡，保留状态变化和可用的按压反馈。
 
 ## 反同质化约束
