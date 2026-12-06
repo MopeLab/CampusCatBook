@@ -1,28 +1,30 @@
 <view class="screen" style="{{style}}">
-  <view class="panel">
+  <view class="panel hero">
     <view class="brand">
       <image wx:if="{{logo}}" src="{{logo}}" mode="aspectFit"/>
-      <view><view class="muted">{{schoolName}}</view><view class="title">{{name}}</view></view>
+      <view><view class="eyebrow">{{schoolName}}</view><view class="title">{{name}}</view></view>
     </view>
-    <input placeholder="搜索名字或别名" value="{{keyword}}" bindinput="input"/>
+    <input class="search-input" placeholder="搜索名字或别名" value="{{keyword}}" bindinput="input"/>
     <view class="filters">
-      <picker range="{{campuses}}" range-key="name" value="{{campus}}" bindchange="selectCampus">{{campuses[campus].name}} ﹀</picker>
-      <picker range="{{coats}}" range-key="label" value="{{coat}}" bindchange="selectCoat">{{coats[coat].label}} ﹀</picker>
-      <view wx:if="{{keyword || campus || coat}}" bindtap="clear">清空</view>
+      <picker class="filter-chip" range="{{campuses}}" range-key="name" value="{{campus}}" bindchange="selectCampus">{{campuses[campus].name}}　⌄</picker>
+      <picker class="filter-chip" range="{{coats}}" range-key="label" value="{{coat}}" bindchange="selectCoat">{{coats[coat].label}}　⌄</picker>
+      <view class="clear-chip" wx:if="{{keyword || campus || coat}}" bindtap="clear">清空</view>
     </view>
-    <button size="mini" wx:if="{{configError}}" bindtap="config">重试学校配置</button>
+    <button size="mini" plain wx:if="{{configError}}" bindtap="config">重试学校配置</button>
   </view>
   <view wx:if="{{state === 'ready'}}" class="cards">
-    <view wx:for="{{items}}" wx:key="id" class="card" data-id="{{item.id}}" bindtap="openCat">
+    <view wx:for="{{items}}" wx:key="id" class="card" hover-class="is-pressed" data-id="{{item.id}}" bindtap="openCat">
       <image src="{{item.src}}" mode="aspectFill" lazy-load/>
-      <view class="card-name">{{item.name}}</view>
-      <view class="muted">{{item.campus || '校区待更新'}} · {{item.coat || '花色待更新'}}</view>
+      <view class="card-body">
+        <view class="card-name">{{item.name}}</view>
+        <view class="muted">{{item.campus || '校区待更新'}} · {{item.coat || '花色待更新'}}</view>
+      </view>
     </view>
   </view>
-  <view wx:elif="{{state === 'loading'}}" class="panel muted">正在读取档案…</view>
-  <view wx:elif="{{state === 'empty'}}" class="panel muted">还没有公开档案</view>
-  <view wx:elif="{{state === 'filtered'}}" class="panel muted">没有匹配的猫咪<button bindtap="clear">清空筛选</button></view>
-  <view wx:else class="panel muted">网络连接失败<button bindtap="retry">重试</button></view>
+  <view wx:elif="{{state === 'loading'}}" class="panel state-panel">正在读取档案…</view>
+  <view wx:elif="{{state === 'empty'}}" class="panel state-panel">还没有公开档案</view>
+  <view wx:elif="{{state === 'filtered'}}" class="panel state-panel">没有匹配的猫咪<button plain bindtap="clear">清空筛选</button></view>
+  <view wx:else class="panel state-panel">网络连接失败<button plain bindtap="retry">重试</button></view>
   <view class="footer">
     <button wx:if="{{cursor}}" loading="{{more==='loading'}}" bindtap="next">{{more==='error'?'加载失败，重试本页':'加载更多'}}</button>
     <button size="mini" bindtap="retry">刷新列表</button>

@@ -88,12 +88,17 @@ async function run(task: () => Promise<void>, success = "") {
 }
 async function school(save = false) {
   const value = settings.value;
-  settings.value = save
+  const next = save
     ? await request<Settings>("/admin/settings", "PUT", {
         ...value,
         expectedVersion: value!.version,
       })
     : await request<Settings>("/admin/settings");
+  if (next.primaryColor.toLowerCase() === "#236552") {
+    next.primaryColor = "#D5A675";
+    next.theme = "warm";
+  }
+  settings.value = next;
   baseline.value = JSON.stringify(settings.value);
 }
 function logo(e: Event) {
@@ -217,8 +222,8 @@ onUnmounted(() => window.removeEventListener("beforeunload", guard));
           <button
             type="button"
             @click="
-              settings.theme = 'default';
-              settings.primaryColor = '#236552';
+              settings.theme = 'warm';
+              settings.primaryColor = '#D5A675';
             "
           >
             恢复默认主题
@@ -347,8 +352,10 @@ onUnmounted(() => window.removeEventListener("beforeunload", guard));
         </form>
         <div class="entry" v-for="u in accounts">
           <div class="row">
-            <strong class="grow">{{ u.username }}</strong
-            >{{ u.role === "Admin" ? "管理员" : "编辑员" }} ·
+            <strong class="grow">{{ u.username }}</strong>{{
+              u.role === "Admin" ? "管理员" : "编辑员"
+            }}
+            ·
             {{ u.enabled ? "已启用" : "已停用" }}
             <button @click="update(u, true)">
               改为{{ u.role === "Admin" ? "编辑员" : "管理员" }}
@@ -467,11 +474,11 @@ input[type="color"] {
   object-fit: contain;
 }
 .entry {
-  border-top: 1px solid #dae4dd;
+  border-top: 1px solid var(--line);
   padding-top: 12px;
 }
 small {
-  color: #51665b;
+  color: var(--muted);
 }
 form > button {
   justify-self: start;
@@ -483,6 +490,6 @@ form > button {
   padding: 12px;
 }
 [role="status"]:not(:empty) {
-  background: #eef5f1;
+  background: var(--accent-soft);
 }
 </style>

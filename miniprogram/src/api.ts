@@ -17,13 +17,46 @@ export const image = (id: string, size = "detail") =>
   base + "/media/" + id + "/" + size;
 export function appearance() {
   const config = school();
-  const { accent, ink, paper } = palette(config?.primaryColor, config?.theme);
+  const {
+    accent,
+    accentStrong,
+    accentSoft,
+    canvas,
+    ink,
+    muted,
+    paper,
+    surface,
+    line,
+  } = palette(config?.primaryColor, config?.theme);
   const name = config?.displayName || "校猫志";
   wx.setNavigationBarTitle?.({ title: name });
-  wx.setNavigationBarColor?.({ backgroundColor: accent, frontColor: ink });
+  wx.setNavigationBarColor?.({
+    backgroundColor: accent,
+    frontColor: ink === "#FFFCF7" ? "#ffffff" : "#000000",
+  });
   return {
     name,
-    style: "--accent:" + accent + ";--ink:" + ink + ";background:" + paper,
+    style:
+      "--accent:" +
+      accent +
+      ";--accent-strong:" +
+      accentStrong +
+      ";--accent-soft:" +
+      accentSoft +
+      ";--canvas:" +
+      canvas +
+      ";--ink:" +
+      ink +
+      ";--muted:" +
+      muted +
+      ";--paper:" +
+      paper +
+      ";--surface:" +
+      surface +
+      ";--line:" +
+      line +
+      ";background:" +
+      paper,
   };
 }
 

@@ -437,11 +437,11 @@ aside {
   overflow-wrap: anywhere;
 }
 .item[aria-current="true"] {
-  background: #eef5f1;
-  border-color: #236552;
+  background: var(--accent-soft);
+  border-color: var(--accent);
 }
 small {
-  color: #51665b;
+  color: var(--muted);
 }
 fieldset {
   margin: 20px 0 0;
@@ -501,7 +501,7 @@ dialog {
   color: inherit;
 }
 dialog::backdrop {
-  background: #16272099;
+  background: #5b432f66;
 }
 dialog img {
   display: block;
@@ -521,8 +521,8 @@ dialog p {
 }
 [role="status"]:not(:empty) {
   padding: 12px;
-  color: #236552;
-  background: #eef5f1;
+  color: var(--accent-strong);
+  background: var(--accent-soft);
 }
 @media (max-width: 760px) {
   main {
