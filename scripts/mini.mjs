@@ -1,4 +1,5 @@
 import { copyFileSync, writeFileSync } from "node:fs";
+import app from "../miniprogram/src/app.json" with { type: "json" };
 const appid = process.env.WX_APPID || "touristappid";
 const url = new URL(process.env.API_BASE || "https://localhost:8443/api/v1");
 if (
@@ -15,9 +16,7 @@ const dir = "miniprogram/dist/";
 for (const path of [
   "app.json",
   "app.wxss",
-  "pages/index/index.wxml",
-  "pages/cat/detail.wxml",
-  "pages/cat/detail.json",
+  ...app.pages.flatMap((page) => [page + ".json", page + ".wxml"]),
 ])
   copyFileSync("miniprogram/src/" + path, dir + path);
 writeFileSync(
