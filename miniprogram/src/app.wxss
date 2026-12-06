@@ -245,11 +245,49 @@ swiper {
   flex-direction: column;
   background: var(--paper, #faf6ef);
 }
-.back {
-  display: flex;
-  align-items: center;
+.detail-nav {
   padding-left: 16px;
-  width: 100px;
+}
+
+.detail-back {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 76px;
+}
+
+.detail-back-pill {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 32px;
+  border: 1px solid var(--line, #e4d7c6);
+  border-radius: 16px;
+  background: var(--surface, #fffdf9);
+  color: var(--ink, #302923);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.detail-back-chevron {
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-left: 2px solid var(--accent-strong, #795438);
+  border-bottom: 2px solid var(--accent-strong, #795438);
+  transform: rotate(45deg);
+}
+
+.detail-back-pressed {
+  background: var(--accent-soft, #f2e5d3);
+}
+
+.detail-panel .detail-default-cover {
+  display: block;
+  height: 340rpx;
+  margin-bottom: 24rpx;
 }
 .detail-actions button {
   background: var(--accent);

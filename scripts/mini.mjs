@@ -30,7 +30,7 @@ writeFileSync(
       appid,
       projectname: "CampusCatBook",
       compileType: "miniprogram",
-      setting: { urlCheck: true, es6: true },
+      setting: { urlCheck: true, es6: true, skylineRenderEnable: true },
     },
     null,
     2,

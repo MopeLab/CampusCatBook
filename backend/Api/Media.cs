@@ -4,6 +4,7 @@ using System.Buffers.Binary;
 
 public static class Media
 {
+    internal static readonly Guid DefaultCoverId = new("00000000-0000-4000-8000-000000000000");
     const int MaxBytes = 10 * 1024 * 1024;
     static readonly SemaphoreSlim Worker = new(1);
     static readonly Dictionary<string, int> Sizes = new() { ["card"] = 480, ["share"] = 800, ["detail"] = 1800 };
@@ -17,7 +18,10 @@ public static class Media
         admin.MapPost("/media", Upload).RequireRateLimiting("upload");
         admin.MapGet("/media/{id}/{size}", (Guid id, string size, Store db, Storage store, HttpContext ctx) => Read(id, size, db, store, ctx, true));
         app.MapGet("/api/v1/media/{id}/{size}", (Guid id, string size, Store db, Storage store, HttpContext ctx) => Read(id, size, db, store, ctx, false));
+        app.MapGet("/api/v1/media/default-cover", () => DefaultCover());
     }
+
+    static IResult DefaultCover() => Results.File(Path.Combine(AppContext.BaseDirectory, "Assets", "default-cover.jpg"), "image/jpeg");
 
     static async Task<IResult> Read(Guid id, string size, Store db, Storage store, HttpContext ctx, bool staff)
     {
@@ -29,6 +33,7 @@ public static class Media
             return LogoReady(store, id) ? Results.File(PathFor(store, id, "logo"), "image/png") : Auth.Error(ctx, 503);
         }
         if (!Sizes.ContainsKey(size)) return Auth.Error(ctx, 400, field: "size");
+        if (!staff && id == DefaultCoverId) return DefaultCover();
         var allowed = await db.Assets.AnyAsync(a => a.Id == id && a.Purpose == "cat" &&
             (staff || db.Revisions.Any(r => r.Live && r.Photos.Any(p => p.AssetId == a.Id))));
         var path = PathFor(store, id, size);

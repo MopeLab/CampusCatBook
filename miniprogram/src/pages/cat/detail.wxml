@@ -1,16 +1,23 @@
 <view class="detail-shell" style="{{style}}">
-  <view style="padding-top:{{navTop}}px">
-    <view class="back" style="height:{{navHeight}}px" bindtap="home" aria-role="button">〈 回首页</view>
+  <view class="detail-nav" style="padding-top:{{navTop}}px">
+    <view class="detail-back" style="height:{{navHeight}}px" bindtap="home"
+      aria-role="button" aria-label="{{backToList ? '返回上一页' : '返回首页'}}">
+      <view class="detail-back-pill" hover-class="detail-back-pressed">
+        <view class="detail-back-chevron" aria-hidden="true"/>
+        <text>{{backToList ? '返回' : '首页'}}</text>
+      </view>
+    </view>
   </view>
   <scroll-view scroll-y type="list" style="flex:1;height:0">
     <view class="screen">
     <view wx:if="{{state === 'ready'}}" class="panel detail-panel">
-      <swiper indicator-dots="{{photos.length>1}}">
+      <swiper wx:if="{{photos.length}}" indicator-dots="{{photos.length>1}}">
         <swiper-item wx:for="{{photos}}" wx:key="src">
           <image wx:if="{{!item.failed}}" data-i="{{index}}" data-src="{{item.src}}" src="{{item.src}}" mode="aspectFit" bindtap="zoom" binderror="failed"/>
           <button wx:else data-i="{{index}}" bindtap="retryImage">照片加载失败，点此重试</button>
         </swiper-item>
       </swiper>
+      <image wx:else class="detail-default-cover" src="{{cover}}" mode="aspectFill" aria-label="默认封面"/>
       <view class="title">{{cat.name}}</view>
       <view wx:if="{{aliases}}" class="muted">又名 {{aliases}}</view>
       <view class="meta">{{campus}} {{coat}}</view>

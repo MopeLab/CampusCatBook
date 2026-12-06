@@ -152,6 +152,7 @@ try {
   const require = createRequire(import.meta.url);
   require("../miniprogram/dist/env.js").base = origin + "/api/v1";
   let mini;
+  globalThis.getCurrentPages = () => [mini];
   globalThis.Page = (p) => {
     mini = Object.assign(p, {
       setData(d) {
@@ -239,6 +240,36 @@ try {
   await hidden(cover);
   mini.onShow();
   await expect.poll(() => mini.data.state).toBe("hidden");
+  await button("新建档案").click();
+  await input("主名").fill("留白");
+  await input("校区").selectOption({ label: "东校区" });
+  await input("花色").selectOption("unknown");
+  await button("保存草稿").click();
+  await status("草稿已保存");
+  await button("预览发布").click();
+  const defaultCover = page.getByRole("img", { name: "默认封面" });
+  await expect
+    .poll(() => defaultCover.evaluate((img) => img.naturalWidth))
+    .toBeGreaterThan(0);
+  await button("确认发布").click();
+  await status("档案已发布");
+  const photoLessId = new URL(page.url()).searchParams.get("id");
+  const photoLess = JSON.parse(
+    (await read(origin + "/api/v1/cats/" + photoLessId)).body,
+  );
+  validate("CatDetail", photoLess);
+  assert.deepEqual(photoLess.photoIds, [photoLess.coverId]);
+  await input("主名").fill("留白 · 更新");
+  await button("保存草稿").click();
+  await status("草稿已保存");
+  const placeholder = await read(
+    origin + "/api/v1/media/" + photoLess.coverId + "/share",
+  );
+  assert.equal(placeholder.header["content-type"], "image/jpeg");
+  assert.deepEqual(
+    placeholder.body,
+    (await read(origin + "/api/v1/media/default-cover")).body,
+  );
   await button("退出登录").click();
   await expect(button("登录")).toBeVisible();
   console.log("本机 HTTPS、后台、详情页逻辑、容器重建与下架检查通过");

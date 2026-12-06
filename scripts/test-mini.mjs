@@ -4,6 +4,7 @@ import f from "../docs/examples.json" with { type: "json" };
 
 const requests = [];
 let page;
+globalThis.getCurrentPages = () => [page];
 globalThis.wx = {
   request: (r) => requests.push(r),
   getStorageSync: () => undefined,
@@ -56,6 +57,20 @@ page.load();
 requests.splice(0).forEach((r) => r.fail());
 await tick();
 assert.equal(page.data.state, "error");
+page.load();
+const [refreshConfig, withoutPhoto] = requests.splice(0);
+ok(refreshConfig, null, 304);
+const defaultCoverId = "00000000-0000-4000-8000-000000000000";
+ok(withoutPhoto, {
+  ...f.details[0],
+  coverId: defaultCoverId,
+  photoIds: [defaultCoverId],
+});
+await tick();
+assert.equal(page.data.state, "ready");
+assert.deepEqual(page.data.photos, []);
+assert(page.data.cover.endsWith(`/${defaultCoverId}/detail`));
+assert(page.onShareAppMessage().imageUrl.endsWith(`/${defaultCoverId}/share`));
 console.log("详情并行加载、缓存、迟到响应和不可见状态检查通过");
 await import("../miniprogram/dist/pages/index/index.js");
 page.onLoad();

@@ -173,6 +173,17 @@
         }
       }
     },
+    "/media/default-cover": {
+      "get": {
+        "summary": "读取内置默认封面",
+        "responses": {
+          "200": {
+            "description": "内置默认封面",
+            "content": { "image/jpeg": {} }
+          }
+        }
+      }
+    },
     "/media/{id}/{size}": {
       "get": {
         "parameters": [
@@ -340,7 +351,8 @@
           },
           "coverId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "description": "封面照片 ID，无照片时为内置默认封面 ID 00000000-0000-4000-8000-000000000000。"
           }
         }
       },
@@ -404,7 +416,8 @@
           },
           "coverId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "description": "首张照片的 ID，无照片时为内置默认封面 ID 00000000-0000-4000-8000-000000000000。"
           },
           "aliases": {
             "type": "array",
@@ -426,6 +439,7 @@
           },
           "photoIds": {
             "type": "array",
+            "description": "按相册顺序排列的照片 ID。无照片时仅含内置默认封面 ID。",
             "items": {
               "type": "string",
               "format": "uuid"

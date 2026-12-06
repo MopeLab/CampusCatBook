@@ -19,6 +19,7 @@ public static partial class Catalog
     static Detail Published(Cat cat, Revision r)
     {
         var photos = Photos(r);
+        if (photos.Length == 0) photos = [Media.DefaultCoverId];
         return new(cat.Id, r.Name, r.CampusId!.Value, r.CoatColor!, photos[0], r.Aliases, photos, r.Marks, r.Bio,
             cat.FirstPublishedAt!.Value, r.PublishedAt!.Value);
     }

@@ -30,8 +30,8 @@ public static partial class Catalog
         if (error != null) return error;
         if (draft.SearchName.Length == 0) return Auth.Error(ctx, 400, title: "请填写主名", field: "name");
         if (d.CoatColor == null) return Auth.Error(ctx, 400, title: "请选择花色", field: "coatColor");
-        if (d.PhotoIds.Length == 0 || !d.PhotoIds.All(id => Media.Ready(storage, id)))
-            return Auth.Error(ctx, 400, title: "请上传可用的照片并确认封面", field: "photoIds");
+        if (!d.PhotoIds.All(id => Media.Ready(storage, id)))
+            return Auth.Error(ctx, 400, title: "请移除不可用的照片或重新上传", field: "photoIds");
         // Campus deactivation must take the same row lock before checking live references.
         if (d.CampusId is Guid campus)
             await db.Database.ExecuteSqlAsync($"SELECT 1 FROM \"Campuses\" WHERE \"Id\"={campus} FOR UPDATE");

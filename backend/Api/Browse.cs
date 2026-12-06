@@ -40,7 +40,7 @@ public static partial class Catalog
             {
                 x.time,
                 card = new CatCard(x.Id, x.r.Name, x.r.CampusId!.Value,
-                x.r.CoatColor!, x.r.Photos.Where(p => p.Position == 0).Select(p => p.AssetId).First())
+                x.r.CoatColor!, x.r.Photos.Where(p => p.Position == 0).Select(p => (Guid?)p.AssetId).FirstOrDefault() ?? Media.DefaultCoverId)
             }).ToListAsync();
         var next = rows.Count <= size ? null : protector.Protect(JsonSerializer.Serialize(new Anchor(rows[size - 1].time, rows[size - 1].card.Id)));
         return Results.Ok(new CatPage(rows.Take(size).Select(x => x.card).ToArray(), next));

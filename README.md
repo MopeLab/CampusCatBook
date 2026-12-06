@@ -11,7 +11,7 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml up -d --build --wai
 docker compose --env-file deploy/.env -f deploy/compose.yaml exec api dotnet Api.dll init-admin
 ```
 
-按提示输入首位管理员的账号和密码。打开 [本机后台](https://localhost:8443/admin/)，新建档案，选择校区和花色，上传一张授权照片，保存草稿，再点击「预览发布」。编辑页显示的档案 ID 可直接用于小程序。
+按提示输入首位管理员的账号和密码。打开 [本机后台](https://localhost:8443/admin/)，新建档案，填写主名，选择校区和花色，保存草稿，再点击「预览发布」。可上传授权照片，未上传时使用默认封面。编辑页显示的档案 ID 可直接用于小程序。
 
 本机使用 Caddy 的本地 CA，浏览器可能提示证书未受信任。可以用下面的命令导出此实例的**公开根证书**，供本地测试客户端校验证书。
 
@@ -40,6 +40,8 @@ npm run build:mini
 微信开发者工具导入 `miniprogram/dist`。默认构建使用本机 HTTPS 地址。若开发者工具拒绝占位值 `touristappid`，请设置 `WX_APPID` 为有权限的测试号或学校 AppID，再重新构建。模拟器本地联调时可在该测试项目的详情设置中临时关闭合法域名和证书校验。可直接在首页浏览或搜索，也可点「按 ID 查看」粘贴后台显示的 ID，或在编译模式中设置页面 `pages/cat/detail` 和参数 `id=<档案 ID>`。
 
 真机联调前，在构建环境设置 `WX_APPID` 和 `API_BASE`（如 `https://cats.example.edu/api/v1`），重新构建。手机需能访问这个域名，微信侧需配置合法域名和可信 HTTPS 证书。本机默认地址仅用于桌面调试。
+
+首页使用 WebView，详情使用 Skyline。已有开发者工具项目如果把「启用 Skyline 渲染调试」关掉，需要打开该选项再编译。`project.private.config.json` 的同名设置优先于构建生成的 `project.config.json`。
 
 ## 开发检查
 

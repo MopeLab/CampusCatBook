@@ -74,6 +74,12 @@ for (const [q, n] of [
     n,
   );
 }
+const defaultCoverId = "00000000-0000-4000-8000-000000000000";
+check("CatDetail", {
+  ...a,
+  coverId: defaultCoverId,
+  photoIds: [defaultCoverId],
+});
 check("CatDetail", { ...a, photoIds: [] }, false);
 check("CatDetail", { ...a, draft: f.draft.draft }, false);
 check("CatCard", { ...f.page.items[0], coatColor: "missing" }, false);

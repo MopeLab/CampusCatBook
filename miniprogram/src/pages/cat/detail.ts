@@ -8,6 +8,8 @@ import {
   type Detail,
 } from "../../api";
 
+const defaultCoverId = "00000000-0000-4000-8000-000000000000";
+
 Page({
   data: {
     cat: null as Detail | null,
@@ -19,6 +21,7 @@ Page({
     style: "",
     navTop: 24,
     navHeight: 44,
+    backToList: false,
     name: "校猫志",
     configError: false,
     state: "loading",
@@ -27,10 +30,11 @@ Page({
   sequence: 0,
   onLoad(options) {
     const capsule = wx.getMenuButtonBoundingClientRect?.();
+    this.setData({ backToList: getCurrentPages().length > 1 });
     if (capsule?.height)
       this.setData({
-        navTop: Math.max(0, capsule.top - 6),
-        navHeight: capsule.height + 12,
+        navTop: Math.max(0, capsule.top - Math.max(0, (44 - capsule.height) / 2)),
+        navHeight: Math.max(44, capsule.height),
       });
     this.id = options.id || "";
   },
@@ -89,15 +93,18 @@ Page({
           return;
         }
         if (r.status !== 200 || !validId(r.data?.coverId)) throw Error();
+        const hasPhotos = r.data.coverId !== defaultCoverId;
         this.setData({
           cat: r.data,
-          photos: r.data.photoIds.map((id) => ({
-            src: image(id) + "?v=" + Date.now(),
-            failed: false,
-          })),
+          photos: hasPhotos
+            ? r.data.photoIds.map((id) => ({
+                src: image(id) + "?v=" + Date.now(),
+                failed: false,
+              }))
+            : [],
           state: "ready",
           aliases: r.data.aliases.join("、"),
-          cover: image(r.data.coverId) + "?v=" + Date.now(),
+          cover: image(r.data.coverId) + (hasPhotos ? "?v=" + Date.now() : ""),
         });
         this.labels();
       })

@@ -47,16 +47,12 @@ const coat = computed(
       ?.label,
 );
 const ready = computed(
-  () =>
-    !!(
-      form.value?.name.trim() &&
-      campus.value &&
-      coat.value &&
-      form.value.photoIds.length
-    ),
+  () => !!(form.value?.name.trim() && campus.value && coat.value),
 );
 const image = (id: string, size = "card") =>
   "/api/v1/admin/media/" + id + "/" + size;
+const defaultCover = "/api/v1/media/default-cover";
+const defaultCoverId = "00000000-0000-4000-8000-000000000000";
 function leave() {
   return !busy.value && (!dirty.value || confirm("放弃尚未保存的修改？"));
 }
@@ -90,7 +86,7 @@ function show(c: Cat) {
     coatColor: d.coatColor,
     marks: d.marks,
     bio: d.bio,
-    photoIds: [...d.photoIds],
+    photoIds: d.photoIds.filter((id) => id !== defaultCoverId),
   };
   aliases.value = d.aliases.join("\n");
   baseline.value = snapshot();
@@ -330,7 +326,7 @@ function change(action: "draft" | "publish" | "unpublish") {
               accept="image/jpeg,image/png,image/webp"
               @change="upload"
             /><small
-              >首张为封面 · 每张最多 10 MiB · 上传失败可重新选择</small
+              >照片可选，未上传时使用默认封面。首张照片为封面，每张最多 10 MiB。</small
             ></label
           >
           <label
@@ -348,7 +344,7 @@ function change(action: "draft" | "publish" | "unpublish") {
               v-model="form.bio"
             />
           </label>
-          <small>发布前请填好主名、校区和花色，上传封面并保存草稿。</small>
+          <small>发布前请填好主名、校区和花色，再保存草稿。</small>
           <div class="actions">
             <button
               v-if="cat.published"
@@ -372,17 +368,22 @@ function change(action: "draft" | "publish" | "unpublish") {
         </fieldset>
         <dialog ref="preview">
           <h2>发布预览 · v{{ cat.version }}</h2>
-          <img
-            v-for="id in form.photoIds"
-            :src="image(id, 'detail')"
-            alt="档案照片"
-          />
+          <template v-if="form.photoIds.length">
+            <img
+              v-for="id in form.photoIds"
+              :key="id"
+              :src="image(id, 'detail')"
+              alt="档案照片"
+            />
+          </template>
+          <img v-else :src="defaultCover" alt="默认封面" />
           <h1>{{ form.name }}</h1>
           <p>{{ campus }} · {{ coat }}</p>
           <p>{{ form.aliases.join("、") }}</p>
           <p>{{ form.marks }}</p>
           <p>{{ form.bio }}</p>
-          <p>请确认照片已获授权，文字和照片未暴露具体位置。</p>
+          <p v-if="form.photoIds.length">请确认照片已获授权，文字和照片未暴露具体位置。</p>
+          <p v-else>该档案将使用默认封面。请确认文字未暴露具体位置。</p>
           <div class="actions">
             <button @click="preview?.close()">返回编辑</button
             ><button class="primary" @click="change('publish')">

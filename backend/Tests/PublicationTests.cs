@@ -32,7 +32,7 @@ public partial class Flow
         var b = await Photo();
         var campus = await db.Campuses.SingleAsync();
         var d = cat.Draft! with { Name = "团子", CampusId = campus.Id, CoatColor = "unknown" };
-        cat = await Result(Save(cat, d));
+        cat = await Result(Save(cat, d with { CoatColor = null }));
         Assert.Equal(HttpStatusCode.BadRequest, (await Change(cat)).StatusCode);
         cat = await Result(Save(cat, d with { PhotoIds = [a] }));
         var preview = cat;
@@ -66,5 +66,36 @@ public partial class Flow
         Assert.Equal(first.FirstPublishedAt, cat.Published!.FirstPublishedAt);
         (await guest.GetAsync(Image(b))).EnsureSuccessStatusCode();
         Assert.Equal(4, await db.Set<Audit>().CountAsync());
+    }
+
+    [Fact]
+    public async Task RemovingAllPhotosUsesDefaultCoverAndWithdrawsOldMedia()
+    {
+        await SignIn();
+        using var guest = Client();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Store>();
+        var campus = await db.Campuses.SingleAsync();
+        var photo = await Photo();
+        var cat = await NewCat();
+        var draft = cat.Draft! with { Name = "留白", CampusId = campus.Id, CoatColor = "unknown", PhotoIds = [photo] };
+        cat = await Result(Save(cat, draft));
+        cat = await Result(Change(cat));
+        cat = await Result(Save(cat, draft with { PhotoIds = [] }));
+        Assert.Equal(photo, cat.Published!.CoverId);
+        cat = await Result(Change(cat));
+
+        var detail = (await guest.GetFromJsonAsync<Detail>("/api/v1/cats/" + cat.Id))!;
+        var list = (await guest.GetFromJsonAsync<CatPage>("/api/v1/cats"))!;
+        Assert.Equal(new Guid("00000000-0000-4000-8000-000000000000"), detail.CoverId);
+        Assert.Equal(detail.CoverId, Assert.Single(detail.PhotoIds));
+        Assert.Equal(detail.CoverId, Assert.Single(list.Items).CoverId);
+        var cover = await guest.GetAsync($"/api/v1/media/{detail.CoverId}/share");
+        cover.EnsureSuccessStatusCode();
+        Assert.Equal("image/jpeg", cover.Content.Headers.ContentType!.MediaType);
+        Assert.Equal(await guest.GetByteArrayAsync("/api/v1/media/default-cover"), await cover.Content.ReadAsByteArrayAsync());
+        Assert.Equal(HttpStatusCode.NotFound, (await guest.GetAsync($"/api/v1/media/{photo}/detail")).StatusCode);
+        cat = await Result(Change(cat, "unpublish"));
+        Assert.Empty(cat.Draft!.PhotoIds);
     }
 }
