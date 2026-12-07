@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import { setImmediate as tick } from "node:timers/promises";
 import f from "../docs/examples.json" with { type: "json" };
 
@@ -80,6 +81,7 @@ ok(requests.shift(), { items: [f.page.items[0]], nextCursor: "abc" });
 ok(old, f.page);
 await tick();
 assert.equal(page.data.items.length, 1);
+assert.match(page.data.items[0].src, /^https:.*\/card$/);
 page.next();
 page.onReachBottom();
 requests.shift().fail();
@@ -101,3 +103,39 @@ ok(requests.shift(), { items: [], nextCursor: null });
 await tick();
 assert.equal(page.data.state, "filtered");
 console.log("首页筛选、续页失败、返回位置和分享路径检查通过");
+
+const require = createRequire(import.meta.url);
+const indexPath = "../miniprogram/dist/pages/index/index.js";
+const lanBase = "http://192.168.1.2:8090/api/v1";
+require("../miniprogram/dist/env.js").base = lanBase;
+delete require.cache[require.resolve("../miniprogram/dist/api.js")];
+delete require.cache[require.resolve(indexPath)];
+wx.arrayBufferToBase64 = (bytes) => Buffer.from(bytes).toString("base64");
+require(indexPath);
+page.onLoad();
+ok(requests.shift(), f.page);
+await tick();
+assert.deepEqual(
+  page.data.items.map(({ src }) => src),
+  ["", ""],
+);
+const [firstCover, staleCover, schoolConfig] = requests.splice(0);
+assert.equal(
+  firstCover.url,
+  `${lanBase}/media/${f.page.items[0].coverId}/card`,
+);
+assert.equal(firstCover.responseType, "arraybuffer");
+const jpeg = Uint8Array.of(0xff, 0xd8, 0xff, 0xd9).buffer;
+ok(firstCover, jpeg);
+firstCover.complete();
+assert.equal(page.data["items[0].src"], "data:image/jpeg;base64,/9j/2Q==");
+ok(schoolConfig, f.config);
+await tick();
+page.clear();
+ok(staleCover, jpeg);
+staleCover.complete();
+assert.equal(page.data["items[1].src"], undefined);
+ok(requests.shift(), { items: [], nextCursor: null });
+await tick();
+assert.equal(page.data.state, "empty");
+console.log("局域网 HTTP 首页封面使用原生请求，筛选后丢弃旧封面响应");

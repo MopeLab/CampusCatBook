@@ -7,16 +7,23 @@ import {
   validId,
   type CatPage,
 } from "../../api";
+import { base } from "../../env";
 
 type Card = CatPage["items"][number];
-function describe(card: Card) {
+const lanCovers = base.startsWith("http://");
+function cardLabels(card: Card) {
   const config = school();
   return {
-    ...card,
-    src: image(card.coverId, "card"),
     campus: config?.campuses.find((c) => c.id === card.campusId)?.name || "",
     coat:
       config?.coatColors.find((c) => c.code === card.coatColor)?.label || "",
+  };
+}
+function describe(card: Card) {
+  return {
+    ...card,
+    ...cardLabels(card),
+    src: lanCovers ? "" : image(card.coverId, "card"),
   };
 }
 Page({
@@ -26,6 +33,7 @@ Page({
     schoolName: "",
     logo: "",
     configError: false,
+    lanCovers,
     items: [] as ReturnType<typeof describe>[],
     campuses: [{ id: "", name: "全部校区" }],
     coats: [{ code: "", label: "全部花色" }],
@@ -41,7 +49,11 @@ Page({
   sequence: 0,
   timer: 0,
   alive: true,
+  coverBatch: 0,
+  coverQueue: [] as { index: number; coverId: string }[],
+  activeCovers: 0,
   onLoad() {
+    this.coverQueue = [];
     this.applyConfig();
     this.load(true);
   },
@@ -52,6 +64,7 @@ Page({
     this.alive = false;
     clearTimeout(this.timer);
     ++this.sequence;
+    this.coverQueue = [];
   },
   config() {
     this.applyConfig();
@@ -84,9 +97,9 @@ Page({
     if (campus < 0 || coat < 0) this.reset();
     else
       d.items.forEach((item, i) => {
-        const labels = describe(item);
+        const labels = cardLabels(item);
         if (item.campus !== labels.campus || item.coat !== labels.coat)
-          this.setData({ ["items[" + i + "]"]: labels });
+          this.setData({ ["items[" + i + "]"]: { ...item, ...labels } });
       });
   },
   input(e: WechatMiniprogram.Input) {
@@ -108,6 +121,8 @@ Page({
   reset(debounce = false) {
     clearTimeout(this.timer);
     ++this.sequence;
+    ++this.coverBatch;
+    this.coverQueue = [];
     this.setData({ items: [], cursor: "", more: "", state: "loading" });
     wx.pageScrollTo?.({ scrollTop: 0, duration: 0 });
     if (debounce) this.timer = setTimeout(() => this.load(true), 280);
@@ -137,6 +152,7 @@ Page({
         }
         if (r.status !== 200) throw Error();
         const cards = r.data.items.map(describe);
+        const start = first ? 0 : d.items.length;
         const patch: Record<string, unknown> = {};
         if (first) patch.items = cards;
         else
@@ -150,12 +166,52 @@ Page({
           state:
             !first || cards.length ? "ready" : params ? "filtered" : "empty",
         });
+        if (lanCovers) {
+          cards.forEach(({ coverId }, i) => {
+            this.coverQueue.push({ index: start + i, coverId });
+          });
+          this.loadCovers();
+        }
         if (cards.some((card) => !card.campus || !card.coat)) this.config();
       })
       .catch(() => {
         if (seq === this.sequence)
           this.setData(first ? { state: "error" } : { more: "error" });
       });
+  },
+  loadCovers() {
+    // Keep LAN HTTP out of the WebView image loader. Use the same native
+    // request path as the list and send only the small card JPEG to the view.
+    while (this.alive && this.activeCovers < 4 && this.coverQueue.length) {
+      const { index, coverId } = this.coverQueue.shift()!;
+      const batch = this.coverBatch;
+      ++this.activeCovers;
+      wx.request<ArrayBuffer>({
+        url: image(coverId, "card"),
+        responseType: "arraybuffer",
+        timeout: 10000,
+        success: ({ statusCode, data }) => {
+          if (!this.alive || batch !== this.coverBatch) return;
+          const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : [];
+          if (statusCode === 200 && bytes[0] === 0xff && bytes[1] === 0xd8) {
+            this.setData({
+              ["items[" + index + "].src"]:
+                "data:image/jpeg;base64," + wx.arrayBufferToBase64(data),
+            });
+          } else {
+            console.warn("局域网封面响应无效", coverId, statusCode);
+          }
+        },
+        fail: ({ errMsg }) => {
+          if (this.alive && batch === this.coverBatch)
+            console.warn("局域网封面加载失败", coverId, errMsg);
+        },
+        complete: () => {
+          --this.activeCovers;
+          this.loadCovers();
+        },
+      });
+    }
   },
   retry() {
     this.reset();
