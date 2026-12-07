@@ -1,9 +1,10 @@
-name: 检查与发布
+name: "Dev: 检查与发布"
 
 on:
   pull_request:
+    branches: [dev]
   push:
-    branches: [main]
+    branches: [dev]
     tags: ["v*.*.*"]
 
 permissions:
