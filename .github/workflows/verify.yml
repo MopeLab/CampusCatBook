@@ -1,11 +1,10 @@
-name: "Dev: 检查与发布"
+name: "Dev: 检查"
 
 on:
   pull_request:
     branches: [dev]
   push:
     branches: [dev]
-    tags: ["v*.*.*"]
 
 permissions:
   contents: read
@@ -54,46 +53,3 @@ jobs:
           dotnet test backend --no-build --no-restore
       - run: npx playwright install --with-deps chromium
       - run: node scripts/smoke.mjs
-
-  publish:
-    if: github.ref_type == 'tag'
-    needs: verify
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    permissions:
-      contents: write
-      packages: write
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - name: 构建并检查镜像和部署包
-        run: |
-          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          repository="ghcr.io/${GITHUB_REPOSITORY,,}"
-          for service in api web; do
-            docker build -f "deploy/$service.Dockerfile" \
-              --build-arg "REVISION=$(git rev-parse HEAD)" \
-              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-              --label "org.opencontainers.image.version=$GITHUB_REF_NAME" \
-              -t "$repository-$service:$GITHUB_REF_NAME" .
-          done
-          docker run --rm --entrypoint find "$repository-api:$GITHUB_REF_NAME" /app > image-files.txt
-          docker run --rm --entrypoint find "$repository-web:$GITHUB_REF_NAME" /srv /etc/caddy >> image-files.txt
-          if grep -Ei '(^|/)(\.agent|\.git|\.env(\.[^/]*)?|backups|secrets|tests?|testresults|examples\.json)(/|$)|\.(key|pem|pfx|dump)$' image-files.txt; then
-            exit 1
-          fi
-          git archive --format=tar.gz --output=campuscatbook-deploy.tar.gz HEAD -- \
-            LICENSE README.md docs/operations.md deploy/compose.yaml \
-            deploy/release.yaml deploy/.env.example deploy/init.sh
-          sha256sum campuscatbook-deploy.tar.gz > SHA256SUMS
-      - name: 推送版本镜像并发布部署包
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          repository="ghcr.io/${GITHUB_REPOSITORY,,}"
-          docker push "$repository-api:$GITHUB_REF_NAME"
-          docker push "$repository-web:$GITHUB_REF_NAME"
-          gh release create "$GITHUB_REF_NAME" campuscatbook-deploy.tar.gz SHA256SUMS \
-            --title "$GITHUB_REF_NAME" --verify-tag --generate-notes
