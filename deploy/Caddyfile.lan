@@ -1,0 +1,12 @@
+:8090 {
+    @catalog {
+        method GET HEAD
+        path_regexp ^/api/v1/(config|cats|cats/[0-9a-fA-F-]{36}|media/[0-9a-fA-F-]{36}/(card|detail|share|logo))$
+    }
+    handle @catalog {
+        reverse_proxy api:8080
+    }
+    handle {
+        respond 404
+    }
+}

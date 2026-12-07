@@ -12,6 +12,7 @@
     "build:admin": "npm run types && vue-tsc -p admin-web --noEmit && vite build admin-web",
     "types": "openapi-typescript docs/openapi.json -o generated/api.d.ts",
     "build:mini": "npm run types && tsc -p miniprogram && node scripts/mini.mjs",
+    "build:mini:dev": "npm run types && tsc -p miniprogram && node scripts/mini.mjs --dev",
     "test:mini": "npm run build:mini && node scripts/test-mini.mjs"
   },
   "devDependencies": {

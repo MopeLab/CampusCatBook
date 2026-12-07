@@ -30,6 +30,20 @@ PostgreSQL、私有图片、登录密钥和证书分别保存在命名卷中。`
 
 ## 小程序
 
+### Windows 局域网 HTTP 调试
+
+先启动本机 Compose 部署，再从仓库根运行以下 PowerShell 命令。将 IP 换成本机实际网卡地址。
+
+```powershell
+docker compose --env-file deploy/.env -f deploy/compose.yaml -f deploy/lan.yaml up -d --no-deps lan
+$env:LAN_IP = "10.125.3.40" # 示例地址
+$env:API_BASE = "http://${env:LAN_IP}:8090/api/v1"
+npm run build:mini:dev
+node scripts/lan-proxy.mjs
+```
+
+保持最后一个进程运行，导入或重新编译 `miniprogram/dist`。用同一局域网的手机浏览器打开 `http://<网卡IP>:8090/api/v1/config` 可检查连通性。代理仅转发公开图鉴请求。按 Ctrl+C 停止前台代理。发布时将 `API_BASE` 改为正式 HTTPS 地址，使用 `npm run build:mini` 恢复合法域名校验。
+
 使用 Node.js 24.19.0 和 npm 11.17.0，在仓库根运行以下命令。
 
 ```sh
