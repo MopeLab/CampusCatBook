@@ -533,6 +533,22 @@ namespace Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("ImageCacheEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<int>("ImageCacheSeconds")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(300);
+
+                    b.Property<string>("ImageProvider")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("local");
+
                     b.Property<Guid?>("LogoId")
                         .HasColumnType("uuid");
 
@@ -565,6 +581,9 @@ namespace Api.Migrations
                         {
                             Id = 1,
                             DisplayName = "校猫志",
+                            ImageCacheEnabled = true,
+                            ImageCacheSeconds = 300,
+                            ImageProvider = "local",
                             PrimaryColor = "#236552",
                             SchoolName = "示例大学",
                             Theme = "default",

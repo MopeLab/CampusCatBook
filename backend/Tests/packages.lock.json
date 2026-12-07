@@ -40,6 +40,11 @@
         "resolved": "3.1.5",
         "contentHash": "tKi7dSTwP4m5m9eXPM2Ime4Kn7xNf4x4zT9sdLO/G4hZVnQCRiMTWoSZqI/pYTVeI27oPPqHBKYI/DjJ9GsYgA=="
       },
+      "AlibabaCloud.OSS.V2": {
+        "type": "Transitive",
+        "resolved": "0.4.0",
+        "contentHash": "OwoFdVmRm74mTuZMzxeEfyEpGaNY5NbfpClCeDaodfP6C09Jy2gYy0Ekud8b1Hg/5cO6lXiXm/iKv64d7obtIw=="
+      },
       "Microsoft.AspNetCore.Cryptography.Internal": {
         "type": "Transitive",
         "resolved": "10.0.15",
@@ -538,6 +543,7 @@
       "api": {
         "type": "Project",
         "dependencies": {
+          "AlibabaCloud.OSS.V2": "[0.4.0, )",
           "Microsoft.AspNetCore.Identity.EntityFrameworkCore": "[10.0.15, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.4, )",
           "SkiaSharp": "[4.159.0, )",

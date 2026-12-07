@@ -32,14 +32,12 @@ public static partial class Catalog
         return new { s.Version, s.SchoolName, s.DisplayName, s.LogoId, s.Theme, s.PrimaryColor, campuses };
     }
 
-    static async Task<IResult> UpdateSchool(SchoolInput input, Store db, Storage storage, HttpContext ctx)
+    static async Task<IResult> UpdateSchool(SchoolInput input, Store db, ImageStorage images, HttpContext ctx)
     {
         bool NameOk(string? s, int limit) => TextOk(s, limit) && Search(s!).Length > 0;
         if (!NameOk(input.SchoolName, 100) || !NameOk(input.DisplayName, 40) || input.Theme is not ("default" or "warm") ||
            !Regex.IsMatch(input.PrimaryColor ?? "", @"\A#[0-9a-fA-F]{6}\z"))
             return Auth.Error(ctx, 400, title: "请检查学校名称、图鉴名、主题和主色");
-        if (input.LogoId is Guid logo && (!Media.LogoReady(storage, logo) || !await db.Assets.AnyAsync(a => a.Id == logo && a.Purpose == "logo")))
-            return Auth.Error(ctx, 400, field: "logoId");
         if (input.Campuses == null || input.Campuses.Length > 100 || input.Campuses.Any(c => !NameOk(c?.Name, 40)) ||
             input.Campuses.Select(c => Search(c.Name)).Distinct().Count() != input.Campuses.Length)
             return Auth.Error(ctx, 400, title: "校区名称须唯一，每个最多 40 字", field: "campuses");
@@ -48,6 +46,14 @@ public static partial class Catalog
         await db.Database.ExecuteSqlRawAsync("SELECT 1 FROM \"Settings\" FOR UPDATE");
         var settings = await db.Set<Settings>().SingleAsync();
         if (settings.Version != input.ExpectedVersion) return Auth.Error(ctx, 409, title: "设置已更新，请核对最新版本");
+        if (input.LogoId is Guid logo && logo != settings.LogoId)
+        {
+            var provider = images.Select(settings.ImageProvider);
+            if (provider == null) return Auth.Error(ctx, 503, "image_provider_unavailable", "图片存储暂不可用");
+            if (!await db.Assets.AnyAsync(a => a.Id == logo && a.Purpose == "logo") ||
+                !await Media.LogoReady(provider, logo, ctx.RequestAborted))
+                return Auth.Error(ctx, 400, field: "logoId");
+        }
         await db.Database.ExecuteSqlRawAsync("SELECT 1 FROM \"Campuses\" ORDER BY \"Id\" FOR UPDATE");
         var existing = await db.Campuses.ToDictionaryAsync(c => c.Id);
         var ids = input.Campuses.Where(c => c.Id.HasValue).Select(c => c.Id!.Value).ToList();
@@ -80,8 +86,15 @@ public static partial class Catalog
             if (existing.TryGetValue(campus.Id, out var old)) db.Entry(old).CurrentValues.SetValues(campus);
             else { db.Add(campus); AuditChange(campus.Id, "campus.create"); }
         }
-        db.Entry(settings).CurrentValues.SetValues(new Settings(1, version, input.SchoolName.Trim(), input.DisplayName.Trim(),
-            input.LogoId, input.Theme, input.PrimaryColor!));
+        db.Entry(settings).CurrentValues.SetValues(settings with
+        {
+            Version = version,
+            SchoolName = input.SchoolName.Trim(),
+            DisplayName = input.DisplayName.Trim(),
+            LogoId = input.LogoId,
+            Theme = input.Theme,
+            PrimaryColor = input.PrimaryColor!
+        });
         AuditChange(Guid.Empty, "settings.update");
         await db.SaveChangesAsync();
         var result = await School(db);

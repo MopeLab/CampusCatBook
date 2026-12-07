@@ -15,6 +15,13 @@ export const validId = (id: string) =>
 export type CatPage = components["schemas"]["CatPage"];
 export const image = (id: string, size = "detail") =>
   base + "/media/" + id + "/" + size;
+export async function imageLink(id: string, size = "detail") {
+  const { status, data } = await get<{ url: string }>(
+    "/media/" + id + "/" + size + "/link",
+  );
+  if (status !== 200 || !data?.url) throw Error();
+  return data.url.startsWith("/") ? base.replace(/\/api\/v1$/, "") + data.url : data.url;
+}
 export function appearance(nativeNavigation = true) {
   const config = school();
   const colors = palette(config?.primaryColor, config?.theme);

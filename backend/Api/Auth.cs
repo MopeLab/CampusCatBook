@@ -73,7 +73,8 @@ public static class Auth
         {
             ctx.Response.OnStarting(() =>
             {
-                ctx.Response.Headers.CacheControl = ctx.Request.Path == "/api/v1/config" ? "no-cache" : "no-store";
+                if (ctx.Response.StatusCode >= 400 || !ctx.Response.Headers.ContainsKey("Cache-Control"))
+                    ctx.Response.Headers.CacheControl = ctx.Request.Path == "/api/v1/config" ? "no-cache" : "no-store";
                 ctx.Response.Headers.XContentTypeOptions = "nosniff";
                 return Task.CompletedTask;
             });

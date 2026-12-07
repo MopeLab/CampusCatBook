@@ -7,7 +7,7 @@ public static partial class Catalog
 {
     record Anchor(DateTime Time, Guid Id);
 
-    static async Task<IResult> ListPublic(Store db, HttpContext ctx, IDataProtectionProvider keys,
+    static async Task<IResult> ListPublic(Store db, HttpContext ctx, IDataProtectionProvider keys, ImageStorage images,
         string? q, Guid? campusId, string? coatColor, string? cursor, int? limit)
     {
         var size = limit ?? 20;
@@ -43,6 +43,12 @@ public static partial class Catalog
                 x.r.CoatColor!, x.r.Photos.Where(p => p.Position == 0).Select(p => (Guid?)p.AssetId).FirstOrDefault() ?? Media.DefaultCoverId)
             }).ToListAsync();
         var next = rows.Count <= size ? null : protector.Protect(JsonSerializer.Serialize(new Anchor(rows[size - 1].time, rows[size - 1].card.Id)));
-        return Results.Ok(new CatPage(rows.Take(size).Select(x => x.card).ToArray(), next));
+        var settings = await db.Set<Settings>().AsNoTracking().SingleAsync(ctx.RequestAborted);
+        var provider = images.Select(settings.ImageProvider);
+        var cache = ImageStorage.CacheControl(settings);
+        return Results.Ok(new CatPage(rows.Take(size).Select(x => x.card with
+        {
+            CoverUrl = Media.SignedUrl(provider, x.card.CoverId, "card", cache)
+        }).ToArray(), next));
     }
 }

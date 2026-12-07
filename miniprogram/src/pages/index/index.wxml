@@ -14,7 +14,7 @@
   </view>
   <view wx:if="{{state === 'ready'}}" class="cards">
     <view wx:for="{{items}}" wx:key="id" class="card" hover-class="is-pressed" data-id="{{item.id}}" bindtap="openCat">
-      <image src="{{item.src}}" mode="aspectFill" lazy-load="{{!lanCovers}}"/>
+      <image src="{{item.src}}" data-index="{{index}}" data-src="{{item.src}}" mode="aspectFill" lazy-load="{{!lanCovers || !!item.coverUrl}}" binderror="coverError"/>
       <view class="card-body">
         <view class="card-name">{{item.name}}</view>
         <view class="muted">{{item.campus || '校区待更新'}} · {{item.coat || '花色待更新'}}</view>

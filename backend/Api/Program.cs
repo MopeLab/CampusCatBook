@@ -21,6 +21,7 @@ builder.Services.AddDbContext<Store>((services, options) =>
     options.UseNpgsql(connection.ConnectionString);
 });
 builder.Services.AddSingleton<Storage>();
+builder.Services.AddSingleton<ImageStorage>();
 builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 11 * 1024 * 1024);
 if (builder.Configuration["KeyRoot"] is string keys)
     builder.Services.AddDataProtection().SetApplicationName("CampusCatBook").PersistKeysToFileSystem(new DirectoryInfo(keys));

@@ -4,6 +4,7 @@ import {
   refresh,
   validId,
   image,
+  imageLink,
   get,
   type Detail,
 } from "../../api";
@@ -97,14 +98,14 @@ Page({
         this.setData({
           cat: r.data,
           photos: hasPhotos
-            ? r.data.photoIds.map((id) => ({
-                src: image(id) + "?v=" + Date.now(),
+            ? r.data.photoIds.map((id, i) => ({
+                src: r.data.photoUrls?.[i] || image(id),
                 failed: false,
               }))
             : [],
           state: "ready",
           aliases: r.data.aliases.join("、"),
-          cover: image(r.data.coverId) + (hasPhotos ? "?v=" + Date.now() : ""),
+          cover: r.data.photoUrls?.[0] || image(r.data.coverId),
         });
         this.labels();
       })
@@ -117,15 +118,22 @@ Page({
     if (this.data.photos[i]?.src === e.currentTarget.dataset.src)
       this.setData({ ["photos[" + i + "].failed"]: true });
   },
-  retryImage(e: WechatMiniprogram.TouchEvent) {
+  async retryImage(e: WechatMiniprogram.TouchEvent) {
     const i = e.currentTarget.dataset.i;
-    if (this.data.cat)
+    const cat = this.data.cat;
+    if (!cat?.photoIds[i]) return;
+    const seq = this.sequence;
+    try {
+      const src = cat.photoUrls
+        ? await imageLink(cat.photoIds[i])
+        : image(cat.photoIds[i]) + "?v=" + Date.now();
+      if (seq !== this.sequence) return;
       this.setData({
-        ["photos[" + i + "]"]: {
-          failed: false,
-          src: image(this.data.cat.photoIds[i]) + "?v=" + Date.now(),
-        },
+        ["photos[" + i + "]"]: { failed: false, src },
       });
+    } catch {
+      if (seq === this.sequence) wx.showToast({ title: "暂时无法加载照片", icon: "none" });
+    }
   },
   zoom(e: WechatMiniprogram.TouchEvent) {
     const urls = this.data.photos.map((p) => p.src);

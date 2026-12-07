@@ -1,7 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 
 public sealed record Settings(int Id, long Version, string SchoolName, string DisplayName,
-    Guid? LogoId, string Theme, string PrimaryColor);
+    Guid? LogoId, string Theme, string PrimaryColor)
+{
+    public string ImageProvider { get; init; } = ImageStorage.Local;
+    public bool ImageCacheEnabled { get; init; } = true;
+    public int ImageCacheSeconds { get; init; } = ImageStorage.DefaultCacheSeconds;
+}
 public sealed record Campus(Guid Id, string Name, string SearchName, bool Enabled, int Position);
 public sealed record Coat(string Code, string Label, int Position);
 public sealed record Asset(Guid Id, Guid Author, DateTime CreatedAt, string Purpose, int Width, int Height, long Bytes);
@@ -54,6 +59,9 @@ public sealed partial class Store
         m.Entity<Settings>().ToTable(t => t.HasCheckConstraint("singleton", "\"Id\" = 1"))
             .HasData(new Settings(1, 1, "示例大学", "校猫志", null, "default", "#236552"));
         m.Entity<Settings>().HasOne<Asset>().WithMany().HasForeignKey(s => s.LogoId).OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Settings>().Property(s => s.ImageProvider).HasDefaultValue(ImageStorage.Local);
+        m.Entity<Settings>().Property(s => s.ImageCacheSeconds).HasDefaultValue(ImageStorage.DefaultCacheSeconds);
+        m.Entity<Settings>().Property(s => s.ImageCacheEnabled).HasDefaultValue(true).HasSentinel(true);
         m.Entity<Campus>().Property<bool>("EverUsed").HasDefaultValue(false);
         m.Entity<Campus>().HasIndex(c => c.SearchName).IsUnique();
         m.Entity<Campus>().HasData(new Campus(Guid.Parse("00000000-0000-4000-8000-000000000001"), "主校区", "主校区", true, 0));

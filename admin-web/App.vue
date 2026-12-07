@@ -81,7 +81,7 @@ onMounted(() => session("check"));
     <nav aria-label="管理功能">
       <button
         v-for="name in admin
-          ? ['猫咪档案', '学校设置', '人员账号', '操作记录', '修改密码']
+          ? ['猫咪档案', '学校设置', '图片存储', '人员账号', '操作记录', '修改密码']
           : ['猫咪档案', '修改密码']"
         :disabled="busy"
         :aria-current="name === tab"

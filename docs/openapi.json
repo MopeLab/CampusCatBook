@@ -180,6 +180,10 @@
           "200": {
             "description": "内置默认封面",
             "content": { "image/jpeg": {} }
+          },
+          "307": {
+            "description": "重定向到短时签名 OSS 链接",
+            "headers": { "Location": { "schema": { "type": "string" } } }
           }
         }
       }
@@ -214,6 +218,10 @@
               "image/png": {}
             }
           },
+          "307": {
+            "description": "重定向到短时签名 OSS 链接",
+            "headers": { "Location": { "schema": { "type": "string" } } }
+          },
           "default": {
             "description": "请求失败",
             "content": {
@@ -221,6 +229,50 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/media/{id}/{size}/link": {
+      "get": {
+        "summary": "获取当前可见的图片链接",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "size",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": ["card", "detail", "share", "logo"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OSS 签名 HTTPS 链接，或本地存储的同源路径",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["url"],
+                  "properties": { "url": { "type": "string" } }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
               }
             }
           }
@@ -259,6 +311,11 @@
           "coatColors"
         ],
         "properties": {
+          "imageProvider": {
+            "type": "string",
+            "enum": ["local", "oss"],
+            "description": "实例当前使用的图片存储。"
+          },
           "version": {
             "type": "integer",
             "minimum": 1,
@@ -353,6 +410,11 @@
             "type": "string",
             "format": "uuid",
             "description": "封面照片 ID，无照片时为内置默认封面 ID 00000000-0000-4000-8000-000000000000。"
+          },
+          "coverUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "OSS 模式下的短时签名封面链接。"
           }
         }
       },
@@ -446,6 +508,13 @@
             },
             "maxItems": 12,
             "uniqueItems": true,
+            "minItems": 1
+          },
+          "photoUrls": {
+            "type": "array",
+            "description": "OSS 模式下的短时签名详情图链接，顺序与 photoIds 一致。",
+            "items": { "type": "string", "format": "uri" },
+            "maxItems": 12,
             "minItems": 1
           },
           "firstPublishedAt": {

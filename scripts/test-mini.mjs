@@ -139,3 +139,38 @@ ok(requests.shift(), { items: [], nextCursor: null });
 await tick();
 assert.equal(page.data.state, "empty");
 console.log("局域网 HTTP 首页封面使用原生请求，筛选后丢弃旧封面响应");
+
+const signedCover = "https://bucket.example.invalid/card.jpg?signature=test";
+page.clear();
+ok(requests.shift(), {
+  items: [{ ...f.page.items[0], coverUrl: signedCover }],
+  nextCursor: null,
+});
+await tick();
+assert.equal(page.data.items[0].src, signedCover);
+assert.equal(requests.length, 0);
+page.coverError({ currentTarget: { dataset: { index: 0, src: signedCover } } });
+const link = requests.shift();
+assert.equal(link.url, `${lanBase}/media/${f.page.items[0].coverId}/card/link`);
+const refreshed = signedCover + "2";
+ok(link, { url: refreshed });
+await tick();
+assert.equal(page.data["items[0].src"], refreshed);
+
+const detailPath = "../miniprogram/dist/pages/cat/detail.js";
+delete require.cache[require.resolve(detailPath)];
+require(detailPath);
+page.onLoad({ id: f.details[0].id });
+page.onShow();
+const [ossConfig, ossDetail] = requests.splice(0);
+ok(ossConfig, { ...f.config, imageProvider: "oss" });
+const photoUrls = f.details[0].photoIds.map(
+  (_, i) => `https://bucket.example.invalid/photo-${i}.jpg?signature=test`,
+);
+ok(ossDetail, { ...f.details[0], photoUrls });
+await tick();
+assert.deepEqual(
+  page.data.photos.map(({ src }) => src),
+  photoUrls,
+);
+console.log("OSS 首页和详情直接使用签名链接，失败帧向 API 刷新链接");

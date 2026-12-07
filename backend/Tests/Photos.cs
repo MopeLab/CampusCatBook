@@ -40,4 +40,29 @@ public partial class Flow
         Assert.Equal(480, decoded.Height);
         Assert.Equal(200, decoded.Width);
     }
+
+    [Fact]
+    public async Task ImageCacheSettingsApplyToPublicBytesAndRequireCurrentVersion()
+    {
+        const string path = Admin + "/image-settings";
+        const string cover = "/api/v1/media/default-cover";
+        using var guest = Client();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await guest.GetAsync(path)).StatusCode);
+        var initial = (await guest.GetAsync(cover)).Headers.CacheControl!;
+        Assert.True(initial.Private);
+        Assert.Equal(TimeSpan.FromMinutes(5), initial.MaxAge);
+
+        await SignIn();
+        var settings = (await client.GetFromJsonAsync<ImageSettingsView>(path))!;
+        Assert.Equal("local", settings.Provider);
+        var update = new { expectedVersion = settings.Version, provider = "local", cacheEnabled = false, cacheSeconds = 60 };
+        (await client.PutAsJsonAsync(path, update)).EnsureSuccessStatusCode();
+        Assert.True((await guest.GetAsync(cover)).Headers.CacheControl!.NoStore);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync(path, update)).StatusCode);
+        (await client.PutAsJsonAsync(path, update with { expectedVersion = settings.Version + 1, cacheEnabled = true }))
+            .EnsureSuccessStatusCode();
+        Assert.Equal(TimeSpan.FromMinutes(1), (await guest.GetAsync(cover)).Headers.CacheControl!.MaxAge);
+    }
+
+    record ImageSettingsView(long Version, string Provider);
 }

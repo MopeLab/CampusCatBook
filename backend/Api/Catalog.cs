@@ -1,13 +1,22 @@
 using System.Security.Claims;
 using System.Text;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 
 public record Draft(string Name, Guid? CampusId, string? CoatColor, string[] Aliases, Guid[] PhotoIds, string Marks, string Bio);
 public record Detail(Guid Id, string Name, Guid CampusId, string CoatColor, Guid CoverId, string[] Aliases,
-    Guid[] PhotoIds, string Marks, string Bio, DateTime FirstPublishedAt, DateTime PublishedAt);
+    Guid[] PhotoIds, string Marks, string Bio, DateTime FirstPublishedAt, DateTime PublishedAt)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? PhotoUrls { get; init; }
+}
 public record AdminCat(Guid Id, long Version, string Status, Detail? Published, Draft? Draft);
 public record SaveInput(long ExpectedVersion, Draft Draft);
-public record CatCard(Guid Id, string Name, Guid CampusId, string CoatColor, Guid CoverId);
+public record CatCard(Guid Id, string Name, Guid CampusId, string CoatColor, Guid CoverId)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CoverUrl { get; init; }
+}
 public record CatPage(CatCard[] Items, string? NextCursor);
 
 public static partial class Catalog
@@ -88,7 +97,7 @@ public static partial class Catalog
             return Results.StatusCode(304);
         var campuses = await db.Campuses.Where(c => c.Enabled).OrderBy(c => c.Position).Select(c => new { c.Id, c.Name }).ToArrayAsync();
         var coatColors = await db.Coats.OrderBy(c => c.Position).Select(c => new { c.Code, c.Label }).ToArrayAsync();
-        return Results.Ok(new { s.Version, s.SchoolName, s.DisplayName, s.LogoId, s.Theme, s.PrimaryColor, campuses, coatColors });
+        return Results.Ok(new { s.Version, s.SchoolName, s.DisplayName, s.LogoId, s.Theme, s.PrimaryColor, s.ImageProvider, campuses, coatColors });
     }
 
     static async Task<IResult> Change(Store db, Guid id, long expected, HttpContext ctx, Func<Cat, Task<IResult?>> apply)

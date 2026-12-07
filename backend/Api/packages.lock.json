@@ -2,6 +2,12 @@
   "version": 1,
   "dependencies": {
     "net10.0": {
+      "AlibabaCloud.OSS.V2": {
+        "type": "Direct",
+        "requested": "[0.4.0, )",
+        "resolved": "0.4.0",
+        "contentHash": "OwoFdVmRm74mTuZMzxeEfyEpGaNY5NbfpClCeDaodfP6C09Jy2gYy0Ekud8b1Hg/5cO6lXiXm/iKv64d7obtIw=="
+      },
       "Microsoft.AspNetCore.Identity.EntityFrameworkCore": {
         "type": "Direct",
         "requested": "[10.0.15, )",

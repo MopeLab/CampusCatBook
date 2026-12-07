@@ -6,7 +6,7 @@
 
 ## 两端如何读取
 
-OpenAPI 中的四条 GET 路径相对 `/api/v1`。样例外层仅用于分组，每条接口直接返回对应对象。后台预览公开版与小程序使用同一套类型。所有列出的键都返回，空文本为 `""`，空集合为 `[]`，可空引用为 `null`。日期为 UTC，ID 为 UUID。客户端忽略未来新增字段，服务端按白名单输出。
+OpenAPI 路径相对 `/api/v1`。样例外层仅用于分组，每条接口直接返回对应对象。后台预览公开版与小程序使用同一套类型。必填键都返回，空文本为 `""`，空集合为 `[]`，可空引用为 `null`。日期为 UTC，ID 为 UUID。客户端忽略未来新增字段，服务端按白名单输出。
 
 | 样例             | 含义与显示规则                                                                                                    |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -53,7 +53,9 @@ OpenAPI 中的四条 GET 路径相对 `/api/v1`。样例外层仅用于分组，
 
 ## 媒体与错误
 
-公开媒体按 ID 和尺寸读取。card、detail、share 仅供当前公开版本引用的猫照，logo 仅供当前学校标识。草稿、历史、孤立或未就绪资源不授予公开权限。共享猫照只要仍有公开引用就可读。后台预览用 /admin/media/{id}/{size}，需登录并检查用途权限。档案、媒体和后台响应均设 Cache-Control: no-store，条件请求也先检查权限。私有卷不静态映射，清理须检查历史与草稿引用。
+公开媒体按 ID 和尺寸读取。card、detail、share 仅供当前公开版本引用的猫照，logo 仅供当前学校标识。档案下架后，API 停止为独占图片返回新链接。后台预览用 `/admin/media/{id}/{size}`，需登录并检查用途权限。共享猫照只要仍有公开引用就可读。私有卷不静态映射，清理须检查历史与草稿引用。
+
+本地存储直接返回图片。OSS 存储返回 HTTP 307，客户端跟随签名链接向 OSS 下载。列表的可选 `coverUrl` 和详情的可选 `photoUrls` 可直接使用，签名过期时可请求 `/media/{id}/{size}/link` 获取新链接。详情图片链接与 `photoIds` 一一对应。档案响应、签名链接响应和后台预览使用 `no-store`。公开图片默认允许客户端私有缓存 300 秒。已签发的公开链接最长有效 10 分钟，关闭图片缓存时为 2 分钟。已下载的副本和仍有效的旧签名可能在下架后继续使用。
 
 单张上传限 10 MiB、2400 万像素，实际解码验证单帧 JPEG、PNG 或 WebP。校正方向后重新编码为 JPEG 或 PNG，去除 EXIF 和 GPS。上传返回媒体 ID，保存时绑定，原图不公开。
 
@@ -74,12 +76,13 @@ OpenAPI 中的四条 GET 路径相对 `/api/v1`。样例外层仅用于分组，
 
 以下路径相对 `/api/v1/admin`。写操作要求会话和 `X-CSRF`。编辑员可读 `GET /campuses`（含停用项），可调用 `POST /auth/change-password` 提交 currentPassword 和 newPassword。下表仅供管理员使用。
 
-| 接口               | 约定                                                                                                                                                                                                              |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET、PUT /settings | 读取学校设置，或提交 expectedVersion、schoolName、displayName、logoId、theme、primaryColor 和完整有序 campuses。校区含 id、name、enabled，新增项的 id 为 null，省略已有项表示删除。所有变更原子保存，返回新版本。 |
-| POST /media        | 上传标识时 multipart 设置 purpose=logo，文件字段为 file。上传后先用于后台预览，保存设置才对外可见。猫照上传仍供编辑员使用。                                                                                       |
-| GET、POST /users   | 列出账号状态与版本，或提交 username、password、role 创建账号。角色取 Admin 或 Editor。                                                                                                                            |
-| PUT /users/{id}    | 提交 expectedVersion、enabled、role。变更撤销旧会话，至少保留一位启用的管理员。                                                                                                                                   |
-| GET /audit-events  | 可选 objectId、from（含）、until（不含）和 offset。时间带时区，按时间倒序每页最多 50 条，返回 items 和 hasMore。学校设置对象 ID 为全零 UUID。                                                                     |
+| 接口                     | 约定                                                                                                                                                                                                              |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET、PUT /settings       | 读取学校设置，或提交 expectedVersion、schoolName、displayName、logoId、theme、primaryColor 和完整有序 campuses。校区含 id、name、enabled，新增项的 id 为 null，省略已有项表示删除。所有变更原子保存，返回新版本。 |
+| GET、PUT /image-settings | 读取图片存储和缓存设置，或提交 expectedVersion、provider（local 或 oss）、cacheEnabled 和 cacheSeconds（1 至 3600）。与学校设置共用版本号。                                                                       |
+| POST /media              | 上传标识时 multipart 设置 purpose=logo，文件字段为 file。上传后先用于后台预览，保存设置才对外可见。猫照上传仍供编辑员使用。                                                                                       |
+| GET、POST /users         | 列出账号状态与版本，或提交 username、password、role 创建账号。角色取 Admin 或 Editor。                                                                                                                            |
+| PUT /users/{id}          | 提交 expectedVersion、enabled、role。变更撤销旧会话，至少保留一位启用的管理员。                                                                                                                                   |
+| GET /audit-events        | 可选 objectId、from（含）、until（不含）和 offset。时间带时区，按时间倒序每页最多 50 条，返回 items 和 hasMore。学校设置对象 ID 为全零 UUID。                                                                     |
 
 校区迁出通过 `GET /cats?status=published&campusId=<UUID>` 找到当前公开档案，再按正常编辑和发布流程迁出。只保存草稿时原校区仍不可停用。学校全称最多 100 字，图鉴名和校区名最多 40 字，最多 100 个校区。校区名称按搜索规则规范化后唯一。

@@ -12,8 +12,15 @@ type Campus = {
 };
 type Settings = Omit<
   components["schemas"]["Config"],
-  "coatColors" | "campuses"
+  "coatColors" | "campuses" | "imageProvider"
 > & { campuses: Campus[] };
+type ImageSettings = {
+  version: number;
+  provider: "local" | "oss";
+  cacheEnabled: boolean;
+  cacheSeconds: number;
+  ossConfigured: boolean;
+};
 type Account = {
   id: string;
   username: string;
@@ -38,6 +45,7 @@ const busy = ref(false),
   error = ref(""),
   baseline = ref("");
 const settings = ref<Settings>(),
+  images = ref<ImageSettings>(),
   accounts = ref<Account[]>([]),
   events = ref<Events>();
 const username = ref(""),
@@ -52,7 +60,9 @@ const colors = computed(() =>
   palette(settings.value?.primaryColor, settings.value?.theme),
 );
 const dirty = computed(
-  () => settings.value && JSON.stringify(settings.value) !== baseline.value,
+  () =>
+    (settings.value || images.value) &&
+    JSON.stringify(settings.value || images.value) !== baseline.value,
 );
 const actions: Record<string, string> = {
   publish: "发布档案",
@@ -62,6 +72,7 @@ const actions: Record<string, string> = {
   "user.update": "调整账号",
   "user.password": "修改密码",
   "settings.update": "修改设置",
+  "image_settings.update": "修改图片存储",
   "campus.create": "新增校区",
   "campus.update": "调整校区",
   "campus.delete": "删除校区",
@@ -97,6 +108,19 @@ async function school(save = false) {
   next.primaryColor = palette(next.primaryColor, next.theme).accent;
   settings.value = next;
   baseline.value = JSON.stringify(settings.value);
+}
+async function imageSettings(save = false) {
+  const value = images.value;
+  images.value =
+    save && value
+      ? await request<ImageSettings>("/admin/image-settings", "PUT", {
+          expectedVersion: value.version,
+          provider: value.provider,
+          cacheEnabled: value.cacheEnabled,
+          cacheSeconds: value.cacheSeconds,
+        })
+      : await request<ImageSettings>("/admin/image-settings");
+  baseline.value = JSON.stringify(images.value);
 }
 function logo(e: Event) {
   const el = e.target as HTMLInputElement,
@@ -163,6 +187,7 @@ async function query(start = 0) {
 function reload() {
   if (!leave()) return;
   if (props.tab === "学校设置") run(() => school());
+  if (props.tab === "图片存储") run(() => imageSettings());
   if (props.tab === "人员账号") run(users);
   if (props.tab === "操作记录") run(() => query());
 }
@@ -319,6 +344,35 @@ onUnmounted(() => window.removeEventListener("beforeunload", guard));
           </button>
           <button class="primary" :disabled="!dirty">保存设置</button>
         </div>
+      </form>
+      <form
+        v-if="images"
+        @submit.prevent="run(() => imageSettings(true), '图片存储设置已保存')"
+      >
+        <label>
+          图片存储方式
+          <select v-model="images.provider">
+            <option value="local">本地存储</option>
+            <option value="oss" :disabled="!images.ossConfigured">阿里云 OSS</option>
+          </select>
+        </label>
+        <small v-if="!images.ossConfigured">请在服务端配置 OSS Bucket、地域和访问凭据。</small>
+        <small>切换前请手动复制已有图片至目标存储，并保留目录和文件名。</small>
+        <label class="row">
+          <input v-model="images.cacheEnabled" type="checkbox" />缓存公开图片
+        </label>
+        <label>
+          缓存周期（秒）
+          <input
+            v-model.number="images.cacheSeconds"
+            type="number"
+            min="1"
+            max="3600"
+            required
+            :disabled="!images.cacheEnabled"
+          />
+        </label>
+        <button class="primary" :disabled="!dirty">保存图片设置</button>
       </form>
       <template v-if="tab === '人员账号'">
         <form @submit.prevent="add">

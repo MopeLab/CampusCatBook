@@ -6,14 +6,25 @@ public static partial class Catalog
 {
     static void MapPublication(WebApplication app, RouteGroupBuilder admin)
     {
-        app.MapGet("/api/v1/cats/{id}", async (Guid id, Store db, HttpContext ctx) =>
+        app.MapGet("/api/v1/cats/{id}", async (Guid id, Store db, ImageStorage images, HttpContext ctx) =>
         {
             var cat = await db.Cats.AsNoTracking().Include(c => c.Revisions.Where(r => r.Live)).ThenInclude(r => r.Photos)
                 .SingleOrDefaultAsync(c => c.Id == id && c.Revisions.Any(r => r.Live));
-            return cat == null ? Auth.Error(ctx, 404) : Results.Ok(Published(cat, cat.Revisions.Single()));
+            if (cat == null) return Auth.Error(ctx, 404);
+            var detail = Published(cat, cat.Revisions.Single());
+            var settings = await db.Set<Settings>().AsNoTracking().SingleAsync(ctx.RequestAborted);
+            if (settings.ImageProvider == ImageStorage.Oss && images.Select(settings.ImageProvider) is { } provider)
+            {
+                var cache = ImageStorage.CacheControl(settings);
+                detail = detail with
+                {
+                    PhotoUrls = detail.PhotoIds.Select(photo => Media.SignedUrl(provider, photo, "detail", cache)!).ToArray()
+                };
+            }
+            return Results.Ok(detail);
         });
-        admin.MapPost("/cats/{id}/publish", (Guid id, Transition input, Store db, Storage storage, HttpContext ctx) =>
-            Change(db, id, input.ExpectedVersion, ctx, cat => Publish(db, storage, cat, ctx)));
+        admin.MapPost("/cats/{id}/publish", (Guid id, Transition input, Store db, ImageStorage images, HttpContext ctx) =>
+            Change(db, id, input.ExpectedVersion, ctx, cat => Publish(db, images, cat, ctx)));
         admin.MapPost("/cats/{id}/unpublish", (Guid id, Transition input, Store db, HttpContext ctx) =>
             Change(db, id, input.ExpectedVersion, ctx, cat => Task.FromResult(Unpublish(db, cat, ctx))));
     }
@@ -21,7 +32,7 @@ public static partial class Catalog
     static void Record(Store db, Cat cat, HttpContext ctx, string action) =>
         db.Add(new Audit(Guid.NewGuid(), cat.Id, Actor(ctx), action, cat.Version + 1, DateTime.UtcNow));
 
-    static async Task<IResult?> Publish(Store db, Storage storage, Cat cat, HttpContext ctx)
+    static async Task<IResult?> Publish(Store db, ImageStorage images, Cat cat, HttpContext ctx)
     {
         var draft = cat.Revisions.SingleOrDefault(r => r.PublishedAt == null);
         if (draft == null) return Auth.Error(ctx, 409, "invalid_state", "请先保存草稿");
@@ -30,7 +41,11 @@ public static partial class Catalog
         if (error != null) return error;
         if (draft.SearchName.Length == 0) return Auth.Error(ctx, 400, title: "请填写主名", field: "name");
         if (d.CoatColor == null) return Auth.Error(ctx, 400, title: "请选择花色", field: "coatColor");
-        if (!d.PhotoIds.All(id => Media.Ready(storage, id)))
+        var settings = await ImageStorage.CurrentForWrite(db, ctx.RequestAborted);
+        var provider = images.Select(settings.ImageProvider);
+        if (provider == null) return Auth.Error(ctx, 503, "image_provider_unavailable", "图片存储暂不可用");
+        var ready = await Task.WhenAll(d.PhotoIds.Select(id => Media.Ready(provider, id, ctx.RequestAborted)));
+        if (ready.Any(exists => !exists))
             return Auth.Error(ctx, 400, title: "请移除不可用的照片或重新上传", field: "photoIds");
         // Campus deactivation must take the same row lock before checking live references.
         if (d.CampusId is Guid campus)

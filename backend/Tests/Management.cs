@@ -63,7 +63,7 @@ public partial class Flow
         (await staff.PostAsJsonAsync(Admin + "/auth/login", login)).EnsureSuccessStatusCode();
         await Token();
         (await staff.PostAsync(Admin + "/cats", null)).EnsureSuccessStatusCode();
-        foreach (var path in new[] { "/users", "/settings", "/audit-events" })
+        foreach (var path in new[] { "/users", "/settings", "/image-settings", "/audit-events" })
             Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync(Admin + path)).StatusCode);
         using var logo = new MultipartFormDataContent();
         logo.Add(new StringContent("logo"), "purpose");

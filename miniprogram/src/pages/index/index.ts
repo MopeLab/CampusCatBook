@@ -2,6 +2,7 @@ import {
   appearance,
   get,
   image,
+  imageLink,
   refresh,
   school,
   validId,
@@ -23,7 +24,8 @@ function describe(card: Card) {
   return {
     ...card,
     ...cardLabels(card),
-    src: lanCovers ? "" : image(card.coverId, "card"),
+    src: card.coverUrl || (lanCovers ? "" : image(card.coverId, "card")),
+    retried: false,
   };
 }
 Page({
@@ -52,6 +54,7 @@ Page({
   coverBatch: 0,
   coverQueue: [] as { index: number; coverId: string }[],
   activeCovers: 0,
+  logoRequest: "",
   onLoad() {
     this.coverQueue = [];
     this.applyConfig();
@@ -84,10 +87,25 @@ Page({
       coats = [d.coats[0], ...(c?.coatColors || [])];
     const campus = campuses.findIndex((x) => x.id === d.campuses[d.campus].id);
     const coat = coats.findIndex((x) => x.code === d.coats[d.coat].code);
+    const ossLogo = c?.imageProvider === "oss" && c.logoId;
+    const logoRequest = ossLogo ? c.version + ":" + ossLogo : "";
+    if (logoRequest !== this.logoRequest) {
+      this.logoRequest = logoRequest;
+      if (ossLogo)
+        void imageLink(ossLogo, "logo").then(
+          (logo) => {
+            if (this.alive && this.logoRequest === logoRequest) this.setData({ logo });
+          },
+          () => {
+            if (this.logoRequest === logoRequest) this.logoRequest = "";
+          },
+        );
+      this.setData({ logo: "" });
+    }
     this.setData({
       ...appearance(),
       schoolName: c?.schoolName || "",
-      logo: c?.logoId ? image(c.logoId, "logo") : "",
+      ...(ossLogo ? {} : { logo: c?.logoId ? image(c.logoId, "logo") : "" }),
       campuses,
       coats,
       campus: Math.max(0, campus),
@@ -167,8 +185,8 @@ Page({
             !first || cards.length ? "ready" : params ? "filtered" : "empty",
         });
         if (lanCovers) {
-          cards.forEach(({ coverId }, i) => {
-            this.coverQueue.push({ index: start + i, coverId });
+          cards.forEach(({ coverId, coverUrl }, i) => {
+            if (!coverUrl) this.coverQueue.push({ index: start + i, coverId });
           });
           this.loadCovers();
         }
@@ -212,6 +230,20 @@ Page({
         },
       });
     }
+  },
+  coverError(e: WechatMiniprogram.CustomEvent) {
+    const index = Number(e.currentTarget.dataset.index);
+    const card = this.data.items[index];
+    if (!card?.coverUrl || card.retried || card.src !== e.currentTarget.dataset.src) return;
+    const batch = this.coverBatch;
+    this.setData({ ["items[" + index + "].retried"]: true, ["items[" + index + "].src"]: "" });
+    void imageLink(card.coverId, "card").then(
+      (src) => {
+        if (this.alive && this.coverBatch === batch)
+          this.setData({ ["items[" + index + "].src"]: src });
+      },
+      () => {},
+    );
   },
   retry() {
     this.reset();

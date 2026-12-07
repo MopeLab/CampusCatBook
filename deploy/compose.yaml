@@ -12,6 +12,11 @@ x-api: &api
     ConnectionStrings__Db: Host=db;Database=cats;Username=cats;Timeout=5;GSS Encryption Mode=Disable
     DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
     MediaRoot: /photos
+    ImageOss__Bucket: ${OSS_BUCKET:-}
+    ImageOss__Region: ${OSS_REGION:-}
+    ImageOss__CustomDomain: ${OSS_CUSTOM_DOMAIN:-}
+    ImageOss__AccessKeyId: ${OSS_ACCESS_KEY_ID:-}
+    ImageOss__AccessKeySecret: ${OSS_ACCESS_KEY_SECRET:-}
     KeyRoot: /keys
     ProxyAddress: ${NETWORK_PREFIX:-172.29.87}.10
     Logging__LogLevel__Default: Warning

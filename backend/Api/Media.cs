@@ -5,48 +5,72 @@ using System.Buffers.Binary;
 public static class Media
 {
     internal static readonly Guid DefaultCoverId = new("00000000-0000-4000-8000-000000000000");
+    internal const string DefaultCoverFile = "default-cover.jpg";
+    internal static string BundledCover => Path.Combine(AppContext.BaseDirectory, "Assets", DefaultCoverFile);
     const int MaxBytes = 10 * 1024 * 1024;
     static readonly SemaphoreSlim Worker = new(1);
     static readonly Dictionary<string, int> Sizes = new() { ["card"] = 480, ["share"] = 800, ["detail"] = 1800 };
-    static string Folder(Storage store, Guid id) => Path.Combine(store.Root, id.ToString("N"));
-    static string PathFor(Storage store, Guid id, string size) => Path.Combine(Folder(store, id), size + (size == "logo" ? ".png" : ".jpg"));
-    public static bool LogoReady(Storage store, Guid id) => File.Exists(PathFor(store, id, "logo"));
-    public static bool Ready(Storage store, Guid id) => Sizes.Keys.All(k => File.Exists(PathFor(store, id, k)));
+    static string FileName(Guid id, string size) => id == DefaultCoverId ? DefaultCoverFile
+        : size + (size == "logo" ? ".png" : ".jpg");
+    internal static Task<bool> LogoReady(IImageProvider provider, Guid id, CancellationToken ct) =>
+        provider.Exists(id, FileName(id, "logo"), ct);
+
+    internal static async Task<bool> Ready(IImageProvider provider, Guid id, CancellationToken ct)
+    {
+        var variants = await Task.WhenAll(Sizes.Keys.Select(size => provider.Exists(id, FileName(id, size), ct)));
+        return variants.All(exists => exists);
+    }
+
+    internal static string? SignedUrl(IImageProvider? provider, Guid id, string size, string cacheControl) =>
+        provider?.SignedUrl(id, FileName(id, size), cacheControl);
 
     public static void Map(WebApplication app, RouteGroupBuilder admin)
     {
         admin.MapPost("/media", Upload).RequireRateLimiting("upload");
-        admin.MapGet("/media/{id}/{size}", (Guid id, string size, Store db, Storage store, HttpContext ctx) => Read(id, size, db, store, ctx, true));
-        app.MapGet("/api/v1/media/{id}/{size}", (Guid id, string size, Store db, Storage store, HttpContext ctx) => Read(id, size, db, store, ctx, false));
-        app.MapGet("/api/v1/media/default-cover", () => DefaultCover());
+        admin.MapGet("/media/{id}/{size}", (Guid id, string size, Store db, ImageStorage images, HttpContext ctx) =>
+            Read(id, size, db, images, ctx, true));
+        app.MapGet("/api/v1/media/{id}/{size}", (Guid id, string size, Store db, ImageStorage images, HttpContext ctx) =>
+            Read(id, size, db, images, ctx, false));
+        app.MapGet("/api/v1/media/{id}/{size}/link", (Guid id, string size, Store db, ImageStorage images, HttpContext ctx) =>
+            Read(id, size, db, images, ctx, false, link: true));
+        app.MapGet("/api/v1/media/default-cover", (Store db, ImageStorage images, HttpContext ctx) =>
+            Read(DefaultCoverId, "detail", db, images, ctx, false));
+        admin.MapGet("/image-settings", ImageSettings.Read).RequireAuthorization("owner");
+        admin.MapPut("/image-settings", ImageSettings.Update).RequireAuthorization("owner");
     }
 
-    static IResult DefaultCover() => Results.File(Path.Combine(AppContext.BaseDirectory, "Assets", "default-cover.jpg"), "image/jpeg");
-
-    static async Task<IResult> Read(Guid id, string size, Store db, Storage store, HttpContext ctx, bool staff)
+    static async Task<IResult> Read(Guid id, string size, Store db, ImageStorage images, HttpContext ctx, bool staff, bool link = false)
     {
+        var ct = ctx.RequestAborted;
         if (size == "logo")
         {
             if (staff && !ctx.User.IsInRole("Admin")) return Auth.Error(ctx, 403);
             if (!await db.Assets.AnyAsync(a => a.Id == id && a.Purpose == "logo" &&
-               (staff || db.Set<Settings>().Any(s => s.LogoId == a.Id)))) return Auth.Error(ctx, 404);
-            return LogoReady(store, id) ? Results.File(PathFor(store, id, "logo"), "image/png") : Auth.Error(ctx, 503);
+               (staff || db.Set<Settings>().Any(s => s.LogoId == a.Id)), ct)) return Auth.Error(ctx, 404);
         }
-        if (!Sizes.ContainsKey(size)) return Auth.Error(ctx, 400, field: "size");
-        if (!staff && id == DefaultCoverId) return DefaultCover();
-        var allowed = await db.Assets.AnyAsync(a => a.Id == id && a.Purpose == "cat" &&
-            (staff || db.Revisions.Any(r => r.Live && r.Photos.Any(p => p.AssetId == a.Id))));
-        var path = PathFor(store, id, size);
-        if (!allowed) return Auth.Error(ctx, 404);
-        return File.Exists(path) ? Results.File(path, "image/jpeg") : Auth.Error(ctx, 503);
+        else
+        {
+            if (!Sizes.ContainsKey(size)) return Auth.Error(ctx, 400, field: "size");
+            if ((staff || id != DefaultCoverId) && !await db.Assets.AnyAsync(a => a.Id == id && a.Purpose == "cat" &&
+                (staff || db.Revisions.Any(r => r.Live && r.Photos.Any(p => p.AssetId == a.Id))), ct))
+                return Auth.Error(ctx, 404);
+        }
+
+        var settings = await db.Set<Settings>().AsNoTracking().SingleAsync(ct);
+        var provider = images.Select(settings.ImageProvider);
+        if (provider == null) return Auth.Error(ctx, 503, "image_provider_unavailable", "图片存储暂不可用");
+        var cache = ImageStorage.CacheControl(settings, staff);
+        if (link)
+            return Results.Ok(new { url = SignedUrl(provider, id, size, cache) ?? $"/api/v1/media/{id}/{size}" });
+        return provider.Read(id, FileName(id, size), size == "logo" ? "image/png" : "image/jpeg", cache, ctx);
     }
 
-    static async Task<IResult> Upload(Store db, Storage store, HttpContext ctx)
+    static async Task<IResult> Upload(Store db, Storage store, ImageStorage images, HttpContext ctx)
     {
         if (!ctx.Request.HasFormContentType) return Auth.Error(ctx, 400, field: "file");
         if (!await Worker.WaitAsync(0)) return Auth.Error(ctx, 429);
         var id = Guid.NewGuid();
-        var temp = Folder(store, id) + ".tmp";
+        var temp = Path.Combine(store.Root, id.ToString("N") + ".tmp");
         try
         {
             var form = await ctx.Request.ReadFormAsync(ctx.RequestAborted);
@@ -60,11 +84,16 @@ public static class Media
             Directory.CreateDirectory(temp);
             var asset = Encode(buffer.GetBuffer(), temp, id, Catalog.Actor(ctx), purpose);
             if (asset == null) return Auth.Error(ctx, 400, title: "请选择有效的单帧 JPEG、PNG 或 WebP 照片，最多 2400 万像素", field: "file");
-            Directory.Move(temp, Folder(store, id));
-            // Only completed directories are registered. An uncertain commit must never remove live files.
+            await using var tx = await db.Database.BeginTransactionAsync(ctx.RequestAborted);
+            var settings = await ImageStorage.CurrentForWrite(db, ctx.RequestAborted);
+            var provider = images.Select(settings.ImageProvider);
+            if (provider == null) return Auth.Error(ctx, 503, "image_provider_unavailable", "图片存储暂不可用");
+            await provider.Write(id, temp, ctx.RequestAborted);
+            // Only completed uploads are registered. An uncertain commit must never remove live files.
             db.Assets.Add(asset);
-            await db.SaveChangesAsync();
-            return Results.Created("/api/v1/admin/media/" + id + "/detail", new { id });
+            await db.SaveChangesAsync(ctx.RequestAborted);
+            await tx.CommitAsync(ctx.RequestAborted);
+            return Results.Created("/api/v1/admin/media/" + id + "/" + (purpose == "logo" ? "logo" : "detail"), new { id });
         }
         catch (InvalidDataException) { return Auth.Error(ctx, 400, field: "file"); }
         finally
