@@ -130,6 +130,7 @@ try {
   const hidden = async (url) => {
     const r = await read(url);
     assert.equal(r.statusCode, 404);
+    assert.equal(r.header["cache-control"], "no-store");
     validate("Problem", JSON.parse(r.body));
   };
   await hidden(path);
@@ -183,7 +184,7 @@ try {
   const cover = mini.data.cover;
   const photo = await read(cover);
   assert.equal(photo.header["content-type"], "image/jpeg");
-  assert.equal(photo.header["cache-control"], "no-store");
+  assert.equal(photo.header["cache-control"], "private, max-age=300");
   const stale = await localPage(browser, origin, {
     storageState: await page.context().storageState(),
   });
