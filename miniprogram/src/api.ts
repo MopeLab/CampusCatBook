@@ -21,7 +21,8 @@ export function cardLabels(card: CatCard) {
   const config = school();
   return {
     campus: config?.campuses.find((c) => c.id === card.campusId)?.name || "",
-    coat: config?.coatColors.find((c) => c.code === card.coatColor)?.label || "",
+    coat:
+      config?.coatColors.find((c) => c.code === card.coatColor)?.label || "",
   };
 }
 export const cardImage = (card: CatCard) =>
@@ -50,7 +51,9 @@ export async function imageLink(id: string, size = "detail") {
     "/media/" + id + "/" + size + "/link",
   );
   if (status !== 200 || !data?.url) throw Error();
-  return data.url.startsWith("/") ? base.replace(/\/api\/v1$/, "") + data.url : data.url;
+  return data.url.startsWith("/")
+    ? base.replace(/\/api\/v1$/, "") + data.url
+    : data.url;
 }
 export function appearance() {
   const config = school();
@@ -61,16 +64,20 @@ export function appearance() {
 export function navigationMetrics() {
   const capsule = wx.getMenuButtonBoundingClientRect?.();
   if (!capsule?.height)
-    return { navTop: wx.getWindowInfo?.().statusBarHeight ?? 24, navHeight: 44 };
+    return {
+      navTop: wx.getWindowInfo?.().statusBarHeight ?? 24,
+      navHeight: 44,
+    };
   return {
     navTop: Math.max(0, capsule.top - Math.max(0, (44 - capsule.height) / 2)),
     navHeight: Math.max(44, capsule.height),
   };
 }
-export function get<T>(path: string, etag?: string) {
-  return new Promise<{ status: number; data: T; etag: string }>(
-    (resolve, reject) =>
-      wx.request({
+export function request<T>(path: string, etag?: string) {
+  let task: WechatMiniprogram.RequestTask;
+  const response = new Promise<{ status: number; data: T; etag: string }>(
+    (resolve, reject) => {
+      task = wx.request({
         url: base + path,
         timeout: 10000,
         header: etag ? { "If-None-Match": etag } : {},
@@ -78,11 +85,18 @@ export function get<T>(path: string, etag?: string) {
           resolve({
             status: r.statusCode,
             data: r.data as T,
-            etag: String(r.header.ETag ?? r.header.Etag ?? r.header.etag ?? ""),
+            etag: String(
+              r.header?.ETag ?? r.header?.Etag ?? r.header?.etag ?? "",
+            ),
           }),
         fail: reject,
-      }),
+      });
+    },
   );
+  return { response, abort: () => task?.abort?.() };
+}
+export function get<T>(path: string, etag?: string) {
+  return request<T>(path, etag).response;
 }
 let pending: Promise<void> | undefined;
 export function refresh() {

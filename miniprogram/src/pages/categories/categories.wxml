@@ -23,9 +23,9 @@
   </view>
   <view wx:if="{{state === 'ready'}}" class="cards">
     <view wx:for="{{items}}" wx:key="id" class="card" hover-class="is-pressed" data-id="{{item.id}}" bindtap="openCat">
-      <view class="card-cover">
-        <image wx:if="{{item.src}}" src="{{item.src}}" data-index="{{index}}" data-src="{{item.src}}" mode="aspectFill" lazy-load="{{!lanCovers || !!item.coverUrl}}" binderror="coverError"/>
-      </view>
+      <share-element class="card-cover" key="cat-cover-{{item.id}}" rect-tween-type="cubic-bezier(0.23, 1, 0.32, 1)">
+        <image wx:if="{{item.src}}" src="{{item.src}}" data-index="{{index}}" data-src="{{item.src}}" mode="aspectFill" lazy-load="{{!lanCovers || !!item.coverUrl}}" bindload="coverLoaded" binderror="coverError"/>
+      </share-element>
       <view class="card-body">
         <view class="card-name">{{item.name}}</view>
         <view class="muted">{{item.campus || '校区待更新'}} · {{item.coat || '花色待更新'}}</view>

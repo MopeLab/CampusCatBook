@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { isIPv4 } from "node:net";
 import { dirname } from "node:path";
 import app from "../miniprogram/src/app.json" with { type: "json" };
@@ -23,18 +23,26 @@ if (
     "请检查 WX_APPID 和 API_BASE。HTTP 仅限开发构建的本机或私有 IPv4 地址。",
   );
 const dir = "miniprogram/dist/";
+const source = "miniprogram/src/";
 const tabIcons = app.tabBar.list
   .flatMap(({ iconPath, selectedIconPath }) => [iconPath, selectedIconPath])
   .filter(Boolean);
 for (const path of [
   "app.json",
   "app.wxss",
-  ...app.pages.flatMap((page) => [page + ".json", page + ".wxml"]),
+  ...app.pages.flatMap((page) => {
+    const styles = page + ".wxss";
+    return [
+      page + ".json",
+      page + ".wxml",
+      ...(existsSync(source + styles) ? [styles] : []),
+    ];
+  }),
   ...tabIcons,
 ]) {
   const destination = dir + path;
   mkdirSync(dirname(destination), { recursive: true });
-  copyFileSync("miniprogram/src/" + path, destination);
+  copyFileSync(source + path, destination);
 }
 function git(...args) {
   try {
@@ -70,7 +78,12 @@ writeFileSync(
       appid,
       projectname: "CampusCatBook",
       compileType: "miniprogram",
-      setting: { urlCheck: !dev, es6: true, skylineRenderEnable: true },
+      setting: {
+        urlCheck: !dev,
+        es6: true,
+        skylineRenderEnable: true,
+        compileWorklet: true,
+      },
     },
     null,
     2,

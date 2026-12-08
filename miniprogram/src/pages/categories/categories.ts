@@ -13,12 +13,14 @@ import {
   type CatCard,
   type CatPage,
 } from "../../api";
+import { openCatDetail } from "../../cat-route";
 
 function describe(card: CatCard) {
   return {
     ...card,
     ...cardLabels(card),
     src: cardImage(card),
+    loaded: false,
     retried: false,
   };
 }
@@ -45,6 +47,7 @@ Page({
   sequence: 0,
   timer: 0,
   alive: true,
+  visible: true,
   coverBatch: 0,
   coverQueue: [] as { index: number; coverId: string }[],
   activeCovers: 0,
@@ -56,7 +59,12 @@ Page({
     this.load(true);
   },
   onShow() {
+    this.visible = true;
+    this.loadCovers();
     this.config();
+  },
+  onHide() {
+    this.visible = false;
   },
   onUnload() {
     this.alive = false;
@@ -185,7 +193,7 @@ Page({
       });
   },
   loadCovers() {
-    while (this.alive && this.activeCovers < 4 && this.coverQueue.length) {
+    while (this.alive && this.visible && this.activeCovers < 4 && this.coverQueue.length) {
       const { index, coverId } = this.coverQueue.shift()!;
       const batch = this.coverBatch;
       ++this.activeCovers;
@@ -204,12 +212,22 @@ Page({
         });
     }
   },
+  coverLoaded(e: WechatMiniprogram.CustomEvent) {
+    const index = Number(e.currentTarget.dataset.index);
+    const card = this.data.items[index];
+    if (card && !card.loaded && card.src === e.currentTarget.dataset.src)
+      this.setData({ ["items[" + index + "].loaded"]: true });
+  },
   coverError(e: WechatMiniprogram.CustomEvent) {
     const index = Number(e.currentTarget.dataset.index);
     const card = this.data.items[index];
     if (!card?.coverUrl || card.retried || card.src !== e.currentTarget.dataset.src) return;
     const batch = this.coverBatch;
-    this.setData({ ["items[" + index + "].retried"]: true, ["items[" + index + "].src"]: "" });
+    this.setData({
+      ["items[" + index + "].retried"]: true,
+      ["items[" + index + "].loaded"]: false,
+      ["items[" + index + "].src"]: "",
+    });
     void imageLink(card.coverId, "card").then(
       (src) => {
         if (this.alive && this.coverBatch === batch)
@@ -228,8 +246,12 @@ Page({
     this.load(false);
   },
   openCat(e: WechatMiniprogram.TouchEvent) {
-    wx.navigateTo({
-      url: "/pages/cat/detail?id=" + e.currentTarget.dataset.id,
+    const card = this.data.items.find((item) => item.id === e.currentTarget.dataset.id);
+    if (!card) return;
+    this.visible = false;
+    openCatDetail(card, this.renderer === "skyline" && card.loaded, () => {
+      this.visible = true;
+      this.loadCovers();
     });
   },
   toggle() {

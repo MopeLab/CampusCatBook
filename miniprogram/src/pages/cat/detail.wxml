@@ -1,36 +1,53 @@
-<view class="page-shell" style="{{style}}">
+<view class="page-shell {{animateCopy ? 'detail-hero-shell' : ''}}" style="{{style}}">
+  <view wx:if="{{animateCopy}}" class="detail-hero-paper" aria-hidden="true"/>
   <view class="detail-nav" style="padding-top:{{navTop}}px">
     <view class="detail-back" style="height:{{navHeight}}px" bindtap="home" hover-class="detail-back-pressed"
       aria-role="button" aria-label="{{backToList ? '返回上一页' : '返回首页'}}">
       <view class="detail-back-chevron" aria-hidden="true"/>
     </view>
   </view>
-  <scroll-view scroll-y type="list" class="page-scroll">
+  <scroll-view scroll-y type="list" class="page-scroll" bindscroll="scroll">
     <view class="screen">
-    <view wx:if="{{state === 'ready'}}" class="panel detail-panel">
-      <swiper wx:if="{{photos.length}}" indicator-dots="{{photos.length>1}}">
-        <swiper-item wx:for="{{photos}}" wx:key="src">
-          <image wx:if="{{!item.failed}}" data-i="{{index}}" data-src="{{item.src}}" src="{{item.src}}" mode="aspectFit" bindtap="zoom" binderror="failed"/>
-          <button wx:else data-i="{{index}}" bindtap="retryImage">照片加载失败，点此重试</button>
-        </swiper-item>
-      </swiper>
-      <image wx:else class="detail-default-cover" src="{{cover}}" mode="aspectFill" aria-label="默认封面"/>
-      <view class="title">{{cat.name}}</view>
-      <view wx:if="{{aliases}}" class="muted">又名 {{aliases}}</view>
-      <view class="meta">{{campus}} {{coat}}</view>
-      <button class="button-plain" size="mini" plain wx:if="{{configError}}" bindtap="config">重试学校配置</button>
-      <button class="button-plain" size="mini" plain wx:elif="{{!campus || !coat}}" bindtap="load">刷新校区与花色</button>
-      <view wx:if="{{cat.marks}}" class="section">辨认特征<text>{{cat.marks}}</text></view>
-      <view wx:if="{{cat.bio}}" class="section">简介<text>{{cat.bio}}</text></view>
-      <view class="detail-actions">
-        <button hover-class="is-pressed" open-type="share">分享档案</button>
+      <view wx:if="{{state === 'hidden'}}" class="panel state-panel">档案暂不可见</view>
+      <view wx:else class="panel detail-panel">
+        <share-element
+          class="detail-media"
+          key="{{atCover && slide === 0 ? heroKey : ''}}"
+          shuttle-on-push="from"
+          shuttle-on-pop="to"
+          transition-on-gesture
+          rect-tween-type="cubic-bezier(0.23, 1, 0.32, 1)"
+        >
+          <view class="detail-media-frame">
+            <image wx:if="{{thumbnail && slide === 0}}" class="detail-thumb" src="{{thumbnail}}" mode="aspectFill"/>
+            <swiper wx:if="{{photos.length}}" class="detail-gallery" current="{{slide}}" indicator-dots="{{photos.length > 1}}" bindchange="changePhoto">
+              <swiper-item wx:for="{{photos}}" wx:key="id">
+                <image wx:if="{{item.requested && !item.failed}}" class="detail-photo {{item.loaded ? 'detail-photo-visible' : ''}}" data-i="{{index}}" data-src="{{item.src}}" src="{{item.src}}" mode="{{index === 0 ? 'aspectFill' : 'aspectFit'}}" bindtap="zoom" bindload="loaded" binderror="failed"/>
+                <button wx:if="{{item.failed}}" class="detail-photo-retry" size="mini" data-i="{{index}}" bindtap="retryImage">重试照片</button>
+              </swiper-item>
+            </swiper>
+            <image wx:elif="{{cover && !thumbnail}}" class="detail-thumb" src="{{cover}}" mode="aspectFill" aria-label="默认封面"/>
+          </view>
+        </share-element>
+        <view class="detail-copy {{animateCopy ? 'detail-copy-enter' : ''}}">
+          <view wx:if="{{cat || preview}}" class="title">{{cat ? cat.name : preview.name}}</view>
+          <view wx:if="{{aliases}}" class="muted">又名 {{aliases}}</view>
+          <view wx:if="{{campus || coat}}" class="meta">{{campus}}{{campus && coat ? ' · ' : ''}}{{coat}}</view>
+          <button class="button-plain" size="mini" plain wx:if="{{configError}}" bindtap="config">重试学校配置</button>
+          <view wx:if="{{state === 'error'}}" class="detail-status" aria-role="status">
+            {{errorMessage}}<button class="button-plain" size="mini" plain bindtap="load">重试</button>
+          </view>
+          <view wx:elif="{{state === 'loading'}}" class="detail-status" aria-role="status">正在读取档案…</view>
+          <view wx:if="{{cat}}">
+            <button class="button-plain" size="mini" plain wx:if="{{!configError && (!campus || !coat)}}" bindtap="config">刷新校区与花色</button>
+            <view wx:if="{{cat.marks}}" class="section">辨认特征<text>{{cat.marks}}</text></view>
+            <view wx:if="{{cat.bio}}" class="section">简介<text>{{cat.bio}}</text></view>
+            <view class="detail-actions">
+              <button hover-class="is-pressed" open-type="share">分享档案</button>
+            </view>
+          </view>
+        </view>
       </view>
-    </view>
-    <view wx:else class="panel state-panel">
-      <view wx:if="{{state === 'hidden'}}">档案暂不可见</view>
-      <view wx:elif="{{state === 'error'}}">暂时无法连接服务<button class="button-plain" plain bindtap="load">重试</button></view>
-      <view wx:else>正在读取档案…</view>
-    </view>
     </view>
   </scroll-view>
 </view>

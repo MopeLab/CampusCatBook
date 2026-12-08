@@ -1,13 +1,30 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { setImmediate as tick } from "node:timers/promises";
 import f from "../docs/examples.json" with { type: "json" };
+
+const project = JSON.parse(
+  readFileSync(
+    new URL("../miniprogram/dist/project.config.json", import.meta.url),
+    "utf8",
+  ),
+);
+assert.equal(project.setting.compileWorklet, true);
 
 const requests = [];
 let page;
 globalThis.getCurrentPages = () => [page];
 globalThis.wx = {
-  request: (r) => requests.push(r),
+  request(r) {
+    requests.push(r);
+    return {
+      abort() {
+        r.aborted = true;
+        r.fail({ errMsg: "request:fail abort" });
+      },
+    };
+  },
   getStorageSync: () => undefined,
   setStorageSync: () => {},
 };
@@ -22,13 +39,52 @@ globalThis.Page = (p) => {
 await import("../miniprogram/dist/pages/cat/detail.js");
 const ok = (r, data, statusCode = 200) =>
   r.success({ statusCode, data, header: { ETag: '"1"' } });
-page.onLoad({ id: f.details[0].id });
+const { openCatDetail, takeCatPreview } =
+  await import("../miniprogram/dist/cat-route.js");
+let navigation, route;
+wx.router = {
+  addRouteBuilder: (_, builder) => {
+    route = builder({ primaryAnimation: { value: 0.5 } });
+  },
+};
+wx.worklet = { Easing: { cubicBezier: () => (value) => value } };
+wx.navigateTo = (options) => {
+  navigation = options;
+  options.complete();
+};
+const src = "data:image/jpeg;base64,/9j/2Q==";
+openCatDetail({ ...f.page.items[0], src }, true);
+assert.equal(navigation.routeType, "cat-cover");
+assert.equal(route.transitionDuration, 280);
+assert.equal(route.handlePreviousPageAnimation().opacity, 0.5);
+assert(!navigation.url.includes(src));
+page.renderer = "skyline";
+page.onLoad(
+  Object.fromEntries(
+    new URL(navigation.url, "https://example.test").searchParams,
+  ),
+);
+assert.equal(page.data.heroKey, "cat-cover-" + f.details[0].id);
+assert.equal(page.data.thumbnail, src);
+assert.equal(page.data.preview.name, "团子");
 page.onShow();
 const [config, detail] = requests.splice(0);
-ok(detail, f.details[0]);
+ok(detail, null, 503);
+await tick();
+assert.equal(page.data.state, "error");
+assert.match(page.data.errorMessage, /服务繁忙/);
+assert.equal(page.data.thumbnail, src);
+assert.equal(page.data.preview.name, "团子");
+page.load();
+ok(requests.shift(), f.details[0]);
 await tick();
 assert.equal(page.data.state, "ready");
 assert.equal(page.data.cat.name, "团子");
+assert(page.data.photos[0].requested);
+assert(!page.data.photos[1].requested);
+page.changePhoto({ detail: { current: 1 } });
+assert.equal(page.data.slide, 1);
+assert.equal(page.data["photos[1].requested"], true);
 config.fail();
 await tick();
 assert(page.data.configError);
@@ -49,12 +105,16 @@ page.onShow();
 const [cached, stale] = requests.splice(0);
 assert.equal(cached.header["If-None-Match"], '"1"');
 page.load();
+assert(stale.aborted);
 ok(cached, null, 304);
 ok(requests.shift(), null, 404);
 ok(stale, f.details[0]);
 await tick();
 assert.equal(page.data.state, "hidden");
 assert.equal(page.data.cat, null);
+assert.equal(page.data.preview, null);
+assert.equal(page.data.thumbnail, "");
+assert.equal(page.data.heroKey, "");
 page.load();
 requests.splice(0).forEach((r) => r.fail());
 await tick();
@@ -73,6 +133,18 @@ assert.equal(page.data.state, "ready");
 assert.deepEqual(page.data.photos, []);
 assert(page.data.cover.endsWith(`/${defaultCoverId}/detail`));
 assert(page.onShareAppMessage().imageUrl.endsWith(`/${defaultCoverId}/share`));
+const normalStorage = wx.getStorageSync;
+wx.getStorageSync = (key) => key === "reduce-motion";
+openCatDetail({ ...f.page.items[0], src }, true);
+assert.equal(navigation.routeType, undefined);
+const reducedUrl = new URL(navigation.url, "https://example.test");
+const reduced = takeCatPreview(
+  f.page.items[0].id,
+  reducedUrl.searchParams.get("preview"),
+);
+assert.equal(reduced.hero, false);
+assert.equal(reduced.cat.src, src);
+wx.getStorageSync = normalStorage;
 console.log("详情并行加载、缓存、迟到响应和不可见状态检查通过");
 await import("../miniprogram/dist/pages/categories/categories.js");
 page.onLoad();
@@ -147,7 +219,10 @@ assert.equal(page.data.state, "ready");
 assert.equal(page.data.featured.campus, f.config.campuses[0].name);
 assert.match(page.data.featured.src, /\/card$/);
 wx.navigateTo = ({ url }) =>
-  assert.equal(url, "/pages/cat/detail?id=" + f.page.items[0].id);
+  assert.equal(
+    new URL(url, "https://example.test").searchParams.get("id"),
+    f.page.items[0].id,
+  );
 page.openFeatured();
 page.onUnload();
 console.log("小黄历日期和农历换日、跨页每日抽选、首页档案入口检查通过");

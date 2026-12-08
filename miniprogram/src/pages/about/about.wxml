@@ -6,6 +6,10 @@
         <view class="title" aria-role="heading">关于校猫志</view>
         <view class="muted">校猫志是由校园猫协维护的猫咪图鉴。你可以搜索、查看和分享校园猫咪的档案。</view>
       </view>
+      <view class="about-motion">
+        <view>减少动态效果</view>
+        <switch checked="{{reduceMotion}}" bindchange="changeMotion" color="#795438" aria-label="减少动态效果"/>
+      </view>
     </view>
   </scroll-view>
   <view class="about-build">

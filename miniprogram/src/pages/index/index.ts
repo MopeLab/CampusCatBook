@@ -11,6 +11,7 @@ import {
   type CatCard,
 } from "../../api";
 import { dailyCat, today } from "../../daily";
+import { openCatDetail } from "../../cat-route";
 
 type Featured = CatCard & ReturnType<typeof cardLabels> & { src: string };
 
@@ -138,6 +139,6 @@ Page({
   },
   openFeatured() {
     const cat = this.data.featured;
-    if (cat) wx.navigateTo({ url: "/pages/cat/detail?id=" + cat.id });
+    if (cat) openCatDetail(cat);
   },
 });
