@@ -17,7 +17,12 @@ public record CatCard(Guid Id, string Name, Guid CampusId, string CoatColor, Gui
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? CoverUrl { get; init; }
 }
-public record CatPage(CatCard[] Items, string? NextCursor);
+public record CoatOption(string Code, string Label);
+public record CatPage(CatCard[] Items, string? NextCursor)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CoatOption[]? AvailableCoats { get; init; }
+}
 
 public static partial class Catalog
 {

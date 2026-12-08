@@ -101,6 +101,15 @@
             }
           },
           {
+            "name": "includeCoats",
+            "in": "query",
+            "description": "设为 true 时首屏返回当前校区所有公开档案的可用花色。传入游标时忽略。",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -423,11 +432,33 @@
           }
         }
       },
+      "CoatOption": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "label"],
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/CoatCode"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
       "CatPage": {
         "type": "object",
         "additionalProperties": false,
         "required": ["items", "nextCursor"],
         "properties": {
+          "availableCoats": {
+            "type": "array",
+            "description": "首屏按需返回。按字典顺序列出 campusId 范围内当前公开的花色，省略 campusId 时覆盖全校。与关键词、所选花色和页大小无关。无可用花色时返回空数组。",
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/CoatOption"
+            }
+          },
           "items": {
             "type": "array",
             "items": {

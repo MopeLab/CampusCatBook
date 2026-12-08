@@ -43,6 +43,10 @@ assert.deepEqual(
 );
 assert.equal(f.details.length, 2);
 assert.equal(f.page.items.length, 2);
+assert.deepEqual(
+  f.page.availableCoats.map(({ code }) => code),
+  f.page.items.map(({ coatColor }) => coatColor),
+);
 const [a, b] = f.details;
 assert.equal(a.name, b.name);
 assert.notEqual(a.id, b.id);

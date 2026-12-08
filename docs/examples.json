@@ -86,7 +86,17 @@
         "coverId": "00000000-0000-4000-8000-000000000022"
       }
     ],
-    "nextCursor": null
+    "nextCursor": null,
+    "availableCoats": [
+      {
+        "code": "orange",
+        "label": "橘系"
+      },
+      {
+        "code": "unknown",
+        "label": "未知"
+      }
+    ]
   },
   "details": [
     {
