@@ -11,6 +11,8 @@ import {
   type CatCard,
 } from "../../api";
 import { dailyCat, today } from "../../daily";
+import { openCatalogSearch } from "../../catalog-search";
+import { reduceMotion } from "../../cat-route";
 import {
   archiveData,
   archiveMethods,
@@ -30,6 +32,7 @@ Page({
     logo: "",
     calendar: today(),
     featured: null as Featured | null,
+    reduceMotion: false,
     state: "loading",
   },
   sequence: 0,
@@ -42,6 +45,7 @@ Page({
     this.setData(navigationMetrics());
   },
   onShow() {
+    this.setData({ reduceMotion: reduceMotion() });
     this.applyConfig();
     void refresh().then(
       () => {
@@ -152,6 +156,9 @@ Page({
   openFeatured() {
     const cat = this.data.featured;
     if (cat) void this.openArchive(cat);
+  },
+  openSearch() {
+    openCatalogSearch();
   },
   onShareAppMessage() {
     return shareArchive(this, "/pages/index/index");

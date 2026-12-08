@@ -11,7 +11,14 @@
         </view>
       </picker>
     </view>
-    <input class="search-input" placeholder="搜索名字或别名" value="{{keyword}}" bindinput="input"/>
+    <view class="cat-search category-search {{searchActive ? 'cat-search-active' : ''}}">
+      <view class="cat-search-icon" aria-hidden="true">
+        <view class="cat-search-lens"/>
+        <view class="cat-search-handle"/>
+      </view>
+      <input class="search-input" placeholder="搜索名字或别名" placeholder-class="cat-search-placeholder" value="{{keyword}}" focus="{{searchFocus}}" confirm-type="search" bindfocus="onSearchFocus" bindblur="onSearchBlur" bindinput="input" aria-label="搜索猫咪名字或别名"/>
+      <view class="cat-search-ring" aria-hidden="true"/>
+    </view>
     <view class="category-filter-label">
       <view>花色</view>
       <view class="clear-filters" wx:if="{{keyword || campus || coat}}" bindtap="clear" aria-role="button">清空筛选</view>

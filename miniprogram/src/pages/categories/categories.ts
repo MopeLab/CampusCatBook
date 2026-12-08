@@ -19,6 +19,7 @@ import {
   shareArchive,
   suspendArchive,
 } from "../../archive-transition";
+import { takeCatalogSearchFocus } from "../../catalog-search";
 
 type CoatOption = NonNullable<CatPage["availableCoats"]>[number];
 const allCoats = { code: "" as const, label: "所有" };
@@ -56,6 +57,8 @@ Page({
     campus: 0,
     coat: "" as CoatOption["code"] | "",
     keyword: "",
+    searchFocus: false,
+    searchActive: false,
     state: "loading",
     cursor: "",
     more: "",
@@ -72,6 +75,7 @@ Page({
   coverQueue: [] as { index: number; coverId: string }[],
   activeCovers: 0,
   scrollOffset: 0,
+  searchArrival: 0,
   ...archiveMethods,
   onLoad() {
     this.coverQueue = [];
@@ -81,11 +85,14 @@ Page({
   },
   onShow() {
     this.visible = true;
+    if (takeCatalogSearchFocus()) this.focusSearch();
     this.loadCovers();
     this.config();
   },
   onHide() {
     this.visible = false;
+    ++this.searchArrival;
+    this.onSearchBlur();
     suspendArchive(this);
   },
   onTabItemTap() {
@@ -93,6 +100,7 @@ Page({
   },
   onUnload() {
     this.alive = false;
+    ++this.searchArrival;
     clearTimeout(this.timer);
     suspendArchive(this);
     ++this.sequence;
@@ -130,6 +138,23 @@ Page({
         if (item.campus !== text.campus || item.coat !== text.coat)
           this.setData({ ["items[" + i + "]"]: { ...item, ...text } });
       });
+  },
+  focusSearch() {
+    this.dismissArchive();
+    const arrival = ++this.searchArrival;
+    this.setData({ scrollTop: this.scrollOffset }, () => {
+      if (arrival !== this.searchArrival) return;
+      this.setData({ scrollTop: 0 }, () => {
+        if (arrival === this.searchArrival) this.setData({ searchFocus: true });
+      });
+    });
+  },
+  onSearchFocus() {
+    if (this.visible) this.setData({ searchActive: true });
+  },
+  onSearchBlur() {
+    if (this.data.searchFocus || this.data.searchActive)
+      this.setData({ searchFocus: false, searchActive: false });
   },
   input(e: WechatMiniprogram.Input) {
     this.setData({ keyword: e.detail.value });

@@ -10,6 +10,14 @@
         </view>
       </view>
 
+      <button class="cat-search home-search {{reduceMotion ? 'home-search-quiet' : ''}}" bindtap="openSearch" hover-class="home-search-pressed" hover-start-time="0" hover-stay-time="100" aria-label="搜索猫咪名字或别名">
+        <view class="cat-search-icon" aria-hidden="true">
+          <view class="cat-search-lens"/>
+          <view class="cat-search-handle"/>
+        </view>
+        <view>搜索名字或别名</view>
+      </button>
+
       <view class="panel almanac">
         <view class="almanac-date">
           <view class="almanac-solar">{{calendar.solar}}</view>

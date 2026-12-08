@@ -211,7 +211,6 @@ page {
   text-align: center;
 }
 
-.search-input,
 input {
   width: 100%;
   min-height: 82rpx;
@@ -225,8 +224,108 @@ input {
   font-size: 16px;
 }
 
-.search-input {
+.cat-search {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 18rpx;
+  min-height: 88rpx;
+  padding: 0 22rpx;
+  box-sizing: border-box;
+  border: 1rpx solid var(--line, #e4d7c6);
+  border-radius: 20rpx;
   background: var(--surface, #fffdf9);
+}
+
+.home-search {
+  justify-content: flex-start;
+  width: auto;
+  margin: 0 28rpx;
+  color: var(--muted, #705e4f);
+  font-size: 16px;
+  text-align: left;
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.home-search-pressed {
+  opacity: 0.82;
+  transform: scale(0.98);
+}
+
+.home-search-quiet {
+  transition: none;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-search {
+    transition: none;
+    transform: none;
+  }
+}
+
+.category-search {
+  margin-top: 28rpx;
+}
+
+.cat-search .search-input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  min-height: 86rpx;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.cat-search-placeholder {
+  color: var(--muted, #705e4f);
+}
+
+.cat-search-icon {
+  position: relative;
+  flex: none;
+  width: 28rpx;
+  height: 28rpx;
+}
+
+.cat-search-lens {
+  width: 20rpx;
+  height: 20rpx;
+  box-sizing: border-box;
+  border: 2rpx solid var(--accent-strong, #795438);
+  border-radius: 50%;
+}
+
+.cat-search-handle {
+  position: absolute;
+  top: 16rpx;
+  left: 17rpx;
+  width: 11rpx;
+  height: 2rpx;
+  border-radius: 2rpx;
+  background: var(--accent-strong, #795438);
+  transform: rotate(45deg);
+  transform-origin: left center;
+}
+
+.cat-search-ring {
+  position: absolute;
+  top: -1rpx;
+  right: -1rpx;
+  bottom: -1rpx;
+  left: -1rpx;
+  border: 1rpx solid var(--accent-strong, #795438);
+  border-radius: 20rpx;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.cat-search-active .cat-search-ring {
+  opacity: 1;
 }
 
 .category-tools {
