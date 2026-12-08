@@ -4,6 +4,10 @@ import type { components } from "../generated/api";
 import { request, ApiError } from "./api";
 type S = components["schemas"];
 type Cat = S["AdminCat"];
+type Form = S["Draft"] & {
+  lifeStatus: S["CatLifeStatus"];
+  customFields: S["CatCustomField"][];
+};
 const props = defineProps<{ initialCampus: string }>();
 const filters = ref({
   q: "",
@@ -25,11 +29,21 @@ type Page = {
 };
 const base = "/admin/cats";
 const labels = { draft: "未发布", published: "已发布", unpublished: "已下架" };
+const lifeStatuses = {
+  healthy: { label: "健康", date: "", note: "" },
+  hospitalized: { label: "送医", date: "送医日期", note: "送医原因" },
+  missing: { label: "失踪", date: "失踪日期", note: "失踪说明" },
+  adopted: { label: "送养", date: "送养日期", note: "送养说明" },
+  deceased: { label: "离世", date: "离世日期", note: "离世原因" },
+} satisfies Record<
+  S["CatLifeStatus"],
+  { label: string; date: string; note: string }
+>;
 const page = ref<Page>(),
   offset = ref(0),
   config = ref<S["Config"]>(),
   cat = ref<Cat>(),
-  form = ref<S["Draft"]>();
+  form = ref<Form>();
 const busy = ref(false),
   message = ref(""),
   error = ref(""),
@@ -38,6 +52,9 @@ const busy = ref(false),
 const aliases = ref("");
 const snapshot = () => JSON.stringify([form.value, aliases.value]);
 const dirty = computed(() => !!form.value && snapshot() !== baseline.value);
+const lifeStatus = computed(
+  () => lifeStatuses[form.value?.lifeStatus ?? "healthy"],
+);
 const campus = computed(
   () => config.value?.campuses.find((c) => c.id === form.value?.campusId)?.name,
 );
@@ -85,10 +102,19 @@ function show(c: Cat) {
     marks: d.marks,
     bio: d.bio,
     photoIds: d.photoIds.filter((id) => id !== defaultCoverId),
+    lifeStatus: d.lifeStatus ?? "healthy",
+    statusDate: d.statusDate ?? "",
+    statusNote: d.statusNote ?? "",
+    customFields: (d.customFields ?? []).map((field) => ({ ...field })),
   };
   aliases.value = d.aliases.join("\n");
   baseline.value = snapshot();
   history.replaceState(null, "", "?id=" + c.id);
+}
+function clearStatusDetails() {
+  if (!form.value) return;
+  form.value.statusDate = "";
+  form.value.statusNote = "";
 }
 async function list(start = 0) {
   const params = new URLSearchParams({ offset: String(start) });
@@ -139,7 +165,8 @@ function upload(event: Event) {
   });
 }
 function change(action: "draft" | "publish" | "unpublish") {
-  if (!cat.value || !form.value) return;
+  const fields = form.value;
+  if (!cat.value || !fields) return;
   if (
     action === "unpublish" &&
     !confirm("下架后，访客将无法打开此档案。确定下架？")
@@ -151,7 +178,8 @@ function change(action: "draft" | "publish" | "unpublish") {
     const draft =
       action === "draft"
         ? {
-            ...form.value,
+            ...fields,
+            statusDate: fields.statusDate || null,
             aliases: aliases.value
               .split("\n")
               .map((s) => s.trim())
@@ -283,6 +311,30 @@ function change(action: "draft" | "publish" | "unpublish") {
           <small id="coat-guide">
             {{ coat?.guide || "按远看最容易辨认的特征来选。优先看重点色、三花或玳瑁，再看主体颜色和明显条纹。" }}
           </small>
+          <label
+            >猫咪当前状态
+            <select v-model="form.lifeStatus" @change="clearStatusDetails">
+              <option
+                v-for="(status, code) in lifeStatuses"
+                :key="code"
+                :value="code"
+              >
+                {{ status.label }}
+              </option>
+            </select>
+          </label>
+          <div v-if="lifeStatus.date" class="pair">
+            <label
+              >{{ lifeStatus.date }}（选填）<input
+                type="date"
+                v-model="form.statusDate"
+            /></label>
+            <label
+              >{{ lifeStatus.note }}（选填）<input
+                v-model="form.statusNote"
+                maxlength="200"
+            /></label>
+          </div>
           <div class="photos">
             <div v-for="(id, i) in form.photoIds" :key="id">
               <img :src="image(id)" :alt="'照片 ' + (i + 1)" />
@@ -345,6 +397,37 @@ function change(action: "draft" | "publish" | "unpublish") {
               v-model="form.bio"
             />
           </label>
+          <section class="custom-fields" aria-labelledby="custom-fields-title">
+            <div class="row">
+              <h3 id="custom-fields-title">自定义字段</h3>
+              <button
+                type="button"
+                :disabled="form.customFields.length >= 12"
+                @click="form.customFields.push({ label: '', value: '' })"
+              >
+                添加字段
+              </button>
+            </div>
+            <div
+              v-for="(field, i) in form.customFields"
+              :key="i"
+              class="custom-field"
+            >
+              <label
+                >字段名称<input v-model="field.label" maxlength="40"
+              /></label>
+              <label
+                >内容<textarea v-model="field.value" rows="2" maxlength="500" />
+              </label>
+              <button
+                type="button"
+                :aria-label="field.label ? '移除' + field.label : '移除此字段'"
+                @click="form.customFields.splice(i, 1)"
+              >
+                移除
+              </button>
+            </div>
+          </section>
           <small>发布前请填好主名、校区和花色，再保存草稿。</small>
           <div class="actions">
             <button
@@ -380,9 +463,22 @@ function change(action: "draft" | "publish" | "unpublish") {
           <img v-else :src="defaultCover" alt="默认封面" />
           <h1>{{ form.name }}</h1>
           <p>{{ campus }} · {{ coat?.label }}</p>
+          <p>当前状态　{{ lifeStatus.label }}</p>
+          <p v-if="form.statusDate">
+            {{ lifeStatus.date }}　{{ form.statusDate }}
+          </p>
+          <p v-if="form.statusNote">
+            {{ lifeStatus.note }}　{{ form.statusNote }}
+          </p>
           <p>{{ form.aliases.join("、") }}</p>
           <p>{{ form.marks }}</p>
           <p>{{ form.bio }}</p>
+          <template v-for="field in form.customFields" :key="field.label">
+            <p v-if="field.value">
+              <strong>{{ field.label }}</strong
+              ><br />{{ field.value }}
+            </p>
+          </template>
           <p v-if="form.photoIds.length">请确认照片已获授权，文字和照片未暴露具体位置。</p>
           <p v-else>该档案将使用默认封面。请确认文字未暴露具体位置。</p>
           <div class="actions">
@@ -480,6 +576,19 @@ textarea {
   grid-template-columns: 1fr 1fr;
   gap: 16px;
 }
+.custom-fields {
+  display: grid;
+  gap: 12px;
+}
+.custom-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
 .photos:empty {
   display: none;
 }
@@ -532,6 +641,14 @@ dialog p {
   }
   aside {
     max-height: 32vh;
+  }
+}
+@media (max-width: 480px) {
+  .custom-field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .custom-field button {
+    justify-self: end;
   }
 }
 </style>
