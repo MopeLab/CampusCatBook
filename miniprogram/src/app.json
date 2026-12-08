@@ -1,5 +1,10 @@
 {
-  "pages": ["pages/index/index", "pages/about/about", "pages/cat/detail"],
+  "pages": [
+    "pages/index/index",
+    "pages/categories/categories",
+    "pages/about/about",
+    "pages/cat/detail"
+  ],
   "tabBar": {
     "custom": false,
     "position": "bottom",
@@ -15,6 +20,12 @@
         "selectedIconPath": "assets/tabbar/home-selected.png"
       },
       {
+        "pagePath": "pages/categories/categories",
+        "text": "分类",
+        "iconPath": "assets/tabbar/categories.png",
+        "selectedIconPath": "assets/tabbar/categories-selected.png"
+      },
+      {
         "pagePath": "pages/about/about",
         "text": "关于",
         "iconPath": "assets/tabbar/about.png",
@@ -25,7 +36,8 @@
   "lazyCodeLoading": "requiredComponents",
   "rendererOptions": {
     "skyline": {
-      "defaultDisplayBlock": true, "disableABTest": true
+      "defaultDisplayBlock": true,
+      "disableABTest": true
     }
   },
   "componentFramework": "glass-easel",

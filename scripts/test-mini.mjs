@@ -74,7 +74,7 @@ assert.deepEqual(page.data.photos, []);
 assert(page.data.cover.endsWith(`/${defaultCoverId}/detail`));
 assert(page.onShareAppMessage().imageUrl.endsWith(`/${defaultCoverId}/share`));
 console.log("详情并行加载、缓存、迟到响应和不可见状态检查通过");
-await import("../miniprogram/dist/pages/index/index.js");
+await import("../miniprogram/dist/pages/categories/categories.js");
 page.onLoad();
 const old = requests.shift();
 page.selectCampus({ detail: { value: 1 } });
@@ -101,20 +101,65 @@ assert.equal(page.data.scrollTop, 0);
 ok(requests.shift(), { items: [], nextCursor: null });
 await tick();
 assert.equal(page.data.state, "empty");
-page.selectCoat({ detail: { value: 1 } });
-ok(requests.shift(), { items: [], nextCursor: null });
+page.selectCoat({
+  currentTarget: { dataset: { code: f.config.coatColors[0].code } },
+});
+const filtered = requests.shift();
+assert(
+  new URL(filtered.url).searchParams.get("coatColor") ===
+    f.config.coatColors[0].code,
+);
+ok(filtered, { items: [], nextCursor: null });
 await tick();
 assert.equal(page.data.state, "filtered");
-console.log("首页筛选、续页失败、返回位置和分享路径检查通过");
+console.log("分类筛选、续页失败、返回位置和分享路径检查通过");
+
+const { today, dailyCat } = await import("../miniprogram/dist/daily.js");
+const beforeNewYear = today(Date.parse("2026-02-16T15:59:59Z"));
+const newYear = today(Date.parse("2026-02-16T16:00:00Z"));
+assert.equal(beforeNewYear.untilMidnight, 1000);
+assert.equal(newYear.key, "2026-02-17");
+assert.equal(newYear.solar, "2月17日");
+assert.equal(newYear.lunar, "正月初一");
+assert.notEqual(newYear.good, beforeNewYear.good);
+assert.notEqual(newYear.avoid, beforeNewYear.avoid);
+assert.equal(today(Date.parse("2025-07-25T04:00:00Z")).lunar, "闰六月初一");
+
+const paged = dailyCat(newYear.key);
+ok(requests.shift(), { items: [f.page.items[0]], nextCursor: "a+b" });
+await tick();
+const secondPage = requests.shift();
+assert.equal(new URL(secondPage.url).searchParams.get("cursor"), "a+b");
+ok(secondPage, { items: [f.page.items[1]], nextCursor: null });
+const selected = await paged;
+const reversed = dailyCat(newYear.key);
+ok(requests.shift(), { items: f.page.items.toReversed(), nextCursor: null });
+assert.equal((await reversed)?.id, selected?.id);
+
+await import("../miniprogram/dist/pages/index/index.js");
+page.onLoad();
+page.onShow();
+const [homeConfig, homeCats] = requests.splice(0);
+ok(homeConfig, null, 304);
+ok(homeCats, { items: [f.page.items[0]], nextCursor: null });
+await tick();
+assert.equal(page.data.state, "ready");
+assert.equal(page.data.featured.campus, f.config.campuses[0].name);
+assert.match(page.data.featured.src, /\/card$/);
+wx.navigateTo = ({ url }) =>
+  assert.equal(url, "/pages/cat/detail?id=" + f.page.items[0].id);
+page.openFeatured();
+page.onUnload();
+console.log("小黄历日期和农历换日、跨页每日抽选、首页档案入口检查通过");
 
 const require = createRequire(import.meta.url);
-const indexPath = "../miniprogram/dist/pages/index/index.js";
+const categoryPath = "../miniprogram/dist/pages/categories/categories.js";
 const lanBase = "http://192.168.1.2:8090/api/v1";
 require("../miniprogram/dist/env.js").base = lanBase;
 delete require.cache[require.resolve("../miniprogram/dist/api.js")];
-delete require.cache[require.resolve(indexPath)];
+delete require.cache[require.resolve(categoryPath)];
 wx.arrayBufferToBase64 = (bytes) => Buffer.from(bytes).toString("base64");
-require(indexPath);
+require(categoryPath);
 page.onLoad();
 ok(requests.shift(), f.page);
 await tick();
@@ -130,18 +175,18 @@ assert.equal(
 assert.equal(firstCover.responseType, "arraybuffer");
 const jpeg = Uint8Array.of(0xff, 0xd8, 0xff, 0xd9).buffer;
 ok(firstCover, jpeg);
-firstCover.complete();
+await tick();
 assert.equal(page.data["items[0].src"], "data:image/jpeg;base64,/9j/2Q==");
 ok(schoolConfig, f.config);
 await tick();
 page.clear();
 ok(staleCover, jpeg);
-staleCover.complete();
+await tick();
 assert.equal(page.data["items[1].src"], undefined);
 ok(requests.shift(), { items: [], nextCursor: null });
 await tick();
 assert.equal(page.data.state, "empty");
-console.log("局域网 HTTP 首页封面使用原生请求，筛选后丢弃旧封面响应");
+console.log("局域网 HTTP 分类封面使用原生请求，筛选后丢弃旧封面响应");
 
 const signedCover = "https://bucket.example.invalid/card.jpg?signature=test";
 page.clear();
@@ -176,4 +221,4 @@ assert.deepEqual(
   page.data.photos.map(({ src }) => src),
   photoUrls,
 );
-console.log("OSS 首页和详情直接使用签名链接，失败帧向 API 刷新链接");
+console.log("OSS 分类和详情直接使用签名链接，失败帧向 API 刷新链接");

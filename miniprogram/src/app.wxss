@@ -22,18 +22,16 @@ page {
   word-break: break-word;
 }
 
-.hero {
-  padding: 38rpx 34rpx 30rpx;
-}
-
 .brand,
-.filters,
 .cards,
-.row,
 .detail-actions {
   display: flex;
   align-items: center;
   gap: 20rpx;
+}
+
+.brand {
+  flex-direction: row;
 }
 
 .brand image {
@@ -47,6 +45,10 @@ page {
 
 .brand .title {
   margin: 0;
+}
+
+.home-heading {
+  margin: 20rpx 28rpx 24rpx;
 }
 
 .eyebrow {
@@ -72,6 +74,143 @@ page {
   margin: 18rpx 0;
 }
 
+.almanac {
+  padding: 26rpx 28rpx 18rpx;
+}
+
+.almanac-date,
+.almanac-row,
+.featured-summary,
+.category-heading,
+.campus-picker-inner,
+.category-filter-label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.almanac-date {
+  justify-content: space-between;
+  gap: 16rpx;
+  padding-bottom: 18rpx;
+  border-bottom: 1rpx solid var(--line, #e4d7c6);
+}
+
+.almanac-solar {
+  color: var(--ink, #302923);
+  font-size: 48rpx;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.almanac-meta {
+  color: var(--muted, #705e4f);
+  font-size: 24rpx;
+  text-align: right;
+}
+
+.almanac-guidance {
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+  margin-top: 18rpx;
+}
+
+.almanac-row {
+  gap: 16rpx;
+  font-size: 28rpx;
+}
+
+.almanac-mark {
+  flex: none;
+  width: 44rpx;
+  border-radius: 12rpx;
+  color: var(--accent-strong, #795438);
+  background: var(--paper, #faf6ef);
+  font-size: 24rpx;
+  font-weight: 600;
+  text-align: center;
+}
+
+.almanac-good {
+  background: var(--accent-soft, #f2e5d3);
+}
+
+.almanac-note {
+  margin-top: 10rpx;
+  color: var(--muted, #705e4f);
+  font-size: 22rpx;
+  text-align: right;
+}
+
+.daily-feature {
+  margin: 34rpx 28rpx 0;
+}
+
+.subheading {
+  margin: 0 0 16rpx;
+  color: var(--ink, #302923);
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.featured-card,
+.feature-state {
+  overflow: hidden;
+  border: 1rpx solid var(--line, #e4d7c6);
+  border-radius: 28rpx;
+  background: var(--surface, #fffdf9);
+  box-shadow: 0 10rpx 28rpx rgba(120, 83, 48, 0.06);
+}
+
+.featured-cover {
+  height: 320rpx;
+  background: var(--canvas, #ede3d5);
+}
+
+.featured-cover image,
+.card-cover image {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.featured-summary {
+  justify-content: space-between;
+  gap: 20rpx;
+  padding: 18rpx 24rpx 20rpx;
+}
+
+.featured-description {
+  min-width: 0;
+  word-break: break-word;
+}
+
+.featured-name {
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.featured-summary .muted {
+  font-size: 25rpx;
+}
+
+.featured-chevron {
+  flex: none;
+  width: 10rpx;
+  height: 10rpx;
+  margin-right: 4rpx;
+  border-top: 2rpx solid var(--accent-strong, #795438);
+  border-right: 2rpx solid var(--accent-strong, #795438);
+  transform: rotate(45deg);
+}
+
+.feature-state {
+  padding: 30rpx;
+  color: var(--muted, #705e4f);
+  text-align: center;
+}
+
 .search-input,
 input {
   width: 100%;
@@ -86,28 +225,90 @@ input {
   font-size: 16px;
 }
 
-.filters {
-  margin-top: 22rpx;
-  align-items: stretch;
+.search-input {
+  background: var(--surface, #fffdf9);
 }
 
-.filter-chip,
-.clear-chip {
-  flex: 1;
-  min-width: 0;
-  padding: 16rpx 18rpx;
-  color: var(--accent-strong, #795438);
-  background: var(--accent-soft, #f2e5d3);
+.category-tools {
+  margin: 16rpx 28rpx 0;
+}
+
+.category-heading {
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.category-heading .title {
+  margin: 0;
+}
+
+.campus-picker {
+  max-width: 58%;
+  border: 1rpx solid var(--line, #e4d7c6);
   border-radius: 18rpx;
-  font-size: 25rpx;
+  background: var(--surface, #fffdf9);
+  color: var(--accent-strong, #795438);
+  font-size: 27rpx;
+  word-break: break-word;
+}
+
+.campus-picker-inner {
+  gap: 16rpx;
+  min-height: 76rpx;
+  padding: 0 18rpx;
+}
+
+.campus-chevron {
+  flex: none;
+  width: 9rpx;
+  height: 9rpx;
+  margin-top: -4rpx;
+  border-right: 2rpx solid var(--accent-strong, #795438);
+  border-bottom: 2rpx solid var(--accent-strong, #795438);
+  transform: rotate(45deg);
+}
+
+.category-filter-label {
+  justify-content: space-between;
+  min-height: 60rpx;
+  margin-top: 14rpx;
+  color: var(--muted, #705e4f);
+  font-size: 24rpx;
+}
+
+.clear-filters {
+  padding: 12rpx 0 12rpx 16rpx;
+  color: var(--accent-strong, #795438);
+}
+
+.coat-options {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
+
+.coat-option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 82rpx;
+  min-height: 74rpx;
+  padding: 0 18rpx;
+  box-sizing: border-box;
+  border: 1rpx solid var(--line, #e4d7c6);
+  border-radius: 18rpx;
+  background: var(--surface, #fffdf9);
+  color: var(--muted, #705e4f);
+  font-size: 26rpx;
   text-align: center;
 }
 
-.clear-chip {
-  flex: 0 0 auto;
-  color: var(--muted, #705e4f);
-  background: transparent;
-  border: 1rpx solid var(--line, #e4d7c6);
+.selected-coat {
+  border-color: var(--accent-strong, #795438);
+  background: var(--accent-soft, #f2e5d3);
+  color: var(--accent-strong, #795438);
+  font-weight: 700;
 }
 
 .cards {
@@ -122,28 +323,25 @@ input {
   box-sizing: border-box;
   width: 48%;
   overflow: hidden;
-  background: var(--surface, #fffdf9);
-  border: 1rpx solid var(--line, #e4d7c6);
-  border-radius: 26rpx;
-  box-shadow: 0 10rpx 26rpx rgba(120, 83, 48, 0.05);
   word-break: break-word;
 }
 
+.coat-option.is-pressed,
+.featured-card.is-pressed,
 .card.is-pressed,
 .detail-actions button.is-pressed {
   opacity: 0.82;
 }
 
-.card image {
-  display: block;
-  width: 100%;
-  height: 300rpx;
+.card-cover {
+  height: 216rpx;
+  overflow: hidden;
+  border-radius: 24rpx;
   background: var(--canvas, #ede3d5);
-  border-radius: 0;
 }
 
 .card-body {
-  padding: 18rpx 20rpx 20rpx;
+  padding: 10rpx 4rpx 12rpx;
 }
 
 .card-name {
@@ -302,13 +500,9 @@ swiper {
   background: var(--accent);
   color: var(--on-accent);
 }
-.hero, .state-panel, .card {
+.state-panel {
   background: transparent;
   border: 0;
   box-shadow: none;
 }
-.hero { padding: 12rpx 0; }
-.search-input { background: var(--surface); }
-.card image { border-radius: 24rpx; }
-.card-body { padding: 14rpx 4rpx 20rpx; }
 .brand > view { min-width: 0; }

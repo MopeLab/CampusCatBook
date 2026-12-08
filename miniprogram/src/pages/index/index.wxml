@@ -1,42 +1,56 @@
 <view class="page-shell" style="{{style}}">
   <view style="height:{{navTop + navHeight}}px" aria-hidden="true"/>
-  <scroll-view id="catalog-scroll" scroll-y type="list" class="page-scroll" scroll-top="{{scrollTop}}" bindscroll="scroll" bindscrolltolower="reachBottom">
-  <view class="screen">
-  <view class="panel hero">
-    <view class="brand">
-      <image wx:if="{{logo}}" src="{{logo}}" mode="aspectFit"/>
-      <view><view class="eyebrow">{{schoolName}}</view><view class="title">{{name}}</view></view>
-    </view>
-    <input class="search-input" placeholder="搜索名字或别名" value="{{keyword}}" bindinput="input"/>
-    <view class="filters">
-      <picker class="filter-chip" range="{{campuses}}" range-key="name" value="{{campus}}" bindchange="selectCampus">{{campuses[campus].name}}　⌄</picker>
-      <picker class="filter-chip" range="{{coats}}" range-key="label" value="{{coat}}" bindchange="selectCoat">{{coats[coat].label}}　⌄</picker>
-      <view class="clear-chip" wx:if="{{keyword || campus || coat}}" bindtap="clear">清空</view>
-    </view>
-    <button class="button-plain" size="mini" plain wx:if="{{configError}}" bindtap="config">重试学校配置</button>
-  </view>
-  <view wx:if="{{state === 'ready'}}" class="cards">
-    <view wx:for="{{items}}" wx:key="id" class="card" hover-class="is-pressed" data-id="{{item.id}}" bindtap="openCat">
-      <image src="{{item.src}}" data-index="{{index}}" data-src="{{item.src}}" mode="aspectFill" lazy-load="{{!lanCovers || !!item.coverUrl}}" binderror="coverError"/>
-      <view class="card-body">
-        <view class="card-name">{{item.name}}</view>
-        <view class="muted">{{item.campus || '校区待更新'}} · {{item.coat || '花色待更新'}}</view>
+  <scroll-view scroll-y type="list" class="page-scroll">
+    <view class="screen">
+      <view class="home-heading brand">
+        <image wx:if="{{logo}}" src="{{logo}}" mode="aspectFit"/>
+        <view>
+          <view wx:if="{{schoolName}}" class="eyebrow">{{schoolName}}</view>
+          <view class="title" aria-role="heading">{{name}}</view>
+        </view>
+      </view>
+
+      <view class="panel almanac">
+        <view class="almanac-date">
+          <view class="almanac-solar">{{calendar.solar}}</view>
+          <view class="almanac-meta">
+            <view>{{calendar.year}}年 · {{calendar.weekday}}</view>
+            <view wx:if="{{calendar.lunar}}">农历 {{calendar.lunar}}</view>
+          </view>
+        </view>
+        <view class="almanac-guidance">
+          <view class="almanac-row">
+            <view class="almanac-mark almanac-good" aria-label="今日宜">宜</view>
+            <view>{{calendar.good}}</view>
+          </view>
+          <view class="almanac-row">
+            <view class="almanac-mark" aria-label="今日忌">忌</view>
+            <view>{{calendar.avoid}}</view>
+          </view>
+        </view>
+        <view class="almanac-note">仅供娱乐</view>
+      </view>
+
+      <view class="daily-feature">
+        <view class="subheading" aria-role="heading">今日猫猫</view>
+        <view wx:if="{{featured}}" class="featured-card" bindtap="openFeatured" hover-class="is-pressed" aria-role="button" aria-label="查看{{featured.name}}的档案">
+          <view class="featured-cover">
+            <image wx:if="{{featured.src}}" src="{{featured.src}}" mode="aspectFill" data-src="{{featured.src}}" binderror="coverError"/>
+          </view>
+          <view class="featured-summary">
+            <view class="featured-description">
+              <view class="featured-name">{{featured.name}}</view>
+              <view wx:if="{{featured.campus || featured.coat}}" class="muted">{{featured.campus}}{{featured.campus && featured.coat ? ' · ' : ''}}{{featured.coat}}</view>
+            </view>
+            <view class="featured-chevron" aria-hidden="true"/>
+          </view>
+        </view>
+        <view wx:else class="feature-state">
+          <view wx:if="{{state === 'loading'}}">正在读取猫咪档案…</view>
+          <view wx:elif="{{state === 'empty'}}">还没有公开档案</view>
+          <view wx:else>暂时无法读取档案<button class="button-plain" plain bindtap="loadFeatured">重试</button></view>
+        </view>
       </view>
     </view>
-  </view>
-  <view wx:elif="{{state === 'loading'}}" class="panel state-panel">正在读取档案…</view>
-  <view wx:elif="{{state === 'empty'}}" class="panel state-panel">还没有公开档案</view>
-  <view wx:elif="{{state === 'filtered'}}" class="panel state-panel">没有匹配的猫咪<button class="button-plain" plain bindtap="clear">清空筛选</button></view>
-  <view wx:else class="panel state-panel">网络连接失败<button class="button-plain" plain bindtap="retry">重试</button></view>
-  <view class="footer">
-    <button wx:if="{{cursor}}" loading="{{more==='loading'}}" bindtap="next">{{more==='error'?'加载失败，重试本页':'加载更多'}}</button>
-    <button class="footer-mini" size="mini" bindtap="retry">刷新列表</button>
-    <button class="footer-mini" size="mini" bindtap="toggle">按 ID 查看</button>
-    <view wx:if="{{direct}}">
-      <input placeholder="粘贴档案 ID" value="{{id}}" bindinput="inputId" bindconfirm="open"/>
-      <button bindtap="open">查看档案</button>
-    </view>
-  </view>
-  </view>
   </scroll-view>
 </view>

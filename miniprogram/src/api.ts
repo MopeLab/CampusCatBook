@@ -13,8 +13,38 @@ export const school = () => cache?.config;
 export const validId = (id: string) =>
   /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
 export type CatPage = components["schemas"]["CatPage"];
+export type CatCard = CatPage["items"][number];
+export const lanCovers = base.startsWith("http://");
 export const image = (id: string, size = "detail") =>
   base + "/media/" + id + "/" + size;
+export function cardLabels(card: CatCard) {
+  const config = school();
+  return {
+    campus: config?.campuses.find((c) => c.id === card.campusId)?.name || "",
+    coat: config?.coatColors.find((c) => c.code === card.coatColor)?.label || "",
+  };
+}
+export const cardImage = (card: CatCard) =>
+  card.coverUrl || (lanCovers ? "" : image(card.coverId, "card"));
+export function lanCover(id: string) {
+  // Native HTTP requests also work where the WebView image component rejects LAN URLs.
+  return new Promise<string>((resolve, reject) => {
+    wx.request<ArrayBuffer>({
+      url: image(id, "card"),
+      responseType: "arraybuffer",
+      timeout: 10000,
+      success: ({ statusCode, data }) => {
+        const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : [];
+        if (statusCode !== 200 || bytes[0] !== 0xff || bytes[1] !== 0xd8) {
+          reject(Error("局域网封面响应无效：" + statusCode));
+          return;
+        }
+        resolve("data:image/jpeg;base64," + wx.arrayBufferToBase64(data));
+      },
+      fail: reject,
+    });
+  });
+}
 export async function imageLink(id: string, size = "detail") {
   const { status, data } = await get<{ url: string }>(
     "/media/" + id + "/" + size + "/link",

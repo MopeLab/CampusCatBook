@@ -63,7 +63,7 @@ OpenAPI 路径相对 `/api/v1`。样例外层仅用于分组，每条接口直�
 
 | HTTP      | code                                             | 处理                                     |
 | --------- | ------------------------------------------------ | ---------------------------------------- |
-| 400       | validation_failed / invalid_cursor               | 显示字段错误或从首页重新分页             |
+| 400       | validation_failed / invalid_cursor               | 显示字段错误或从第一页重新分页           |
 | 401       | unauthenticated                                  | 重新登录                                 |
 | 403       | forbidden / invalid_csrf                         | 拒绝操作或刷新防伪令牌                   |
 | 404       | not_found                                        | 不存在、未发布、下架及不可见媒体统一处理 |
