@@ -2,12 +2,12 @@ import {
   appearance,
   cardImage,
   cardLabels,
-  get,
   imageLink,
   lanCover,
   lanCovers,
   navigationMetrics,
   refresh,
+  request,
   school,
   validId,
   type CatCard,
@@ -20,10 +20,24 @@ import {
   suspendArchive,
 } from "../../archive-transition";
 
-function describe(card: CatCard) {
+type CoatOption = NonNullable<CatPage["availableCoats"]>[number];
+const allCoats = { code: "" as const, label: "所有" };
+
+function labels(
+  card: CatCard,
+  coats: readonly { code: string; label: string }[],
+) {
+  const text = cardLabels(card);
+  return {
+    ...text,
+    coat: coats.find((c) => c.code === card.coatColor)?.label || text.coat,
+  };
+}
+
+function describe(card: CatCard, coats: (CoatOption | typeof allCoats)[]) {
   return {
     ...card,
-    ...cardLabels(card),
+    ...labels(card, coats),
     src: cardImage(card),
     retried: false,
   };
@@ -38,9 +52,9 @@ Page({
     lanCovers,
     items: [] as ReturnType<typeof describe>[],
     campuses: [{ id: "", name: "全部校区" }],
-    coats: [{ code: "", label: "所有" }],
+    coats: [allCoats] as (CoatOption | typeof allCoats)[],
     campus: 0,
-    coat: 0,
+    coat: "" as CoatOption["code"] | "",
     keyword: "",
     state: "loading",
     cursor: "",
@@ -50,6 +64,7 @@ Page({
     ...archiveData,
   },
   sequence: 0,
+  cancelList: undefined as (() => void) | undefined,
   timer: 0,
   alive: true,
   visible: true,
@@ -81,6 +96,7 @@ Page({
     clearTimeout(this.timer);
     suspendArchive(this);
     ++this.sequence;
+    this.cancelList?.();
     this.coverQueue = [];
   },
   config() {
@@ -97,24 +113,22 @@ Page({
   applyConfig() {
     const c = school(),
       d = this.data;
-    const campuses = [d.campuses[0], ...(c?.campuses || [])],
-      coats = [d.coats[0], ...(c?.coatColors || [])];
+    const campuses = [d.campuses[0], ...(c?.campuses || [])];
     const campus = campuses.findIndex((x) => x.id === d.campuses[d.campus].id);
-    const coat = coats.findIndex((x) => x.code === d.coats[d.coat].code);
     this.setData({
       style: appearance().style,
       campuses,
-      coats,
       campus: Math.max(0, campus),
-      coat: Math.max(0, coat),
       configError: false,
     });
-    if (campus < 0 || coat < 0) this.reset();
-    else
+    if (campus < 0) {
+      this.setData({ coat: "", coats: [allCoats] });
+      this.reset();
+    } else
       d.items.forEach((item, i) => {
-        const labels = cardLabels(item);
-        if (item.campus !== labels.campus || item.coat !== labels.coat)
-          this.setData({ ["items[" + i + "]"]: { ...item, ...labels } });
+        const text = labels(item, d.coats);
+        if (item.campus !== text.campus || item.coat !== text.coat)
+          this.setData({ ["items[" + i + "]"]: { ...item, ...text } });
       });
   },
   input(e: WechatMiniprogram.Input) {
@@ -122,17 +136,22 @@ Page({
     this.reset(true);
   },
   selectCampus(e: WechatMiniprogram.PickerChange) {
-    this.setData({ campus: Number(e.detail.value) });
+    const campus = Number(e.detail.value);
+    if (!this.data.campuses[campus] || campus === this.data.campus) return;
+    this.setData({ campus, coat: "", coats: [allCoats] });
     this.reset();
   },
   selectCoat(e: WechatMiniprogram.TouchEvent) {
-    const coat = this.data.coats.findIndex((c) => c.code === e.currentTarget.dataset.code);
-    if (coat < 0 || coat === this.data.coat) return;
-    this.setData({ coat });
+    const option = this.data.coats.find(
+      (c) => c.code === e.currentTarget.dataset.code,
+    );
+    if (!option || option.code === this.data.coat) return;
+    this.setData({ coat: option.code });
     this.reset();
   },
   clear() {
-    this.setData({ keyword: "", campus: 0, coat: 0 });
+    const coats = this.data.campus ? [allCoats] : this.data.coats;
+    this.setData({ keyword: "", campus: 0, coat: "", coats });
     this.reset();
   },
   scroll(e: WechatMiniprogram.CustomEvent<{ scrollTop: number }>) {
@@ -141,10 +160,17 @@ Page({
   reset(debounce = false) {
     clearTimeout(this.timer);
     ++this.sequence;
+    this.cancelList?.();
     ++this.coverBatch;
     this.coverQueue = [];
     this.setData(
-      { items: [], cursor: "", more: "", state: "loading", scrollTop: this.scrollOffset },
+      {
+        items: [],
+        cursor: "",
+        more: "",
+        state: "loading",
+        scrollTop: this.scrollOffset,
+      },
       () => {
         if (this.alive) this.setData({ scrollTop: 0 });
       },
@@ -159,7 +185,7 @@ Page({
     const query = {
       q: d.keyword.trim(),
       campusId: d.campuses[d.campus].id,
-      coatColor: d.coats[d.coat].code,
+      coatColor: d.coat,
       cursor: first ? "" : d.cursor,
     };
     const params = Object.entries(query)
@@ -167,7 +193,12 @@ Page({
       .map(([k, v]) => k + "=" + encodeURIComponent(v))
       .join("&");
     if (!first) this.setData({ more: "loading" });
-    void get<CatPage>("/cats?" + params)
+    const search = first
+      ? [params, "includeCoats=true"].filter(Boolean).join("&")
+      : params;
+    const pending = request<CatPage>("/cats?" + search);
+    this.cancelList = pending.abort;
+    void pending.response
       .then((r) => {
         if (seq !== this.sequence) return;
         if (!first && r.status === 400) {
@@ -175,11 +206,24 @@ Page({
           return;
         }
         if (r.status !== 200) throw Error();
-        const cards = r.data.items.map(describe);
+        const available = first ? r.data.availableCoats : undefined;
+        const coats = available ? [allCoats, ...available] : d.coats;
+        if (
+          query.coatColor &&
+          available &&
+          !available.some((c) => c.code === query.coatColor)
+        ) {
+          this.setData({ coat: "", coats });
+          this.reset();
+          return;
+        }
+        const cards = r.data.items.map((card) => describe(card, coats));
         const start = first ? 0 : d.items.length;
         const patch: Record<string, unknown> = {};
-        if (first) patch.items = cards;
-        else
+        if (first) {
+          patch.items = cards;
+          patch.coats = coats;
+        } else
           cards.forEach((card, i) => {
             patch["items[" + (d.items.length + i) + "]"] = card;
           });
@@ -201,6 +245,9 @@ Page({
       .catch(() => {
         if (seq === this.sequence)
           this.setData(first ? { state: "error" } : { more: "error" });
+      })
+      .finally(() => {
+        if (this.cancelList === pending.abort) this.cancelList = undefined;
       });
   },
   loadCovers() {

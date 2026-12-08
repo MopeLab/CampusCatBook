@@ -290,8 +290,10 @@ input {
 
 .coat-option {
   display: flex;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
+  gap: 10rpx;
   min-width: 82rpx;
   min-height: 74rpx;
   padding: 0 18rpx;

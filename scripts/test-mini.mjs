@@ -172,15 +172,32 @@ console.log("详情并行加载、缓存、迟到响应和不可见状态检查�
 await import("../miniprogram/dist/pages/categories/categories.js");
 page.onLoad();
 const old = requests.shift();
+const [orangeCoat, unknownCoat] = f.page.availableCoats;
+const coatCodes = () => page.data.coats.map(({ code }) => code);
+assert.equal(new URL(old.url).searchParams.get("includeCoats"), "true");
+assert.deepEqual(coatCodes(), [""]);
 page.selectCampus({ detail: { value: 1 } });
-ok(requests.shift(), { items: [f.page.items[0]], nextCursor: "abc" });
+assert(old.aborted);
+const east = requests.shift();
+assert.equal(
+  new URL(east.url).searchParams.get("campusId"),
+  f.page.items[0].campusId,
+);
+ok(east, {
+  items: [f.page.items[0]],
+  nextCursor: "abc",
+  availableCoats: [orangeCoat],
+});
 ok(old, f.page);
 await tick();
 assert.equal(page.data.items.length, 1);
+assert.deepEqual(coatCodes(), ["", "orange"]);
 assert.match(page.data.items[0].src, /^https:.*\/card$/);
 page.next();
 page.reachBottom();
-requests.shift().fail();
+const continuation = requests.shift();
+assert.equal(new URL(continuation.url).searchParams.has("includeCoats"), false);
+continuation.fail();
 await tick();
 assert.equal(page.data.more, "error");
 assert.equal(page.data.cursor, "abc");
@@ -258,20 +275,66 @@ wx.getStorageSync = () => undefined;
 page.scroll({ detail: { scrollTop: 480 } });
 page.clear();
 assert.equal(page.data.scrollTop, 0);
-ok(requests.shift(), { items: [], nextCursor: null });
+ok(requests.shift(), { items: [], nextCursor: null, availableCoats: [] });
 await tick();
 assert.equal(page.data.state, "empty");
-page.selectCoat({
-  currentTarget: { dataset: { code: f.config.coatColors[0].code } },
-});
+assert.deepEqual(coatCodes(), [""]);
+const selectCoat = (code) =>
+  page.selectCoat({ currentTarget: { dataset: { code } } });
+selectCoat("orange");
+assert.equal(requests.length, 0);
+page.retry();
+ok(requests.shift(), f.page);
+await tick();
+selectCoat("orange");
 const filtered = requests.shift();
-assert(
-  new URL(filtered.url).searchParams.get("coatColor") ===
-    f.config.coatColors[0].code,
-);
-ok(filtered, { items: [], nextCursor: null });
+assert.equal(new URL(filtered.url).searchParams.get("coatColor"), "orange");
+ok(filtered, {
+  items: [],
+  nextCursor: null,
+  availableCoats: f.page.availableCoats,
+});
 await tick();
 assert.equal(page.data.state, "filtered");
+assert.deepEqual(coatCodes(), ["", "orange", "unknown"]);
+page.retry();
+ok(requests.shift(), {
+  items: [],
+  nextCursor: null,
+  availableCoats: [unknownCoat],
+});
+await tick();
+assert.equal(page.data.coat, "");
+assert.deepEqual(coatCodes(), ["", "unknown"]);
+const afterRemoval = requests.shift();
+assert.equal(new URL(afterRemoval.url).searchParams.has("coatColor"), false);
+ok(afterRemoval, {
+  items: [f.page.items[1]],
+  nextCursor: null,
+  availableCoats: [unknownCoat],
+});
+await tick();
+selectCoat("unknown");
+const staleSelection = requests.shift();
+page.selectCampus({ detail: { value: 1 } });
+assert(staleSelection.aborted);
+assert.equal(page.data.coat, "");
+assert.deepEqual(coatCodes(), [""]);
+const weakNetwork = requests.shift();
+weakNetwork.fail();
+await tick();
+assert.equal(page.data.state, "error");
+assert.deepEqual(coatCodes(), [""]);
+page.retry();
+ok(requests.shift(), {
+  items: [f.page.items[0]],
+  nextCursor: null,
+  availableCoats: [orangeCoat],
+});
+await tick();
+assert.deepEqual(coatCodes(), ["", "orange"]);
+assert.equal(page.data.state, "ready");
+page.onUnload();
 console.log("分类筛选、续页失败、返回位置和分享路径检查通过");
 
 const { today, dailyCat } = await import("../miniprogram/dist/daily.js");
@@ -342,6 +405,8 @@ assert.deepEqual(
   ["", ""],
 );
 const [firstCover, staleCover, schoolConfig] = requests.splice(0);
+assert.deepEqual(coatCodes(), ["", "orange", "unknown"]);
+assert.equal(page.data.items[0].coat, orangeCoat.label);
 assert.equal(
   firstCover.url,
   `${lanBase}/media/${f.page.items[0].coverId}/card`,

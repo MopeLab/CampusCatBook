@@ -1,0 +1,176 @@
+.coat-swatch {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36rpx;
+  height: 36rpx;
+  overflow: hidden;
+  box-sizing: border-box;
+  border: 1rpx solid #bcae9a;
+  border-radius: 12rpx;
+}
+
+.swatch-mark {
+  position: absolute;
+}
+
+.swatch-orange {
+  background: #dca16d;
+}
+
+.swatch-orange .mark-first,
+.swatch-orange .mark-second {
+  width: 23rpx;
+  height: 5rpx;
+  border-radius: 60%;
+  background: #9c5538;
+  transform: rotate(35deg);
+}
+
+.swatch-orange .mark-first {
+  top: 7rpx;
+  left: -4rpx;
+}
+
+.swatch-orange .mark-second {
+  top: 18rpx;
+  left: -7rpx;
+}
+
+.swatch-orange .mark-third {
+  right: -8rpx;
+  bottom: -5rpx;
+  width: 23rpx;
+  height: 22rpx;
+  border-radius: 55% 38% 35% 50%;
+  background: #fff0db;
+}
+
+.swatch-tabby {
+  background: #b8a48d;
+}
+
+.swatch-tabby .swatch-mark {
+  width: 33rpx;
+  height: 6rpx;
+  border-radius: 45%;
+  background: #594a3e;
+  transform: rotate(-32deg);
+}
+
+.swatch-tabby .mark-first {
+  top: 3rpx;
+  left: -6rpx;
+}
+
+.swatch-tabby .mark-second {
+  top: 13rpx;
+  left: 1rpx;
+}
+
+.swatch-tabby .mark-third {
+  top: 23rpx;
+  left: 8rpx;
+}
+
+.swatch-calico,
+.swatch-black-white,
+.swatch-white {
+  background: #fffaf0;
+}
+
+.swatch-black {
+  background: #3e3735;
+}
+
+.swatch-calico .mark-first,
+.swatch-black-white .mark-first {
+  top: -7rpx;
+  left: -7rpx;
+  width: 31rpx;
+  height: 28rpx;
+  border-radius: 35% 52% 48% 40%;
+  background: #3e3735;
+}
+
+.swatch-calico .mark-second,
+.swatch-black-white .mark-second {
+  right: -8rpx;
+  bottom: -6rpx;
+  width: 30rpx;
+  height: 23rpx;
+  border-radius: 60% 32% 40% 38%;
+  background: #3e3735;
+}
+
+.swatch-calico .mark-second {
+  background: #be754b;
+}
+
+.swatch-gray {
+  background: #92959c;
+}
+
+.swatch-colorpoint {
+  background: #ead9bb;
+}
+
+.swatch-colorpoint .mark-first {
+  top: -2rpx;
+  left: -2rpx;
+  width: 13rpx;
+  height: 13rpx;
+  border-radius: 0 0 85% 0;
+  background: #765749;
+}
+
+.swatch-colorpoint .mark-second {
+  top: -2rpx;
+  right: -2rpx;
+  width: 13rpx;
+  height: 13rpx;
+  border-radius: 0 0 0 85%;
+  background: #765749;
+}
+
+.swatch-colorpoint .mark-third {
+  right: 8rpx;
+  bottom: 3rpx;
+  width: 18rpx;
+  height: 19rpx;
+  border-radius: 50%;
+  background: #765749;
+}
+
+.swatch-other,
+.swatch-unknown {
+  background: #efe5d7;
+}
+
+.swatch-other .swatch-mark {
+  top: 14rpx;
+  width: 5rpx;
+  height: 5rpx;
+  border-radius: 50%;
+  background: #7d6b5f;
+}
+
+.swatch-other .mark-first {
+  left: 5rpx;
+}
+
+.swatch-other .mark-second {
+  left: 14rpx;
+}
+
+.swatch-other .mark-third {
+  right: 5rpx;
+}
+
+.swatch-unknown {
+  color: #705e4f;
+  font-size: 24rpx;
+  font-weight: 600;
+}
