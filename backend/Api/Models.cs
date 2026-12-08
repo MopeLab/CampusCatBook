@@ -8,7 +8,7 @@ public sealed record Settings(int Id, long Version, string SchoolName, string Di
     public int ImageCacheSeconds { get; init; } = ImageStorage.DefaultCacheSeconds;
 }
 public sealed record Campus(Guid Id, string Name, string SearchName, bool Enabled, int Position);
-public sealed record Coat(string Code, string Label, int Position);
+public sealed record Coat(string Code, string Label, int Position, string Guide);
 public sealed record Asset(Guid Id, Guid Author, DateTime CreatedAt, string Purpose, int Width, int Height, long Bytes);
 public sealed record Audit(Guid Id, Guid ObjectId, Guid Actor, string Action, long Version, DateTime Time);
 
@@ -67,16 +67,16 @@ public sealed partial class Store
         m.Entity<Campus>().HasData(new Campus(Guid.Parse("00000000-0000-4000-8000-000000000001"), "主校区", "主校区", true, 0));
         m.Entity<Coat>().HasKey(c => c.Code);
         m.Entity<Coat>().HasData(
-            new Coat("orange", "橘", 0),
-            new Coat("orange-white", "橘白", 1),
-            new Coat("black", "黑", 2),
-            new Coat("black-white", "黑白", 3),
-            new Coat("white", "白", 4),
-            new Coat("tabby", "狸花", 5),
-            new Coat("calico", "三花", 6),
-            new Coat("tortoiseshell", "玳瑁", 7),
-            new Coat("other", "其他", 8),
-            new Coat("unknown", "未知", 9));
+            new Coat("orange", "橘系", 0, "橘或奶油色为主，包括橘白和带条纹的橘猫。"),
+            new Coat("tabby", "虎斑", 1, "身上有明显条纹、旋纹或斑点，包括棕狸花、银虎斑和虎斑加白。"),
+            new Coat("calico", "三花／玳瑁", 2, "橘色和黑色交错成斑块，有无白色都归此类；也包括浅灰与奶油色交错的猫。"),
+            new Coat("black", "黑", 3, "远看全身以黑色为主，少量白毛仍归黑色。"),
+            new Coat("black-white", "黑白", 4, "黑色和白色形成明显色块，包括奶牛猫和有明显白胸、白脚的黑猫。"),
+            new Coat("white", "白", 5, "远看接近全白，只有很小的杂色斑也可归此类。"),
+            new Coat("gray", "灰系", 6, "有色部分以均匀的蓝灰或浅灰为主，可带白斑；有明显条纹的归虎斑。"),
+            new Coat("colorpoint", "重点色", 7, "身体浅，脸、耳朵、尾巴等部位明显较深；深色处带条纹也归此类。"),
+            new Coat("other", "其他", 8, "能看清花色，但不符合前面的类型，例如少见的纯巧克力棕。"),
+            new Coat("unknown", "未知", 9, "照片或观察信息不足，暂时无法判断。"));
         m.Entity<Audit>().HasIndex(a => new { a.ObjectId, a.Version }).IsUnique();
         m.Entity<Cat>().Property(c => c.Id).ValueGeneratedNever();
         m.Entity<Cat>().Property(c => c.Version).IsConcurrencyToken();

@@ -286,13 +286,13 @@
         "type": "string",
         "enum": [
           "orange",
-          "orange-white",
+          "tabby",
+          "calico",
           "black",
           "black-white",
           "white",
-          "tabby",
-          "calico",
-          "tortoiseshell",
+          "gray",
+          "colorpoint",
           "other",
           "unknown"
         ]
@@ -371,7 +371,7 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["code", "label"],
+              "required": ["code", "label", "guide"],
               "properties": {
                 "code": {
                   "$ref": "#/components/schemas/CoatCode"
@@ -379,6 +379,11 @@
                 "label": {
                   "type": "string",
                   "minLength": 1
+                },
+                "guide": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "后台建档时使用的花色归类提示。"
                 }
               }
             }

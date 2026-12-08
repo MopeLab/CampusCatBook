@@ -19,43 +19,53 @@
     "coatColors": [
       {
         "code": "orange",
-        "label": "橘"
-      },
-      {
-        "code": "orange-white",
-        "label": "橘白"
-      },
-      {
-        "code": "black",
-        "label": "黑"
-      },
-      {
-        "code": "black-white",
-        "label": "黑白"
-      },
-      {
-        "code": "white",
-        "label": "白"
+        "label": "橘系",
+        "guide": "橘或奶油色为主，包括橘白和带条纹的橘猫。"
       },
       {
         "code": "tabby",
-        "label": "狸花"
+        "label": "虎斑",
+        "guide": "身上有明显条纹、旋纹或斑点，包括棕狸花、银虎斑和虎斑加白。"
       },
       {
         "code": "calico",
-        "label": "三花"
+        "label": "三花／玳瑁",
+        "guide": "橘色和黑色交错成斑块，有无白色都归此类；也包括浅灰与奶油色交错的猫。"
       },
       {
-        "code": "tortoiseshell",
-        "label": "玳瑁"
+        "code": "black",
+        "label": "黑",
+        "guide": "远看全身以黑色为主，少量白毛仍归黑色。"
+      },
+      {
+        "code": "black-white",
+        "label": "黑白",
+        "guide": "黑色和白色形成明显色块，包括奶牛猫和有明显白胸、白脚的黑猫。"
+      },
+      {
+        "code": "white",
+        "label": "白",
+        "guide": "远看接近全白，只有很小的杂色斑也可归此类。"
+      },
+      {
+        "code": "gray",
+        "label": "灰系",
+        "guide": "有色部分以均匀的蓝灰或浅灰为主，可带白斑；有明显条纹的归虎斑。"
+      },
+      {
+        "code": "colorpoint",
+        "label": "重点色",
+        "guide": "身体浅，脸、耳朵、尾巴等部位明显较深；深色处带条纹也归此类。"
       },
       {
         "code": "other",
-        "label": "其他"
+        "label": "其他",
+        "guide": "能看清花色，但不符合前面的类型，例如少见的纯巧克力棕。"
       },
       {
         "code": "unknown",
-        "label": "未知"
+        "label": "未知",
+        "guide": "照片或观察信息不足，暂时无法判断。"
       }
     ]
   },
@@ -65,7 +75,7 @@
         "id": "00000000-0000-4000-8000-000000000012",
         "name": "团子",
         "campusId": "00000000-0000-4000-8000-000000000001",
-        "coatColor": "orange-white",
+        "coatColor": "orange",
         "coverId": "00000000-0000-4000-8000-000000000021"
       },
       {
@@ -83,7 +93,7 @@
       "id": "00000000-0000-4000-8000-000000000012",
       "name": "团子",
       "campusId": "00000000-0000-4000-8000-000000000001",
-      "coatColor": "orange-white",
+      "coatColor": "orange",
       "coverId": "00000000-0000-4000-8000-000000000021",
       "aliases": ["小团", "团团", "Ｔｕａｎ_１００％"],
       "photoIds": [

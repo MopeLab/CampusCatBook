@@ -96,7 +96,7 @@ public static partial class Catalog
         if (ctx.Request.GetTypedHeaders().IfNoneMatch?.Any(t => t.Tag == "*" || t.Compare(tag, false)) == true)
             return Results.StatusCode(304);
         var campuses = await db.Campuses.Where(c => c.Enabled).OrderBy(c => c.Position).Select(c => new { c.Id, c.Name }).ToArrayAsync();
-        var coatColors = await db.Coats.OrderBy(c => c.Position).Select(c => new { c.Code, c.Label }).ToArrayAsync();
+        var coatColors = await db.Coats.OrderBy(c => c.Position).Select(c => new { c.Code, c.Label, c.Guide }).ToArrayAsync();
         return Results.Ok(new { s.Version, s.SchoolName, s.DisplayName, s.LogoId, s.Theme, s.PrimaryColor, s.ImageProvider, campuses, coatColors });
     }
 

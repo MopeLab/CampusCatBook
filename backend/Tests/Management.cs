@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Xunit;
 
@@ -10,7 +11,9 @@ public partial class Flow
     {
         await SignIn();
         const string url = Admin + "/settings";
-        var school = (await client.GetFromJsonAsync<SchoolInput>(url))! with { ExpectedVersion = 1 };
+        var settings = (await client.GetFromJsonAsync<JsonObject>(url))!;
+        var school = settings.Deserialize<SchoolInput>(JsonSerializerOptions.Web)!
+            with { ExpectedVersion = settings["version"]!.GetValue<long>() };
         var original = school.Campuses.Single();
         var cat = await NewCat();
         var draft = new Draft("豆包", original.Id, "black", [], [await Photo()], "", "");
@@ -21,8 +24,8 @@ public partial class Flow
         if (!race[0].IsSuccessStatusCode)
         {
             Assert.Equal(HttpStatusCode.BadRequest, race[0].StatusCode);
-            (await client.PutAsJsonAsync(url, school with { ExpectedVersion = 2 })).EnsureSuccessStatusCode();
-            school = school with { ExpectedVersion = 3 };
+            (await client.PutAsJsonAsync(url, school with { ExpectedVersion = school.ExpectedVersion + 1 })).EnsureSuccessStatusCode();
+            school = school with { ExpectedVersion = school.ExpectedVersion + 2 };
             cat = await Result(Change(cat));
         }
         else cat = (await race[0].Content.ReadFromJsonAsync<AdminCat>())!;

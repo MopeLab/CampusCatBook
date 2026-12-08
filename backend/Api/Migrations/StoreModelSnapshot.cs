@@ -151,6 +151,10 @@ namespace Api.Migrations
                     b.Property<string>("Code")
                         .HasColumnType("text");
 
+                    b.Property<string>("Guide")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<string>("Label")
                         .IsRequired()
                         .HasColumnType("text");
@@ -166,60 +170,70 @@ namespace Api.Migrations
                         new
                         {
                             Code = "orange",
-                            Label = "橘",
+                            Guide = "橘或奶油色为主，包括橘白和带条纹的橘猫。",
+                            Label = "橘系",
                             Position = 0
                         },
                         new
                         {
-                            Code = "orange-white",
-                            Label = "橘白",
+                            Code = "tabby",
+                            Guide = "身上有明显条纹、旋纹或斑点，包括棕狸花、银虎斑和虎斑加白。",
+                            Label = "虎斑",
                             Position = 1
                         },
                         new
                         {
-                            Code = "black",
-                            Label = "黑",
+                            Code = "calico",
+                            Guide = "橘色和黑色交错成斑块，有无白色都归此类；也包括浅灰与奶油色交错的猫。",
+                            Label = "三花／玳瑁",
                             Position = 2
                         },
                         new
                         {
-                            Code = "black-white",
-                            Label = "黑白",
+                            Code = "black",
+                            Guide = "远看全身以黑色为主，少量白毛仍归黑色。",
+                            Label = "黑",
                             Position = 3
                         },
                         new
                         {
-                            Code = "white",
-                            Label = "白",
+                            Code = "black-white",
+                            Guide = "黑色和白色形成明显色块，包括奶牛猫和有明显白胸、白脚的黑猫。",
+                            Label = "黑白",
                             Position = 4
                         },
                         new
                         {
-                            Code = "tabby",
-                            Label = "狸花",
+                            Code = "white",
+                            Guide = "远看接近全白，只有很小的杂色斑也可归此类。",
+                            Label = "白",
                             Position = 5
                         },
                         new
                         {
-                            Code = "calico",
-                            Label = "三花",
+                            Code = "gray",
+                            Guide = "有色部分以均匀的蓝灰或浅灰为主，可带白斑；有明显条纹的归虎斑。",
+                            Label = "灰系",
                             Position = 6
                         },
                         new
                         {
-                            Code = "tortoiseshell",
-                            Label = "玳瑁",
+                            Code = "colorpoint",
+                            Guide = "身体浅，脸、耳朵、尾巴等部位明显较深；深色处带条纹也归此类。",
+                            Label = "重点色",
                             Position = 7
                         },
                         new
                         {
                             Code = "other",
+                            Guide = "能看清花色，但不符合前面的类型，例如少见的纯巧克力棕。",
                             Label = "其他",
                             Position = 8
                         },
                         new
                         {
                             Code = "unknown",
+                            Guide = "照片或观察信息不足，暂时无法判断。",
                             Label = "未知",
                             Position = 9
                         });

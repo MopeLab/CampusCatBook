@@ -42,9 +42,7 @@ const campus = computed(
   () => config.value?.campuses.find((c) => c.id === form.value?.campusId)?.name,
 );
 const coat = computed(
-  () =>
-    config.value?.coatColors.find((c) => c.code === form.value?.coatColor)
-      ?.label,
+  () => config.value?.coatColors.find((c) => c.code === form.value?.coatColor),
 );
 const ready = computed(
   () => !!(form.value?.name.trim() && campus.value && coat.value),
@@ -274,7 +272,7 @@ function change(action: "draft" | "publish" | "unpublish") {
               </select></label
             >
             <label
-              >花色<select v-model="form.coatColor">
+              >花色<select v-model="form.coatColor" aria-describedby="coat-guide">
                 <option :value="null">请选择</option>
                 <option v-for="c in config?.coatColors" :value="c.code">
                   {{ c.label }}
@@ -282,6 +280,9 @@ function change(action: "draft" | "publish" | "unpublish") {
               </select></label
             >
           </div>
+          <small id="coat-guide">
+            {{ coat?.guide || "按远看最容易辨认的特征来选。优先看重点色、三花或玳瑁，再看主体颜色和明显条纹。" }}
+          </small>
           <div class="photos">
             <div v-for="(id, i) in form.photoIds" :key="id">
               <img :src="image(id)" :alt="'照片 ' + (i + 1)" />
@@ -378,7 +379,7 @@ function change(action: "draft" | "publish" | "unpublish") {
           </template>
           <img v-else :src="defaultCover" alt="默认封面" />
           <h1>{{ form.name }}</h1>
-          <p>{{ campus }} · {{ coat }}</p>
+          <p>{{ campus }} · {{ coat?.label }}</p>
           <p>{{ form.aliases.join("、") }}</p>
           <p>{{ form.marks }}</p>
           <p>{{ form.bio }}</p>
