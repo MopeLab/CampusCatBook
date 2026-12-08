@@ -19,12 +19,9 @@
     <view class="coat-options">
       <view wx:for="{{coats}}" wx:key="code" class="coat-option {{coat === item.code ? 'selected-coat' : ''}}" data-code="{{item.code}}" bindtap="selectCoat" hover-class="is-pressed" aria-role="button" aria-label="{{item.label}}{{coat === item.code ? '，已选中' : ''}}">
         <view wx:if="{{item.code}}" class="coat-swatch swatch-{{item.code}}" aria-hidden="true">
-          <text wx:if="{{item.code === 'unknown'}}">?</text>
-          <block wx:else>
-            <view class="swatch-mark mark-first"/>
-            <view class="swatch-mark mark-second"/>
-            <view class="swatch-mark mark-third"/>
-          </block>
+          <view class="swatch-mark mark-first"/>
+          <view class="swatch-mark mark-second"/>
+          <view class="swatch-mark mark-third"/>
         </view>
         <text>{{item.label}}</text>
       </view>
