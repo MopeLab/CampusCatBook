@@ -57,7 +57,7 @@ npm run build:mini
 
 真机联调前，在构建环境设置 `WX_APPID` 和 `API_BASE`（如 `https://cats.example.edu/api/v1`），重新构建。手机需能访问这个域名，微信侧需配置合法域名和可信 HTTPS 证书。本机默认地址仅用于桌面调试。
 
-首页使用 WebView，详情使用 Skyline。已有开发者工具项目如果把「启用 Skyline 渲染调试」关掉，需要打开该选项再编译。`project.private.config.json` 的同名设置优先于构建生成的 `project.config.json`。
+首页和详情均使用 Skyline。已有开发者工具项目可打开「启用 Skyline 渲染调试」后重新编译。`project.private.config.json` 的同名设置优先于构建生成的 `project.config.json`。
 
 ## 开发检查
 

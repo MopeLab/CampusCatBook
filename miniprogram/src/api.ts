@@ -22,18 +22,20 @@ export async function imageLink(id: string, size = "detail") {
   if (status !== 200 || !data?.url) throw Error();
   return data.url.startsWith("/") ? base.replace(/\/api\/v1$/, "") + data.url : data.url;
 }
-export function appearance(nativeNavigation = true) {
+export function appearance() {
   const config = school();
   const colors = palette(config?.primaryColor, config?.theme);
   const name = config?.displayName || "校猫志";
-  if (nativeNavigation) {
-    wx.setNavigationBarTitle?.({ title: name });
-    wx.setNavigationBarColor?.({
-      backgroundColor: colors.accent,
-      frontColor: colors.onAccent,
-    });
-  }
   return { name, style: variables(colors) };
+}
+export function navigationMetrics() {
+  const capsule = wx.getMenuButtonBoundingClientRect?.();
+  if (!capsule?.height)
+    return { navTop: wx.getWindowInfo?.().statusBarHeight ?? 24, navHeight: 44 };
+  return {
+    navTop: Math.max(0, capsule.top - Math.max(0, (44 - capsule.height) / 2)),
+    navHeight: Math.max(44, capsule.height),
+  };
 }
 export function get<T>(path: string, etag?: string) {
   return new Promise<{ status: number; data: T; etag: string }>(

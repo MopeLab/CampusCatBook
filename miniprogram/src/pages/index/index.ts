@@ -3,6 +3,7 @@ import {
   get,
   image,
   imageLink,
+  navigationMetrics,
   refresh,
   school,
   validId,
@@ -34,6 +35,9 @@ Page({
     style: "",
     schoolName: "",
     logo: "",
+    navTop: 24,
+    navHeight: 44,
+    scrollTop: 0,
     configError: false,
     lanCovers,
     items: [] as ReturnType<typeof describe>[],
@@ -55,8 +59,10 @@ Page({
   coverQueue: [] as { index: number; coverId: string }[],
   activeCovers: 0,
   logoRequest: "",
+  scrollOffset: 0,
   onLoad() {
     this.coverQueue = [];
+    this.setData(navigationMetrics());
     this.applyConfig();
     this.load(true);
   },
@@ -136,13 +142,20 @@ Page({
     this.setData({ keyword: "", campus: 0, coat: 0 });
     this.reset();
   },
+  scroll(e: WechatMiniprogram.CustomEvent<{ scrollTop: number }>) {
+    this.scrollOffset = e.detail.scrollTop;
+  },
   reset(debounce = false) {
     clearTimeout(this.timer);
     ++this.sequence;
     ++this.coverBatch;
     this.coverQueue = [];
-    this.setData({ items: [], cursor: "", more: "", state: "loading" });
-    wx.pageScrollTo?.({ scrollTop: 0, duration: 0 });
+    this.setData(
+      { items: [], cursor: "", more: "", state: "loading", scrollTop: this.scrollOffset },
+      () => {
+        if (this.alive) this.setData({ scrollTop: 0 });
+      },
+    );
     if (debounce) this.timer = setTimeout(() => this.load(true), 280);
     else this.load(true);
   },
@@ -198,8 +211,7 @@ Page({
       });
   },
   loadCovers() {
-    // Keep LAN HTTP out of the WebView image loader. Use the same native
-    // request path as the list and send only the small card JPEG to the view.
+    // Use the native request path for LAN HTTP in both renderers.
     while (this.alive && this.activeCovers < 4 && this.coverQueue.length) {
       const { index, coverId } = this.coverQueue.shift()!;
       const batch = this.coverBatch;
@@ -248,7 +260,7 @@ Page({
   retry() {
     this.reset();
   },
-  onReachBottom() {
+  reachBottom() {
     if (this.data.more !== "error") this.load(false);
   },
   next() {

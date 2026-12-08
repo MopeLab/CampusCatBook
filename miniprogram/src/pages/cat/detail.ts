@@ -1,5 +1,6 @@
 import {
   appearance,
+  navigationMetrics,
   school,
   refresh,
   validId,
@@ -30,13 +31,7 @@ Page({
   id: "",
   sequence: 0,
   onLoad(options) {
-    const capsule = wx.getMenuButtonBoundingClientRect?.();
-    this.setData({ backToList: getCurrentPages().length > 1 });
-    if (capsule?.height)
-      this.setData({
-        navTop: Math.max(0, capsule.top - Math.max(0, (44 - capsule.height) / 2)),
-        navHeight: Math.max(44, capsule.height),
-      });
+    this.setData({ ...navigationMetrics(), backToList: getCurrentPages().length > 1 });
     this.id = options.id || "";
   },
   onShow() {
@@ -52,7 +47,7 @@ Page({
   labels() {
     const cat = this.data.cat,
       config = school();
-    this.setData(appearance(false));
+    this.setData(appearance());
     if (!cat) return;
     this.setData({
       campus: config?.campuses.find((c) => c.id === cat.campusId)?.name || "",
@@ -79,7 +74,7 @@ Page({
       state: "loading",
       photos: [],
       cover: "",
-      ...appearance(false),
+      ...appearance(),
     });
     if (!validId(this.id)) {
       this.setData({ state: "hidden" });

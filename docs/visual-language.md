@@ -52,8 +52,7 @@ warm 底色为 #F6ECDE。主色上的文字单独使用 --on-accent，正文始�
 - 频繁操作只提供按压反馈，使用 `transform: scale(0.98)`，时长 100 至 160ms。
 - 弹层、预览和状态切换使用透明度与 transform，时长 150 至 250ms，曲线使用 `cubic-bezier(0.23, 1, 0.32, 1)`。
 - 不动画化布局尺寸、边距和颜色大范围重排。列表刷新以状态文本和内容变化为主，不添加循环装饰动画。
-- 详情页使用 Skyline、自定义返回入口和 scroll-view。首页使用 WebView，保留原生筛选和触底分页。可优先使用 `hover-class` 配合 transform 与 opacity 做可中断的按压反馈，照片浏览继续交给原生 `swiper` 和 `wx.previewImage`。
-- `prefers-reduced-motion` 下关闭非必要过渡，保留状态变化和可用的按压反馈。
+- 首页和详情页使用 Skyline 与 `scroll-view`。首页保留原生筛选和触底分页。详情用箭头作为返回入口，为读屏提供返回上一页或首页的标签。卡片和分享按钮用 `hover-class` 提供即时透明度反馈，照片浏览交给原生 `swiper` 和 `wx.previewImage`。
 
 ## 反同质化约束
 

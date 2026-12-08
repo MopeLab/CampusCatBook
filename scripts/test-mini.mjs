@@ -13,8 +13,9 @@ globalThis.wx = {
 };
 globalThis.Page = (p) => {
   page = Object.assign(p, {
-    setData(data) {
+    setData(data, callback) {
       Object.assign(this.data, data);
+      callback?.();
     },
   });
 };
@@ -83,7 +84,7 @@ await tick();
 assert.equal(page.data.items.length, 1);
 assert.match(page.data.items[0].src, /^https:.*\/card$/);
 page.next();
-page.onReachBottom();
+page.reachBottom();
 requests.shift().fail();
 await tick();
 assert.equal(page.data.more, "error");
@@ -94,7 +95,9 @@ await tick();
 assert.equal(page.data.items[0].campus, "东校区");
 assert.equal(page.data.cursor, "abc");
 assert.equal(requests.length, 0);
+page.scroll({ detail: { scrollTop: 480 } });
 page.clear();
+assert.equal(page.data.scrollTop, 0);
 ok(requests.shift(), { items: [], nextCursor: null });
 await tick();
 assert.equal(page.data.state, "empty");

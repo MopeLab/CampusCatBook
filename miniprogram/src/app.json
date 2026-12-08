@@ -7,10 +7,8 @@
     }
   },
   "componentFramework": "glass-easel",
+  "glassEaselWebview": true,
   "window": {
-    "navigationBarTitleText": "校猫志",
-    "navigationBarBackgroundColor": "#D5A675",
-    "navigationBarTextStyle": "black",
     "backgroundColor": "#FAF6EF"
   }
 }

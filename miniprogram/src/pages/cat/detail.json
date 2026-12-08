@@ -1,1 +1,6 @@
-{ "renderer": "skyline", "navigationStyle": "custom", "disableScroll": true }
+{
+  "renderer": "skyline",
+  "navigationStyle": "custom",
+  "navigationBarTextStyle": "black",
+  "disableScroll": true
+}
