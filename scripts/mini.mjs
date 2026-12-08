@@ -1,7 +1,8 @@
+import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { isIPv4 } from "node:net";
 import { dirname } from "node:path";
 import app from "../miniprogram/src/app.json" with { type: "json" };
-import { isIPv4 } from "node:net";
 const dev = process.argv.includes("--dev");
 const appid = process.env.WX_APPID || "touristappid";
 const url = new URL(process.env.API_BASE || "https://localhost:8443/api/v1");
@@ -35,9 +36,32 @@ for (const path of [
   mkdirSync(dirname(destination), { recursive: true });
   copyFileSync("miniprogram/src/" + path, destination);
 }
+function git(...args) {
+  try {
+    return execFileSync("git", args, {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return "";
+  }
+}
+const commit = git("rev-parse", "--short=12", "HEAD");
+const build = {
+  version:
+    git("describe", "--tags", "--exact-match", "--match", "v[0-9]*", "HEAD") ||
+    "0.0.0-dev",
+  commit: commit || "未知",
+  branch:
+    git("branch", "--show-current") ||
+    process.env.GITHUB_HEAD_REF ||
+    (process.env.GITHUB_REF_TYPE === "branch" && process.env.GITHUB_REF_NAME) ||
+    (commit ? "分离 HEAD" : "未知"),
+};
 writeFileSync(
   dir + "env.js",
-  "exports.base=" + JSON.stringify(url.origin + "/api/v1") + ";\n",
+  `exports.base=${JSON.stringify(url.origin + "/api/v1")};\n` +
+    `exports.build=${JSON.stringify(build)};\n`,
 );
 writeFileSync(
   dir + "project.config.json",

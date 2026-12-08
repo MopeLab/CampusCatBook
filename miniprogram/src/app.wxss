@@ -112,13 +112,15 @@ input {
 
 .cards {
   margin: 28rpx;
+  flex-direction: row;
   flex-wrap: wrap;
   align-items: stretch;
+  justify-content: space-between;
 }
 
 .card {
   box-sizing: border-box;
-  width: calc(50% - 10rpx);
+  width: 48%;
   overflow: hidden;
   background: var(--surface, #fffdf9);
   border: 1rpx solid var(--line, #e4d7c6);
@@ -239,6 +241,31 @@ swiper {
 .page-scroll {
   flex: 1;
   height: 0;
+}
+
+.about-build {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 6rpx;
+  margin: 0 28rpx;
+  padding: 18rpx 0 28rpx;
+  border-top: 1rpx solid var(--line, #e4d7c6);
+  color: var(--muted, #705e4f);
+  font-size: 24rpx;
+}
+
+.build-row {
+  display: flex;
+  flex-direction: row;
+  gap: 20rpx;
+}
+
+.build-value {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  word-break: break-all;
 }
 
 .detail-nav {

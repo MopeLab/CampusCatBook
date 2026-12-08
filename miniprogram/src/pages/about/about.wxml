@@ -1,4 +1,4 @@
-<view class="page-shell">
+<view class="page-shell" style="{{style}}">
   <view style="height:{{navTop + navHeight}}px" aria-hidden="true"/>
   <scroll-view scroll-y type="list" class="page-scroll">
     <view class="screen">
@@ -8,4 +8,18 @@
       </view>
     </view>
   </scroll-view>
+  <view class="about-build">
+    <view class="build-row">
+      <view>版本</view>
+      <view class="build-value">{{build.version}}</view>
+    </view>
+    <view class="build-row">
+      <view>构建提交</view>
+      <view class="build-value">{{build.commit}}</view>
+    </view>
+    <view class="build-row">
+      <view>分支</view>
+      <view class="build-value">{{build.branch}}</view>
+    </view>
+  </view>
 </view>
