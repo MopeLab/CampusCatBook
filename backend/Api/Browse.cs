@@ -8,16 +8,20 @@ public static partial class Catalog
     record Anchor(DateTime Time, Guid Id);
 
     static async Task<IResult> ListPublic(Store db, HttpContext ctx, IDataProtectionProvider keys, ImageStorage images,
-        string? q, Guid? campusId, string? coatColor, string? cursor, int? limit, bool? includeCoats)
+        string? q, Guid? campusId, string? coatColor, string? statusGroup, string? cursor, int? limit, bool? includeCoats)
     {
         var size = limit ?? 20;
         if (size is < 1 or > 50) return Auth.Error(ctx, 400, field: "limit");
         if (q?.Contains('\0') == true) return Auth.Error(ctx, 400, field: "q");
         if (coatColor != null && (!TextOk(coatColor, 40) || !await db.Coats.AnyAsync(c => c.Code == coatColor)))
             return Auth.Error(ctx, 400, field: "coatColor");
+        var statuses = statusGroup == null ? null : CatLifeStatus.ForGroup(statusGroup);
+        if (statusGroup != null && statuses == null) return Auth.Error(ctx, 400, field: "statusGroup");
 
         var term = Search(q ?? "");
-        var scope = JsonSerializer.Serialize(new { term, campusId, coatColor, size });
+        var scope = statusGroup == null
+            ? JsonSerializer.Serialize(new { term, campusId, coatColor, size })
+            : JsonSerializer.Serialize(new { term, campusId, coatColor, size, statusGroup });
         var protector = keys.CreateProtector("cats.v1", scope);
         var withCoats = includeCoats == true && cursor == null;
         var ct = ctx.RequestAborted;
@@ -32,6 +36,7 @@ public static partial class Catalog
         if (term.Length != 0)
             query = query.Where(x => x.r.SearchName.Contains(term) || x.r.SearchAliases.Any(a => a.Contains(term)));
         if (coatColor != null) query = query.Where(x => x.r.CoatColor == coatColor);
+        if (statuses != null) query = query.Where(x => statuses.Contains(x.r.LifeStatus));
         if (cursor != null)
         {
             Anchor anchor;
@@ -45,7 +50,8 @@ public static partial class Catalog
             {
                 x.time,
                 card = new CatCard(x.Id, x.r.Name, x.r.CampusId!.Value,
-                x.r.CoatColor!, x.r.Photos.Where(p => p.Position == 0).Select(p => (Guid?)p.AssetId).FirstOrDefault() ?? Media.DefaultCoverId)
+                x.r.CoatColor!, x.r.Photos.Where(p => p.Position == 0).Select(p => (Guid?)p.AssetId).FirstOrDefault() ?? Media.DefaultCoverId,
+                x.r.LifeStatus)
             }).ToListAsync(ct);
         var next = rows.Count <= size ? null : protector.Protect(JsonSerializer.Serialize(new Anchor(rows[size - 1].time, rows[size - 1].card.Id)));
         var coats = withCoats

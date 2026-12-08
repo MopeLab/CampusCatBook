@@ -77,4 +77,72 @@ public partial class Flow
         var updated = await Page($"includeCoats=true&campusId={main}");
         Assert.Equal(new[] { "black", "colorpoint" }, updated.AvailableCoats!.Select(c => c.Code));
     }
+
+    [Fact]
+    public async Task LifeStatusAndCustomFieldsFollowPublicationAndScopedCursors()
+    {
+        await SignIn();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Store>();
+        var campus = (await db.Campuses.SingleAsync()).Id;
+
+        async Task<AdminCat> Add(string status)
+        {
+            var cat = await NewCat();
+            cat = await Result(Save(cat, new("团子", campus, "black", ["小团"], [], "", "") { LifeStatus = status }));
+            return await Result(Change(cat));
+        }
+
+        var healthy = await Add(CatLifeStatus.Healthy);
+        var hospital = await Add(CatLifeStatus.Hospitalized);
+        var missing = await Add(CatLifeStatus.Missing);
+        var adopted = await Add(CatLifeStatus.Adopted);
+        var memorial = await Add(CatLifeStatus.Deceased);
+        async Task<CatPage> Page(string query) => (await client.GetFromJsonAsync<CatPage>("/api/v1/cats?" + query))!;
+        async Task<Detail> DetailOf(Guid id) => (await client.GetFromJsonAsync<Detail>("/api/v1/cats/" + id))!;
+
+        Assert.Equal(5, (await Page("")).Items.Length);
+        Assert.Equal(healthy.Id, Assert.Single((await Page("statusGroup=on-campus")).Items).Id);
+        Assert.Equal(adopted.Id, Assert.Single((await Page("statusGroup=graduated")).Items).Id);
+        Assert.Equal(memorial.Id, Assert.Single((await Page("statusGroup=memorial")).Items).Id);
+        var leave = $"statusGroup=on-leave&q=小团&campusId={campus}&coatColor=black&limit=1";
+        var first = await Page(leave);
+        Assert.Equal(missing.Id, Assert.Single(first.Items).Id);
+        Assert.NotNull(first.NextCursor);
+        Assert.Equal(hospital.Id, Assert.Single((await Page(leave + "&cursor=" + first.NextCursor)).Items).Id);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/v1/cats?" +
+            leave.Replace("on-leave", "memorial") + "&cursor=" + first.NextCursor)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/v1/cats?statusGroup=missing")).StatusCode);
+
+        var draft = new Draft("团子", campus, "black", [], [], "", "")
+        {
+            LifeStatus = CatLifeStatus.Deceased,
+            StatusDate = new DateOnly(2026, 12, 1),
+            StatusNote = " 病逝 ",
+            CustomFields = [new("性格", " 亲人 "), new("生日", " "), new("体重", "5 kg")]
+        };
+        Assert.Equal(HttpStatusCode.BadRequest, (await Save(healthy, draft with { CustomFields = [new("Ａ", "一"), new("a", "二")] })).StatusCode);
+        healthy = await Result(Save(healthy, draft));
+        var before = await DetailOf(healthy.Id);
+        Assert.Equal(CatLifeStatus.Healthy, before.LifeStatus);
+        Assert.Null(before.StatusDate);
+        Assert.Null(before.StatusNote);
+        Assert.Null(before.CustomFields);
+
+        healthy = await Result(Change(healthy));
+        Assert.Equal(3, healthy.Published!.CustomFields!.Length);
+        var published = await DetailOf(healthy.Id);
+        Assert.Equal(CatLifeStatus.Deceased, published.LifeStatus);
+        Assert.Equal(draft.StatusDate, published.StatusDate);
+        Assert.Equal("病逝", published.StatusNote);
+        Assert.Equal(new CustomField[] { new("性格", "亲人"), new("体重", "5 kg") }, published.CustomFields);
+        Assert.Empty((await Page("statusGroup=on-campus")).Items);
+
+        healthy = await Result(Change(healthy, "unpublish"));
+        Assert.Equal(healthy.Draft!.StatusDate, published.StatusDate);
+        Assert.Equal(3, healthy.Draft.CustomFields.Length);
+        healthy = await Result(Save(healthy, draft with { LifeStatus = CatLifeStatus.Healthy }));
+        Assert.Null(healthy.Draft!.StatusDate);
+        Assert.Null(healthy.Draft.StatusNote);
+    }
 }

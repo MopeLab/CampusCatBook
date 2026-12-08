@@ -493,6 +493,19 @@ namespace Api.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("CustomFieldsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
+                    b.Property<string>("LifeStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasDefaultValue("healthy");
+
                     b.Property<bool>("Live")
                         .HasColumnType("boolean");
 
@@ -515,11 +528,21 @@ namespace Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<DateOnly?>("StatusDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("StatusNote")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CampusId");
 
                     b.HasIndex("CoatColor");
+
+                    b.HasIndex("LifeStatus")
+                        .HasFilter("\"Live\"");
 
                     b.HasIndex(new[] { "CatId" }, "one_draft")
                         .IsUnique()
@@ -532,6 +555,8 @@ namespace Api.Migrations
                     b.ToTable("Revisions", t =>
                         {
                             t.HasCheckConstraint("live_is_published", "NOT \"Live\" OR (\"PublishedAt\" IS NOT NULL AND \"CampusId\" IS NOT NULL AND \"CoatColor\" IS NOT NULL AND length(\"Name\") > 0)");
+
+                            t.HasCheckConstraint("valid_life_status", "\"LifeStatus\" IN ('healthy', 'hospitalized', 'missing', 'adopted', 'deceased')");
                         });
                 });
 

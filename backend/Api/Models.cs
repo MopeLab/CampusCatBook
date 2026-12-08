@@ -35,6 +35,10 @@ public sealed class Revision
     public string? CoatColor { get; set; }
     public string Marks { get; set; } = "";
     public string Bio { get; set; } = "";
+    public string LifeStatus { get; set; } = CatLifeStatus.Healthy;
+    public DateOnly? StatusDate { get; set; }
+    public string? StatusNote { get; set; }
+    public string CustomFieldsJson { get; set; } = "[]";
     public string[] Aliases { get; set; } = [];
     public string[] SearchAliases { get; set; } = [];
     public List<Photo> Photos { get; set; } = [];
@@ -86,6 +90,11 @@ public sealed partial class Store
         revision.Property(r => r.Id).ValueGeneratedNever();
         revision.HasIndex(r => r.CatId, "one_live").IsUnique().HasFilter("\"Live\"");
         revision.HasIndex(r => r.CatId, "one_draft").IsUnique().HasFilter("\"PublishedAt\" IS NULL");
+        revision.Property(r => r.LifeStatus).HasMaxLength(12).HasDefaultValue(CatLifeStatus.Healthy);
+        revision.Property(r => r.StatusNote).HasMaxLength(200);
+        revision.Property(r => r.CustomFieldsJson).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb");
+        revision.HasIndex(r => r.LifeStatus).HasFilter("\"Live\"");
+        revision.ToTable(t => t.HasCheckConstraint("valid_life_status", CatLifeStatus.CheckConstraint));
         revision.ToTable(t => t.HasCheckConstraint("live_is_published", "NOT \"Live\" OR (\"PublishedAt\" IS NOT NULL AND \"CampusId\" IS NOT NULL AND \"CoatColor\" IS NOT NULL AND length(\"Name\") > 0)"));
         revision.HasOne<Campus>().WithMany().HasForeignKey(r => r.CampusId).OnDelete(DeleteBehavior.Restrict);
         revision.HasOne<Coat>().WithMany().HasForeignKey(r => r.CoatColor).OnDelete(DeleteBehavior.Restrict);

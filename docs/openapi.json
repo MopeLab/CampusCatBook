@@ -92,6 +92,14 @@
             }
           },
           {
+            "name": "statusGroup",
+            "in": "query",
+            "description": "在校、毕业、休学或喵星。不传时查所有状态。",
+            "schema": {
+              "$ref": "#/components/schemas/CatStatusGroup"
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,
@@ -399,10 +407,36 @@
           }
         }
       },
+      "CatLifeStatus": {
+        "type": "string",
+        "enum": ["healthy", "hospitalized", "missing", "adopted", "deceased"],
+        "description": "依次为健康、送医、失踪、送养、离世。"
+      },
+      "CatStatusGroup": {
+        "type": "string",
+        "enum": ["on-campus", "graduated", "on-leave", "memorial"],
+        "description": "在校为健康，毕业为送养，休学为送医或失踪，喵星为离世。"
+      },
+      "CatCustomField": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "value"],
+        "properties": {
+          "label": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "value": { "type": "string", "maxLength": 500 }
+        }
+      },
       "CatCard": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "name", "campusId", "coatColor", "coverId"],
+        "required": [
+          "id",
+          "name",
+          "campusId",
+          "coatColor",
+          "coverId",
+          "lifeStatus"
+        ],
         "properties": {
           "id": {
             "type": "string",
@@ -429,7 +463,8 @@
             "type": "string",
             "format": "uri",
             "description": "OSS 模式下的短时签名封面链接。"
-          }
+          },
+          "lifeStatus": { "$ref": "#/components/schemas/CatLifeStatus" }
         }
       },
       "CoatOption": {
@@ -493,7 +528,8 @@
           "bio",
           "photoIds",
           "firstPublishedAt",
-          "publishedAt"
+          "publishedAt",
+          "lifeStatus"
         ],
         "properties": {
           "id": {
@@ -562,6 +598,16 @@
             "type": "string",
             "format": "date-time",
             "pattern": "Z$"
+          },
+          "lifeStatus": { "$ref": "#/components/schemas/CatLifeStatus" },
+          "statusDate": { "type": "string", "format": "date" },
+          "statusNote": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "customFields": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CatCustomField" },
+            "minItems": 1,
+            "maxItems": 12,
+            "description": "保存顺序。公开响应省略内容为空的条目，后台的 published 保留空内容条目供编辑。"
           }
         }
       },
@@ -620,6 +666,14 @@
           "bio": {
             "type": "string",
             "maxLength": 2000
+          },
+          "lifeStatus": { "$ref": "#/components/schemas/CatLifeStatus" },
+          "statusDate": { "type": ["string", "null"], "format": "date" },
+          "statusNote": { "type": ["string", "null"], "maxLength": 200 },
+          "customFields": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CatCustomField" },
+            "maxItems": 12
           },
           "photoIds": {
             "type": "array",

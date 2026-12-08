@@ -1,18 +1,33 @@
 using System.Security.Claims;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 
-public record Draft(string Name, Guid? CampusId, string? CoatColor, string[] Aliases, Guid[] PhotoIds, string Marks, string Bio);
+public record CustomField(string Label, string Value);
+public record Draft(string Name, Guid? CampusId, string? CoatColor, string[] Aliases, Guid[] PhotoIds, string Marks, string Bio)
+{
+    public string LifeStatus { get; init; } = CatLifeStatus.Healthy;
+    public DateOnly? StatusDate { get; init; }
+    public string? StatusNote { get; init; }
+    public CustomField[] CustomFields { get; init; } = [];
+}
 public record Detail(Guid Id, string Name, Guid CampusId, string CoatColor, Guid CoverId, string[] Aliases,
     Guid[] PhotoIds, string Marks, string Bio, DateTime FirstPublishedAt, DateTime PublishedAt)
 {
+    public string LifeStatus { get; init; } = CatLifeStatus.Healthy;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateOnly? StatusDate { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? StatusNote { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CustomField[]? CustomFields { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string[]? PhotoUrls { get; init; }
 }
 public record AdminCat(Guid Id, long Version, string Status, Detail? Published, Draft? Draft);
 public record SaveInput(long ExpectedVersion, Draft Draft);
-public record CatCard(Guid Id, string Name, Guid CampusId, string CoatColor, Guid CoverId)
+public record CatCard(Guid Id, string Name, Guid CampusId, string CoatColor, Guid CoverId, string LifeStatus)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? CoverUrl { get; init; }
@@ -29,20 +44,30 @@ public static partial class Catalog
     public static Guid Actor(HttpContext ctx) => Guid.Parse(ctx.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     static string Search(string s) => s.Normalize(NormalizationForm.FormKC).Trim().ToUpperInvariant();
     static Guid[] Photos(Revision r) => r.Photos.OrderBy(p => p.Position).Select(p => p.AssetId).ToArray();
-    static Draft Editable(Revision r) => new(r.Name, r.CampusId, r.CoatColor, r.Aliases, Photos(r), r.Marks, r.Bio);
-    static Detail Published(Cat cat, Revision r)
+    static CustomField[] Fields(Revision r) => JsonSerializer.Deserialize<CustomField[]>(r.CustomFieldsJson)!;
+    static Draft Editable(Revision r) => new(r.Name, r.CampusId, r.CoatColor, r.Aliases, Photos(r), r.Marks, r.Bio)
+    {
+        LifeStatus = r.LifeStatus, StatusDate = r.StatusDate, StatusNote = r.StatusNote, CustomFields = Fields(r)
+    };
+    static Detail Published(Cat cat, Revision r, bool includeEmptyFields = false)
     {
         var photos = Photos(r);
         if (photos.Length == 0) photos = [Media.DefaultCoverId];
+        var fields = Fields(r);
+        if (!includeEmptyFields) fields = fields.Where(f => f.Value.Length > 0).ToArray();
         return new(cat.Id, r.Name, r.CampusId!.Value, r.CoatColor!, photos[0], r.Aliases, photos, r.Marks, r.Bio,
-            cat.FirstPublishedAt!.Value, r.PublishedAt!.Value);
+            cat.FirstPublishedAt!.Value, r.PublishedAt!.Value)
+        {
+            LifeStatus = r.LifeStatus, StatusDate = r.StatusDate, StatusNote = r.StatusNote,
+            CustomFields = fields.Length == 0 ? null : fields
+        };
     }
     static AdminCat View(Cat cat)
     {
         var live = cat.Revisions.SingleOrDefault(r => r.Live);
         var draft = cat.Revisions.SingleOrDefault(r => r.PublishedAt == null);
-        return new(cat.Id, cat.Version, live != null ? "published" : cat.FirstPublishedAt == null ? "draft" : "unpublished",
-            live == null ? null : Published(cat, live), draft == null ? null : Editable(draft));
+        return new(cat.Id, cat.Version, PublicationStatus(cat, live),
+            live == null ? null : Published(cat, live, includeEmptyFields: true), draft == null ? null : Editable(draft));
     }
 
     static IQueryable<Cat> Current(Store db) => db.Cats.Include(c => c.Revisions.Where(r => r.Live || r.PublishedAt == null)).ThenInclude(r => r.Photos);
@@ -78,9 +103,10 @@ public static partial class Catalog
             {
                 items = cats.Take(20).Select(c =>
                 {
-                    var v = View(c);
-                    var author = c.Revisions.FirstOrDefault(r => r.PublishedAt == null) ?? c.Revisions.Single(r => r.Live);
-                    return new { v.Id, v.Status, editor = authors.GetValueOrDefault(author.Author), liveCampusId = v.Published?.CampusId, name = v.Draft?.Name ?? v.Published!.Name, hasDraft = v.Draft != null };
+                    var draft = c.Revisions.SingleOrDefault(r => r.PublishedAt == null);
+                    var live = c.Revisions.SingleOrDefault(r => r.Live);
+                    var current = draft ?? live!;
+                    return new { c.Id, status = PublicationStatus(c, live), editor = authors.GetValueOrDefault(current.Author), liveCampusId = live?.CampusId, current.Name, hasDraft = draft != null };
                 }),
                 hasMore = cats.Count > 20
             };
@@ -91,6 +117,9 @@ public static partial class Catalog
         admin.MapPut("/cats/{id}/draft", (Store db, Guid id, SaveInput input, HttpContext ctx) =>
             Change(db, id, input.ExpectedVersion, ctx, cat => Save(db, cat, input.Draft, ctx)));
     }
+
+    static string PublicationStatus(Cat cat, Revision? live) =>
+        live != null ? "published" : cat.FirstPublishedAt == null ? "draft" : "unpublished";
 
     static async Task<IResult> Config(Store db, HttpContext ctx)
     {
@@ -132,6 +161,12 @@ public static partial class Catalog
         if (d == null || !TextOk(d.Name, 40)) return Bad("name", "主名需为 40 字以内的纯文本");
         if (!TextOk(d.Bio, 2000)) return Bad("bio", "简介需为 2000 字以内的纯文本");
         if (!TextOk(d.Marks, 200)) return Bad("marks", "辨认特征需为 200 字以内的纯文本");
+        if (!CatLifeStatus.IsValid(d.LifeStatus)) return Bad("lifeStatus", "猫咪状态无效");
+        if (!TextOk(d.StatusNote ?? "", 200)) return Bad("statusNote", "状态补充说明需为 200 字以内的纯文本");
+        if (d.CustomFields == null || d.CustomFields.Length > 12 ||
+            d.CustomFields.Any(f => f == null || !TextOk(f.Label, 40) || Search(f.Label) == "" || !TextOk(f.Value, 500)) ||
+            d.CustomFields.Select(f => Search(f.Label)).Distinct().Count() != d.CustomFields.Length)
+            return Bad("customFields", "最多 12 个自定义字段，名称不超过 40 字、不可为空或重复，内容不超过 500 字");
         if (d.Aliases == null || d.Aliases.Length > 12 || d.Aliases.Any(s => !TextOk(s, 40) || Search(s) == "") ||
             d.Aliases.Select(Search).Distinct().Count() != d.Aliases.Length)
             return Bad("aliases", "别名不可为空或重复，最多 12 个，每个最多 40 字");
@@ -156,7 +191,11 @@ public static partial class Catalog
             Aliases = d.Aliases.Select(s => s.Trim()).ToArray(),
             SearchAliases = d.Aliases.Select(Search).ToArray(),
             Marks = d.Marks,
-            Bio = d.Bio
+            Bio = d.Bio,
+            LifeStatus = d.LifeStatus,
+            StatusDate = d.LifeStatus == CatLifeStatus.Healthy ? null : d.StatusDate,
+            StatusNote = d.LifeStatus == CatLifeStatus.Healthy || string.IsNullOrWhiteSpace(d.StatusNote) ? null : d.StatusNote.Trim(),
+            CustomFieldsJson = JsonSerializer.Serialize(d.CustomFields.Select(f => new CustomField(f.Label.Trim(), f.Value.Trim())))
         };
         r.Photos = d.PhotoIds.Select((id, i) => new Photo(r.Id, id, i)).ToList();
         return r;
