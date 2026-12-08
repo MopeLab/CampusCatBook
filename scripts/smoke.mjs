@@ -98,6 +98,14 @@ try {
   await input("校区").selectOption({ label: "主校区" });
   await input("花色").selectOption("unknown");
   await input("别名").fill("小团\n团团");
+  await expect(input("猫咪当前状态")).toHaveValue("healthy");
+  await input("猫咪当前状态").selectOption("adopted");
+  await input("送养日期").fill("2026-12-01");
+  await button("添加字段").click();
+  await input("字段名称").first().fill("性格");
+  await input("内容").first().fill("喜欢晒太阳");
+  await button("添加字段").click();
+  await input("字段名称").last().fill("生日");
   const png = await page.evaluate(() => {
     const c = document.createElement("canvas");
     c.width = 96;
@@ -136,11 +144,17 @@ try {
   await hidden(path);
   await page.reload();
   await expect(input("主名")).toHaveValue("团子");
+  await expect(input("猫咪当前状态")).toHaveValue("adopted");
+  await expect(input("送养日期")).toHaveValue("2026-12-01");
+  await expect(input("字段名称").last()).toHaveValue("生日");
   await expect
     .poll(() => thumbs.first().evaluate((img) => img.naturalWidth))
     .toBeGreaterThan(0);
   await button("预览发布").click();
   await expect(page.getByRole("dialog")).toContainText("小团、团团");
+  await expect(page.getByRole("dialog")).toContainText("喜欢晒太阳");
+  await expect(page.getByRole("dialog")).not.toContainText("生日");
+  await expect(page.getByRole("dialog")).not.toContainText("送养说明");
   await button("确认发布").click();
   await status("档案已发布");
   const detail = JSON.parse((await read(path)).body);
@@ -148,6 +162,23 @@ try {
   assert.equal(detail.photoIds.length, 2);
   assert(firstPhoto.includes(detail.photoIds[1]));
   assert.equal(detail.coverId, detail.photoIds[0]);
+  assert.equal(detail.lifeStatus, "adopted");
+  assert.equal(detail.statusDate, "2026-12-01");
+  assert.equal(detail.statusNote, undefined);
+  assert.deepEqual(detail.customFields, [
+    { label: "性格", value: "喜欢晒太阳" },
+  ]);
+  const graduated = JSON.parse(
+    (await read(origin + "/api/v1/cats?statusGroup=graduated")).body,
+  );
+  const onCampus = JSON.parse(
+    (await read(origin + "/api/v1/cats?statusGroup=on-campus")).body,
+  );
+  assert.deepEqual(
+    graduated.items.map((card) => card.id),
+    [id],
+  );
+  assert.deepEqual(onCampus.items, []);
 
   // Run the compiled page against real HTTPS with a minimal wx.request adapter.
   const require = createRequire(import.meta.url);
