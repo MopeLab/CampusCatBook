@@ -1,6 +1,6 @@
 <view class="page-shell" style="{{style}}">
   <view style="height:{{navTop + navHeight}}px" aria-hidden="true"/>
-  <scroll-view id="catalog-scroll" scroll-y type="list" class="page-scroll {{flightId ? 'category-fading' : ''}}" scroll-top="{{scrollTop}}" bindscroll="scroll" bindscrolltolower="reachBottom">
+  <scroll-view id="archive-list" scroll-y type="list" class="page-scroll {{archiveLeaving ? 'archive-list-returning' : flightStyle ? 'archive-list-opening' : ''}}" scroll-top="{{scrollTop}}" bindscroll="scroll" bindscrolltolower="reachBottom">
   <view class="screen">
   <view class="category-tools">
     <view class="category-heading">
@@ -23,8 +23,8 @@
   </view>
   <view wx:if="{{state === 'ready'}}" class="cards">
     <view wx:for="{{items}}" wx:key="id" class="card" hover-class="is-pressed" data-id="{{item.id}}" bindtap="openCat">
-      <view id="cover-{{item.id}}" class="card-cover {{flightId === item.id ? 'category-flight-source' : ''}}">
-        <image wx:if="{{item.src}}" src="{{item.src}}" data-index="{{index}}" data-src="{{item.src}}" mode="aspectFill" lazy-load="{{!lanCovers || !!item.coverUrl}}" binderror="coverError"/>
+      <view id="cover-{{item.id}}" class="card-cover {{flightStyle && archive.id === item.id ? 'archive-flight-source' : ''}}">
+        <image wx:if="{{item.src}}" src="{{item.src}}" data-index="{{index}}" data-src="{{item.src}}" mode="aspectFit" lazy-load="{{!lanCovers || !!item.coverUrl}}" binderror="coverError"/>
       </view>
       <view class="card-body">
         <view class="card-name">{{item.name}}</view>
@@ -47,13 +47,5 @@
   </view>
   </view>
   </scroll-view>
-  <view wx:if="{{flightId}}" class="category-cover-flight" style="{{flightStyle}}" bindanimationend="finishFlight" aria-hidden="true">
-    <image wx:if="{{flightSrc}}" src="{{flightSrc}}" mode="aspectFill"/>
-  </view>
-  <!-- Match the detail page's cover layout for the landing position. -->
-  <view class="screen category-flight-anchor" style="top:{{navTop + navHeight}}px" aria-hidden="true">
-    <view class="panel">
-      <view id="cover-flight-target" class="detail-media"/>
-    </view>
-  </view>
+  <include src="../../archive-transition.wxml"/>
 </view>

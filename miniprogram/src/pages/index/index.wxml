@@ -1,6 +1,6 @@
 <view class="page-shell" style="{{style}}">
   <view style="height:{{navTop + navHeight}}px" aria-hidden="true"/>
-  <scroll-view scroll-y type="list" class="page-scroll">
+  <scroll-view id="archive-list" scroll-y type="list" class="page-scroll {{archiveLeaving ? 'archive-list-returning' : flightStyle ? 'archive-list-opening' : ''}}">
     <view class="screen">
       <view class="home-heading brand">
         <image wx:if="{{logo}}" src="{{logo}}" mode="aspectFit"/>
@@ -34,8 +34,8 @@
       <view class="daily-feature">
         <view class="subheading" aria-role="heading">今日猫猫</view>
         <view wx:if="{{featured}}" class="featured-card" bindtap="openFeatured" hover-class="is-pressed" aria-role="button" aria-label="查看{{featured.name}}的档案">
-          <view class="featured-cover">
-            <image wx:if="{{featured.src}}" src="{{featured.src}}" mode="aspectFill" data-src="{{featured.src}}" binderror="coverError"/>
+          <view id="cover-{{featured.id}}" class="featured-cover {{flightStyle && archive.id === featured.id ? 'archive-flight-source' : ''}}">
+            <image wx:if="{{featured.src}}" src="{{featured.src}}" mode="aspectFit" data-src="{{featured.src}}" binderror="coverError"/>
           </view>
           <view class="featured-summary">
             <view class="featured-description">
@@ -53,4 +53,5 @@
       </view>
     </view>
   </scroll-view>
+  <include src="../../archive-transition.wxml"/>
 </view>

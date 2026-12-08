@@ -1,0 +1,15 @@
+<view class="screen archive-flight-anchor" style="top:{{navTop + navHeight}}px" aria-hidden="true">
+  <view class="panel">
+    <view id="archive-cover-target" class="detail-media"/>
+  </view>
+</view>
+<!-- Keep the detail visible while the system back container closes. -->
+<page-container show="{{!!archive && !archiveLeaving}}" position="top" duration="{{0}}" overlay="{{false}}"
+  custom-style="width:1px;height:1px;opacity:0;pointer-events:none;" bind:beforeleave="closeArchive">
+  <view aria-hidden="true"/>
+</page-container>
+<view wx:if="{{archive}}" class="archive-layer">
+  <cat-detail id="archive" cat-id="{{archive.id}}" preview="{{archive}}"
+    back-to-list="{{true}}" edge-back="{{true}}" flight-style="{{flightStyle}}" leaving="{{archiveLeaving}}"
+    bind:close="closeArchive" bind:motionend="archiveMotionEnd"/>
+</view>

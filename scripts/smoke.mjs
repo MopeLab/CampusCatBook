@@ -152,10 +152,16 @@ try {
   // Run the compiled page against real HTTPS with a minimal wx.request adapter.
   const require = createRequire(import.meta.url);
   require("../miniprogram/dist/env.js").base = origin + "/api/v1";
-  let mini;
+  let mini, archive, archiveDefinition;
   globalThis.getCurrentPages = () => [mini];
+  globalThis.Component = (definition) => {
+    archiveDefinition = definition;
+  };
   globalThis.Page = (p) => {
     mini = Object.assign(p, {
+      selectComponent() {
+        return archive;
+      },
       setData(d) {
         Object.assign(this.data, d);
       },
@@ -176,13 +182,29 @@ try {
     },
   };
   require("../miniprogram/dist/pages/cat/detail.js");
-  mini.onLoad({ id });
-  mini.onShow();
-  await expect.poll(() => mini.data.campus).toBe("主校区");
-  assert.equal(mini.data.cat.name, "团子");
+  require("../miniprogram/dist/components/cat-detail/cat-detail.js");
+  const openArchive = (catId) => {
+    if (archive) archiveDefinition.lifetimes.detached.call(archive);
+    mini.onLoad({ id: catId });
+    archive = {
+      ...archiveDefinition.methods,
+      data: { ...archiveDefinition.data, ...mini.data },
+      setData(d) {
+        Object.assign(this.data, d);
+      },
+    };
+    archiveDefinition.lifetimes.attached.call(archive);
+  };
+  openArchive(id);
+  await expect.poll(() => archive.data.campus).toBe("主校区");
+  assert.equal(archive.data.cat.name, "团子");
   const shared = mini.onShareAppMessage();
-  const cover = mini.data.cover;
+  const [coverPhoto] = archive.data.photos;
+  assert.equal(coverPhoto.id, detail.coverId);
+  assert.equal(coverPhoto.requested, true);
+  const cover = coverPhoto.src;
   const photo = await read(cover);
+  assert.equal(photo.statusCode, 200);
   assert.equal(photo.header["content-type"], "image/jpeg");
   assert.equal(photo.header["cache-control"], "private, max-age=300");
   const stale = await localPage(browser, origin, {
@@ -222,10 +244,9 @@ try {
     password,
     id,
   });
-  mini.onLoad({ id: shared.path.split("id=")[1] });
-  mini.onShow();
-  await expect.poll(() => mini.data.campus).toBe("东校区");
-  assert.equal(mini.data.cat.name, "豆包");
+  openArchive(new URL(shared.path, origin).searchParams.get("id"));
+  await expect.poll(() => archive.data.campus).toBe("东校区");
+  assert.equal(archive.data.cat.name, "豆包");
   assert.equal(mini.onShareAppMessage().title, "东猫志 · 豆包");
   validate("CatPage", JSON.parse((await read(origin + "/api/v1/cats")).body));
   await page.setViewportSize({ width: 390, height: 844 });
@@ -239,8 +260,9 @@ try {
   await status("档案已下架");
   await hidden(path);
   await hidden(cover);
-  mini.onShow();
-  await expect.poll(() => mini.data.state).toBe("hidden");
+  archiveDefinition.pageLifetimes.hide.call(archive);
+  archiveDefinition.pageLifetimes.show.call(archive);
+  await expect.poll(() => archive.data.state).toBe("hidden");
   await button("新建档案").click();
   await input("主名").fill("留白");
   await input("校区").selectOption({ label: "东校区" });

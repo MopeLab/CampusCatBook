@@ -1,0 +1,298 @@
+import {
+  appearance,
+  cardLabels,
+  image,
+  imageLink,
+  navigationMetrics,
+  refresh,
+  request,
+  validId,
+  type Detail,
+} from "../../api";
+import type { CatPreview } from "../../cat-route";
+
+const defaultCoverId = "00000000-0000-4000-8000-000000000000";
+type Photo = {
+  id: string;
+  src: string;
+  requested: boolean;
+  loaded: boolean;
+  failed: boolean;
+};
+
+type DetailLoad = { abort?: () => void };
+const activeLoads = new WeakMap<object, DetailLoad>();
+const edgeTouches = new WeakMap<object, WechatMiniprogram.TouchDetail>();
+const backEdgeWidth = 24;
+const backSwipeDistance = 60;
+
+Component({
+  options: { styleIsolation: "apply-shared" },
+  properties: {
+    catId: String,
+    preview: { type: null, value: null as CatPreview | null },
+    backToList: Boolean,
+    edgeBack: Boolean,
+    flightStyle: String,
+    leaving: Boolean,
+  },
+  data: {
+    cat: null as Detail | null,
+    aliases: "",
+    campus: "",
+    coat: "",
+    thumbnail: "",
+    photos: [] as Photo[],
+    cover: "",
+    slide: 0,
+    style: "",
+    navTop: 24,
+    navHeight: 44,
+    name: "校猫志",
+    configError: false,
+    state: "loading",
+    errorMessage: "",
+  },
+  lifetimes: {
+    attached() {
+      const { preview } = this.data;
+      this.setData({
+        ...navigationMetrics(),
+        ...appearance(),
+        ...(preview ? cardLabels(preview) : {}),
+        thumbnail: preview?.src || "",
+      });
+      this.load();
+    },
+    detached() {
+      this.cancelLoad();
+    },
+  },
+  observers: {
+    leaving(leaving: boolean) {
+      if (leaving) this.cancelLoad();
+    },
+  },
+  pageLifetimes: {
+    show() {
+      if (!this.data.leaving && !activeLoads.has(this)) this.load();
+    },
+    hide() {
+      this.cancelEdgeTouch();
+      this.cancelLoad();
+    },
+  },
+  methods: {
+    edgeTouchStart(e: WechatMiniprogram.TouchEvent) {
+      this.cancelEdgeTouch();
+      const [touch] = e.touches;
+      if (
+        this.data.edgeBack && !this.data.leaving && e.touches.length === 1 &&
+        touch.clientX >= 0 && touch.clientX <= backEdgeWidth
+      ) edgeTouches.set(this, touch);
+    },
+    edgeTouchMove(e: WechatMiniprogram.TouchEvent) {
+      const start = edgeTouches.get(this);
+      if (!start) return;
+      const [touch] = e.touches;
+      if (e.touches.length !== 1 || touch.identifier !== start.identifier) {
+        this.cancelEdgeTouch();
+        return;
+      }
+      const dx = touch.clientX - start.clientX;
+      const dy = Math.abs(touch.clientY - start.clientY);
+      if (dx < -12 || (dy > 12 && dy > dx)) this.cancelEdgeTouch();
+    },
+    edgeTouchEnd(e: WechatMiniprogram.TouchEvent) {
+      const start = edgeTouches.get(this);
+      this.cancelEdgeTouch();
+      if (!start || this.data.leaving || e.touches.length) return;
+      const end = e.changedTouches.find((touch) => touch.identifier === start.identifier);
+      if (!end) return;
+      const dx = end.clientX - start.clientX;
+      const dy = Math.abs(end.clientY - start.clientY);
+      if (dx >= backSwipeDistance && dx >= dy * 1.4) this.home();
+    },
+    cancelEdgeTouch() {
+      edgeTouches.delete(this);
+    },
+    coverRects() {
+      if (this.data.slide !== 0) return Promise.resolve(null);
+      return new Promise<{
+        media: WechatMiniprogram.BoundingClientRectCallbackResult;
+        frame: WechatMiniprogram.BoundingClientRectCallbackResult;
+        viewport: WechatMiniprogram.BoundingClientRectCallbackResult;
+      } | null>((resolve) => {
+        const query = this.createSelectorQuery();
+        query.select(".detail-media").boundingClientRect();
+        query.select(".detail-media-frame").boundingClientRect();
+        query.select(".page-scroll").boundingClientRect();
+        query.exec(([media, frame, viewport]) =>
+          resolve(media?.width && media.height && frame && viewport
+            ? { media, frame, viewport }
+            : null),
+        );
+      });
+    },
+    coverMotionEnd(e: WechatMiniprogram.CustomEvent<{ animationName?: string }>) {
+      if (this.data.leaving && e.detail?.animationName === "detail-cover-out")
+        this.triggerEvent("motionend");
+    },
+    cancelLoad() {
+      const load = activeLoads.get(this);
+      activeLoads.delete(this);
+      load?.abort?.();
+    },
+    labels() {
+      const cat = this.data.cat || this.data.preview;
+      this.setData({ ...appearance(), ...(cat ? cardLabels(cat) : {}) });
+    },
+    config() {
+      const current = activeLoads.get(this);
+      this.setData({ configError: false });
+      void refresh().then(
+        () => {
+          if (activeLoads.get(this) === current) this.labels();
+        },
+        () => {
+          if (activeLoads.get(this) === current) this.setData({ configError: true });
+        },
+      );
+    },
+    load() {
+      this.cancelLoad();
+      const { catId } = this.data;
+      if (!validId(catId)) {
+        this.hideArchive();
+        return;
+      }
+      if (this.data.state !== "ready") this.setData({ state: "loading" });
+      const current: DetailLoad = {};
+      activeLoads.set(this, current);
+      this.config();
+      const { response, abort } = request<Detail>("/cats/" + catId);
+      current.abort = abort;
+      void response
+        .then((r) => {
+          if (activeLoads.get(this) !== current) return;
+          if (r.status === 404) {
+            this.hideArchive();
+            return;
+          }
+          if (r.status === 429 || r.status === 503) {
+            this.setData({
+              state: "error",
+              errorMessage: "服务繁忙，请稍后重试",
+            });
+            return;
+          }
+          if (r.status !== 200 || !validId(r.data?.coverId)) throw Error();
+          const cat = r.data;
+          const hasPhotos = cat.coverId !== defaultCoverId;
+          const slide = hasPhotos
+            ? Math.min(this.data.slide, cat.photoIds.length - 1)
+            : 0;
+          const photos = hasPhotos
+            ? cat.photoIds.map((id, i) => {
+                const src = cat.photoUrls?.[i] || image(id);
+                const previous = this.data.photos.find(
+                  (p) => p.id === id && p.src === src,
+                );
+                return {
+                  id,
+                  src,
+                  requested: i === slide || previous?.requested === true,
+                  loaded: previous?.loaded === true,
+                  failed: previous?.failed === true,
+                };
+              })
+            : [];
+          this.setData({
+            cat,
+            slide,
+            photos,
+            aliases: cat.aliases.join("、"),
+            thumbnail:
+              this.data.preview?.coverId === cat.coverId
+                ? this.data.thumbnail
+                : "",
+            cover: hasPhotos ? "" : cat.photoUrls?.[0] || image(cat.coverId),
+            state: "ready",
+          });
+          this.labels();
+        })
+        .catch(() => {
+          if (activeLoads.get(this) === current)
+            this.setData({ state: "error", errorMessage: "暂时无法读取档案" });
+        })
+        .finally(() => {
+          current.abort = undefined;
+        });
+    },
+    hideArchive() {
+      this.setData({
+        state: "hidden",
+        cat: null,
+        preview: null,
+        aliases: "",
+        thumbnail: "",
+        cover: "",
+        photos: [],
+        campus: "",
+        coat: "",
+      });
+    },
+    changePhoto(e: WechatMiniprogram.CustomEvent<{ current: number }>) {
+      const slide = e.detail.current;
+      if (this.data.photos[slide] && slide !== this.data.slide)
+        this.setData({ slide, ["photos[" + slide + "].requested"]: true });
+    },
+    loaded(e: WechatMiniprogram.CustomEvent) {
+      const { i, src } = e.currentTarget.dataset;
+      if (this.data.photos[i]?.src === src)
+        this.setData({ ["photos[" + i + "].loaded"]: true });
+    },
+    failed(e: WechatMiniprogram.CustomEvent) {
+      const { i, src } = e.currentTarget.dataset;
+      if (this.data.photos[i]?.src === src)
+        this.setData({ ["photos[" + i + "].failed"]: true });
+    },
+    async retryImage(e: WechatMiniprogram.TouchEvent) {
+      const i = e.currentTarget.dataset.i;
+      const cat = this.data.cat;
+      const photo = this.data.photos[i];
+      if (!cat || !photo) return;
+      const current = activeLoads.get(this);
+      try {
+        const src = cat.photoUrls
+          ? await imageLink(photo.id)
+          : image(photo.id) + "?v=" + Date.now();
+        if (activeLoads.get(this) !== current || this.data.photos[i]?.src !== photo.src)
+          return;
+        this.setData({
+          ["photos[" + i + "]"]: { ...photo, src, loaded: false, failed: false },
+        });
+      } catch {
+        if (activeLoads.get(this) === current)
+          wx.showToast({ title: "暂时无法加载照片", icon: "none" });
+      }
+    },
+    zoom(e: WechatMiniprogram.TouchEvent) {
+      const urls = this.data.photos.map((p) => p.src);
+      wx.previewImage({ urls, current: urls[e.currentTarget.dataset.i] });
+    },
+    share() {
+      const { cat, name } = this.data;
+      return cat
+        ? {
+            title: name + " · " + cat.name,
+            path: "/pages/cat/detail?id=" + cat.id,
+            imageUrl: image(cat.coverId, "share"),
+          }
+        : { title: name, path: "/pages/index/index" };
+    },
+    home() {
+      this.triggerEvent("close");
+    },
+  },
+});

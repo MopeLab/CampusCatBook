@@ -36,38 +36,74 @@ globalThis.Page = (p) => {
     },
   });
 };
+let detailComponent;
+globalThis.Component = (definition) => {
+  detailComponent = definition;
+};
+function mountDetail(props) {
+  const { methods, data, lifetimes, pageLifetimes } = detailComponent;
+  Page({
+    ...methods,
+    data: { ...structuredClone(data), ...props },
+    onShow: pageLifetimes.show,
+    onHide: pageLifetimes.hide,
+    onUnload: lifetimes.detached,
+  });
+  lifetimes.attached.call(page);
+}
 await import("../miniprogram/dist/pages/cat/detail.js");
+await import("../miniprogram/dist/components/cat-detail/cat-detail.js");
 const ok = (r, data, statusCode = 200) =>
   r.success({ statusCode, data, header: { ETag: '"1"' } });
-const { openCatDetail, registerCatRoute, takeCatPreview } =
-  await import("../miniprogram/dist/cat-route.js");
-let navigation, route;
-wx.router = {
-  addRouteBuilder: (_, builder) => {
-    route = builder({ primaryAnimation: { value: 0.5 } });
-  },
-};
-wx.worklet = { Easing: { cubicBezier: () => (value) => value } };
+const { openCatDetail } = await import("../miniprogram/dist/cat-route.js");
+let navigation;
 wx.navigateTo = (options) => {
   navigation = options;
   options.complete();
 };
 const src = "data:image/jpeg;base64,/9j/2Q==";
-registerCatRoute();
-openCatDetail({ ...f.page.items[0], src }, true);
-assert.equal(navigation.routeType, "cat-cover");
-assert.equal(route.transitionDuration, 1);
+openCatDetail({ ...f.page.items[0], src });
 assert(!navigation.url.includes(src));
-page.renderer = "skyline";
 page.onLoad(
   Object.fromEntries(
     new URL(navigation.url, "https://example.test").searchParams,
   ),
 );
-assert.equal(page.data.animateCopy, true);
+assert.equal(page.data.catId, f.details[0].id);
+mountDetail(page.data);
 assert.equal(page.data.thumbnail, src);
 assert.equal(page.data.preview.name, "团子");
-page.onShow();
+const edgeEvents = [];
+page.triggerEvent = (name) => edgeEvents.push(name);
+const touchAt = (clientX, clientY, identifier = 1) => ({
+  identifier,
+  clientX,
+  clientY,
+});
+const startTouch = (x, y) => page.edgeTouchStart({ touches: [touchAt(x, y)] });
+const endTouch = (x, y) =>
+  page.edgeTouchEnd({ touches: [], changedTouches: [touchAt(x, y)] });
+startTouch(6, 200);
+endTouch(90, 202);
+page.setData({ edgeBack: true });
+startTouch(80, 200);
+endTouch(160, 202);
+startTouch(6, 200);
+endTouch(35, 202);
+startTouch(6, 200);
+page.edgeTouchMove({ touches: [touchAt(10, 240)] });
+endTouch(92, 242);
+startTouch(6, 200);
+page.cancelEdgeTouch();
+endTouch(92, 202);
+startTouch(6, 200);
+page.edgeTouchMove({ touches: [touchAt(30, 201), touchAt(50, 212, 2)] });
+endTouch(96, 202);
+assert.deepEqual(edgeEvents, []);
+startTouch(6, 200);
+page.edgeTouchMove({ touches: [touchAt(46, 205)] });
+endTouch(92, 208);
+assert.deepEqual(edgeEvents, ["close"]);
 const [config, detail] = requests.splice(0);
 ok(detail, null, 503);
 await tick();
@@ -92,7 +128,7 @@ page.config();
 ok(requests.shift(), f.config);
 await tick();
 assert.equal(page.data.campus, "东校区");
-const share = page.onShareAppMessage();
+const share = page.share();
 assert.equal(share.path, "/pages/cat/detail?id=" + f.details[0].id);
 assert(share.imageUrl.endsWith("/share"));
 wx.previewImage = ({ urls, current }) => {
@@ -131,19 +167,7 @@ await tick();
 assert.equal(page.data.state, "ready");
 assert.deepEqual(page.data.photos, []);
 assert(page.data.cover.endsWith(`/${defaultCoverId}/detail`));
-assert(page.onShareAppMessage().imageUrl.endsWith(`/${defaultCoverId}/share`));
-const normalStorage = wx.getStorageSync;
-wx.getStorageSync = (key) => key === "reduce-motion";
-openCatDetail({ ...f.page.items[0], src }, true);
-assert.equal(navigation.routeType, undefined);
-const reducedUrl = new URL(navigation.url, "https://example.test");
-const reduced = takeCatPreview(
-  f.page.items[0].id,
-  reducedUrl.searchParams.get("preview"),
-);
-assert.equal(reduced.hero, false);
-assert.equal(reduced.cat.src, src);
-wx.getStorageSync = normalStorage;
+assert(page.share().imageUrl.endsWith(`/${defaultCoverId}/share`));
 console.log("详情并行加载、缓存、迟到响应和不可见状态检查通过");
 await import("../miniprogram/dist/pages/categories/categories.js");
 page.onLoad();
@@ -171,38 +195,65 @@ const card = page.data.items[0];
 const cardTap = { currentTarget: { dataset: { id: card.id } } };
 card.src = "";
 const measured = [];
+const sourceRect = { left: 12, top: 380, bottom: 490, width: 170, height: 110 };
+const landingRect = {
+  left: 32,
+  top: 130,
+  bottom: 330,
+  width: 330,
+  height: 200,
+};
+const viewport = { top: 95, bottom: 790 };
 wx.createSelectorQuery = () => ({
+  selections: [],
   select(selector) {
     measured.push(selector);
+    this.selections.push(selector);
     return { boundingClientRect() {} };
   },
   exec(callback) {
     callback([
-      { left: 12, top: 380, width: 170, height: 110 },
-      { left: 32, top: 130, width: 330, height: 200 },
+      sourceRect,
+      this.selections[1] === "#archive-list" ? viewport : landingRect,
     ]);
   },
 });
+const interruptedFrame = { ...landingRect, left: 22, top: 250, width: 250 };
+page.selectComponent = () => ({
+  coverRects: async () => ({
+    media: landingRect,
+    frame: interruptedFrame,
+    viewport,
+  }),
+});
+wx.canIUse = (name) => name === "page-container";
 navigation = undefined;
 page.openCat(cardTap);
 page.openCat(cardTap);
-assert.deepEqual(measured, ["#cover-" + card.id, "#cover-flight-target"]);
-assert.equal(navigation, undefined);
-assert.equal(page.data.flightId, card.id);
-assert.match(page.data.flightStyle, /--cover-y:250px/);
-page.finishFlight();
-assert.equal(navigation.routeType, "cat-cover");
-page.onHide();
-assert.equal(page.data.flightId, card.id);
-page.onShow();
-assert.equal(page.data.flightId, "");
-ok(requests.shift(), null, 304);
 await tick();
+assert.deepEqual(measured, ["#cover-" + card.id, "#archive-cover-target"]);
+assert.equal(navigation, undefined);
+assert.equal(page.data.archive.id, card.id);
+assert.match(page.data.flightStyle, /--cover-y:250px/);
+assert.match(page.data.flightStyle, /--cover-width:170px;--cover-height:110px/);
+assert.match(
+  page.data.flightStyle,
+  /--target-width:330px;--target-height:200px/,
+);
+await page.closeArchive();
+assert.equal(page.data.archiveLeaving, true);
+assert.match(page.data.flightStyle, /--from-y:120px/);
+assert.match(page.data.flightStyle, /--from-width:250px/);
+assert.match(page.data.flightStyle, /--cover-y:250px/);
+page.archiveMotionEnd();
+assert.equal(page.data.archive, null);
 wx.getStorageSync = () => true;
 page.openCat(cardTap);
-assert.equal(navigation.routeType, undefined);
-assert.equal(page.data.flightId, "");
-navigation.fail();
+assert.equal(navigation, undefined);
+assert.equal(page.data.archive.id, card.id);
+assert.equal(page.data.flightStyle, "");
+await page.closeArchive();
+assert.equal(page.data.archive, null);
 wx.getStorageSync = () => undefined;
 page.scroll({ detail: { scrollTop: 480 } });
 page.clear();
@@ -255,12 +306,23 @@ await tick();
 assert.equal(page.data.state, "ready");
 assert.equal(page.data.featured.campus, f.config.campuses[0].name);
 assert.match(page.data.featured.src, /\/card$/);
-wx.navigateTo = ({ url }) =>
-  assert.equal(
-    new URL(url, "https://example.test").searchParams.get("id"),
-    f.page.items[0].id,
-  );
+page.selectComponent = () => ({ coverRects: async () => null });
+navigation = undefined;
 page.openFeatured();
+await tick();
+assert.equal(page.data.archive.id, f.page.items[0].id);
+assert.equal(navigation, undefined);
+await page.closeArchive();
+assert.equal(page.data.archiveLeaving, true);
+assert.equal(page.data.flightStyle, "");
+page.archiveMotionEnd();
+assert.equal(page.data.archive, null);
+wx.canIUse = () => false;
+page.openFeatured();
+assert.equal(
+  new URL(navigation.url, "https://example.test").searchParams.get("id"),
+  f.page.items[0].id,
+);
 page.onUnload();
 console.log("小黄历日期和农历换日、跨页每日抽选、首页档案入口检查通过");
 
@@ -317,11 +379,10 @@ ok(link, { url: refreshed });
 await tick();
 assert.equal(page.data["items[0].src"], refreshed);
 
-const detailPath = "../miniprogram/dist/pages/cat/detail.js";
+const detailPath = "../miniprogram/dist/components/cat-detail/cat-detail.js";
 delete require.cache[require.resolve(detailPath)];
 require(detailPath);
-page.onLoad({ id: f.details[0].id });
-page.onShow();
+mountDetail({ catId: f.details[0].id, preview: null });
 const [ossConfig, ossDetail] = requests.splice(0);
 ok(ossConfig, { ...f.config, imageProvider: "oss" });
 const photoUrls = f.details[0].photoIds.map(

@@ -2,6 +2,6 @@
   "renderer": "skyline",
   "navigationStyle": "custom",
   "navigationBarTextStyle": "black",
-  "backgroundColorContent": "#FFFFFF00",
-  "disableScroll": true
+  "disableScroll": true,
+  "usingComponents": { "cat-detail": "/components/cat-detail/cat-detail" }
 }

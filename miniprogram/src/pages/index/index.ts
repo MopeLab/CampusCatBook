@@ -11,13 +11,19 @@ import {
   type CatCard,
 } from "../../api";
 import { dailyCat, today } from "../../daily";
-import { openCatDetail } from "../../cat-route";
+import {
+  archiveData,
+  archiveMethods,
+  shareArchive,
+  suspendArchive,
+} from "../../archive-transition";
 
 type Featured = CatCard & ReturnType<typeof cardLabels> & { src: string };
 
 Page({
   data: {
     ...appearance(),
+    ...archiveData,
     navTop: 24,
     navHeight: 44,
     schoolName: "",
@@ -31,6 +37,7 @@ Page({
   logoRequest: "",
   alive: true,
   retried: false,
+  ...archiveMethods,
   onLoad() {
     this.setData(navigationMetrics());
   },
@@ -45,9 +52,14 @@ Page({
     this.updateToday();
   },
   onHide() {
+    suspendArchive(this);
     clearTimeout(this.midnight);
   },
+  onTabItemTap() {
+    this.dismissArchive();
+  },
   onUnload() {
+    suspendArchive(this);
     this.alive = false;
     clearTimeout(this.midnight);
     ++this.sequence;
@@ -139,6 +151,9 @@ Page({
   },
   openFeatured() {
     const cat = this.data.featured;
-    if (cat) openCatDetail(cat);
+    if (cat) void this.openArchive(cat);
+  },
+  onShareAppMessage() {
+    return shareArchive(this, "/pages/index/index");
   },
 });

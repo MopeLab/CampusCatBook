@@ -30,7 +30,8 @@ const tabIcons = app.tabBar.list
 for (const path of [
   "app.json",
   "app.wxss",
-  ...app.pages.flatMap((page) => {
+  "archive-transition.wxml",
+  ...[...app.pages, "components/cat-detail/cat-detail"].flatMap((page) => {
     const styles = page + ".wxss";
     return [
       page + ".json",
