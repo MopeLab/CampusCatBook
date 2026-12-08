@@ -39,7 +39,7 @@ globalThis.Page = (p) => {
 await import("../miniprogram/dist/pages/cat/detail.js");
 const ok = (r, data, statusCode = 200) =>
   r.success({ statusCode, data, header: { ETag: '"1"' } });
-const { openCatDetail, takeCatPreview } =
+const { openCatDetail, registerCatRoute, takeCatPreview } =
   await import("../miniprogram/dist/cat-route.js");
 let navigation, route;
 wx.router = {
@@ -53,10 +53,10 @@ wx.navigateTo = (options) => {
   options.complete();
 };
 const src = "data:image/jpeg;base64,/9j/2Q==";
+registerCatRoute();
 openCatDetail({ ...f.page.items[0], src }, true);
 assert.equal(navigation.routeType, "cat-cover");
-assert.equal(route.transitionDuration, 280);
-assert.equal(route.handlePreviousPageAnimation().opacity, 0.5);
+assert.equal(route.transitionDuration, 1);
 assert(!navigation.url.includes(src));
 page.renderer = "skyline";
 page.onLoad(
@@ -64,7 +64,7 @@ page.onLoad(
     new URL(navigation.url, "https://example.test").searchParams,
   ),
 );
-assert.equal(page.data.heroKey, "cat-cover-" + f.details[0].id);
+assert.equal(page.data.animateCopy, true);
 assert.equal(page.data.thumbnail, src);
 assert.equal(page.data.preview.name, "团子");
 page.onShow();
@@ -114,7 +114,6 @@ assert.equal(page.data.state, "hidden");
 assert.equal(page.data.cat, null);
 assert.equal(page.data.preview, null);
 assert.equal(page.data.thumbnail, "");
-assert.equal(page.data.heroKey, "");
 page.load();
 requests.splice(0).forEach((r) => r.fail());
 await tick();
@@ -167,6 +166,44 @@ await tick();
 assert.equal(page.data.items[0].campus, "东校区");
 assert.equal(page.data.cursor, "abc");
 assert.equal(requests.length, 0);
+page.renderer = "skyline";
+const card = page.data.items[0];
+const cardTap = { currentTarget: { dataset: { id: card.id } } };
+card.src = "";
+const measured = [];
+wx.createSelectorQuery = () => ({
+  select(selector) {
+    measured.push(selector);
+    return { boundingClientRect() {} };
+  },
+  exec(callback) {
+    callback([
+      { left: 12, top: 380, width: 170, height: 110 },
+      { left: 32, top: 130, width: 330, height: 200 },
+    ]);
+  },
+});
+navigation = undefined;
+page.openCat(cardTap);
+page.openCat(cardTap);
+assert.deepEqual(measured, ["#cover-" + card.id, "#cover-flight-target"]);
+assert.equal(navigation, undefined);
+assert.equal(page.data.flightId, card.id);
+assert.match(page.data.flightStyle, /--cover-y:250px/);
+page.finishFlight();
+assert.equal(navigation.routeType, "cat-cover");
+page.onHide();
+assert.equal(page.data.flightId, card.id);
+page.onShow();
+assert.equal(page.data.flightId, "");
+ok(requests.shift(), null, 304);
+await tick();
+wx.getStorageSync = () => true;
+page.openCat(cardTap);
+assert.equal(navigation.routeType, undefined);
+assert.equal(page.data.flightId, "");
+navigation.fail();
+wx.getStorageSync = () => undefined;
 page.scroll({ detail: { scrollTop: 480 } });
 page.clear();
 assert.equal(page.data.scrollTop, 0);

@@ -4,6 +4,7 @@ export type CatPreview = CatCard & { src: string };
 
 const routeType = "cat-cover";
 const motionKey = "reduce-motion";
+export const coverFlightDuration = 280;
 let registered = false;
 let sequence = 0;
 let opening = false;
@@ -21,45 +22,44 @@ export function saveReduceMotion(value: boolean) {
   wx.setStorageSync(motionKey, value);
 }
 
-function enableHero() {
-  if (!wx.router?.addRouteBuilder || !wx.worklet || reduceMotion())
-    return false;
-  if (!registered) {
-    wx.router.addRouteBuilder(routeType, ({ primaryAnimation }) => {
+export function registerCatRoute() {
+  if (registered || !wx.router?.addRouteBuilder || !wx.worklet) return;
+  try {
+    wx.router.addRouteBuilder(routeType, () => {
       const primary = () => {
         "worklet";
         return { opacity: 1 };
       };
-      const previous = () => {
-        "worklet";
-        return { opacity: 1 - primaryAnimation.value };
-      };
       return {
-        barrierColor: "",
+        barrierColor: "rgba(0, 0, 0, 0)",
         barrierDismissible: false,
         barrierLabel: "",
-        canTransitionFrom: true,
-        canTransitionTo: true,
+        canTransitionFrom: false,
+        canTransitionTo: false,
         maintainState: true,
-        opaque: true,
-        transitionDuration: 280,
-        reverseTransitionDuration: 230,
+        opaque: false,
+        transitionDuration: 1,
+        reverseTransitionDuration: 1,
         handlePrimaryAnimation: primary,
-        handlePreviousPageAnimation: previous,
       };
     });
     registered = true;
+  } catch (error) {
+    console.warn("猫咪封面转场注册失败", error);
   }
-  return true;
+}
+
+export function canAnimateCatRoute() {
+  return registered && !reduceMotion();
 }
 
 export function openCatDetail(
   { id, name, campusId, coatColor, coverId, src }: CatPreview,
-  fromSkylineCard = false,
+  animateCover = false,
   onFailure?: () => void,
 ) {
   if (opening) return;
-  const hero = fromSkylineCard && !!src && enableHero();
+  const hero = animateCover && canAnimateCatRoute();
   const token = String(++sequence);
   // Keep thumbnail bytes and signed URLs out of route parameters.
   pending = {

@@ -1,23 +1,15 @@
-<view class="page-shell {{animateCopy ? 'detail-hero-shell' : ''}}" style="{{style}}">
-  <view wx:if="{{animateCopy}}" class="detail-hero-paper" aria-hidden="true"/>
+<view class="page-shell" style="{{style}}">
   <view class="detail-nav" style="padding-top:{{navTop}}px">
     <view class="detail-back" style="height:{{navHeight}}px" bindtap="home" hover-class="detail-back-pressed"
       aria-role="button" aria-label="{{backToList ? '返回上一页' : '返回首页'}}">
       <view class="detail-back-chevron" aria-hidden="true"/>
     </view>
   </view>
-  <scroll-view scroll-y type="list" class="page-scroll" bindscroll="scroll">
+  <scroll-view scroll-y type="list" class="page-scroll">
     <view class="screen">
       <view wx:if="{{state === 'hidden'}}" class="panel state-panel">档案暂不可见</view>
       <view wx:else class="panel detail-panel">
-        <share-element
-          class="detail-media"
-          key="{{atCover && slide === 0 ? heroKey : ''}}"
-          shuttle-on-push="from"
-          shuttle-on-pop="to"
-          transition-on-gesture
-          rect-tween-type="cubic-bezier(0.23, 1, 0.32, 1)"
-        >
+        <view class="detail-media">
           <view class="detail-media-frame">
             <image wx:if="{{thumbnail && slide === 0}}" class="detail-thumb" src="{{thumbnail}}" mode="aspectFill"/>
             <swiper wx:if="{{photos.length}}" class="detail-gallery" current="{{slide}}" indicator-dots="{{photos.length > 1}}" bindchange="changePhoto">
@@ -28,7 +20,7 @@
             </swiper>
             <image wx:elif="{{cover && !thumbnail}}" class="detail-thumb" src="{{cover}}" mode="aspectFill" aria-label="默认封面"/>
           </view>
-        </share-element>
+        </view>
         <view class="detail-copy {{animateCopy ? 'detail-copy-enter' : ''}}">
           <view wx:if="{{cat || preview}}" class="title">{{cat ? cat.name : preview.name}}</view>
           <view wx:if="{{aliases}}" class="muted">又名 {{aliases}}</view>

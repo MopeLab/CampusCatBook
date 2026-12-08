@@ -31,8 +31,6 @@ Page({
     photos: [] as Photo[],
     cover: "",
     slide: 0,
-    atCover: true,
-    heroKey: "",
     animateCopy: false,
     style: "",
     navTop: 24,
@@ -58,7 +56,6 @@ Page({
       backToList: getCurrentPages().length > 1,
       preview,
       thumbnail: preview?.src || "",
-      heroKey: hero ? "cat-cover-" + this.id : "",
       animateCopy: !!hero,
     });
   },
@@ -169,15 +166,9 @@ Page({
       thumbnail: "",
       cover: "",
       photos: [],
-      heroKey: "",
       campus: "",
       coat: "",
     });
-  },
-  scroll(e: WechatMiniprogram.CustomEvent<{ scrollTop: number }>) {
-    if (!this.data.heroKey) return;
-    const atCover = e.detail.scrollTop < 32;
-    if (atCover !== this.data.atCover) this.setData({ atCover });
   },
   changePhoto(e: WechatMiniprogram.CustomEvent<{ current: number }>) {
     const slide = e.detail.current;

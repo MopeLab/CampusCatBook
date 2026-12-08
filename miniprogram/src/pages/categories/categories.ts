@@ -13,14 +13,18 @@ import {
   type CatCard,
   type CatPage,
 } from "../../api";
-import { openCatDetail } from "../../cat-route";
+import {
+  canAnimateCatRoute,
+  coverFlightDuration,
+  openCatDetail,
+  registerCatRoute,
+} from "../../cat-route";
 
 function describe(card: CatCard) {
   return {
     ...card,
     ...cardLabels(card),
     src: cardImage(card),
-    loaded: false,
     retried: false,
   };
 }
@@ -43,6 +47,9 @@ Page({
     more: "",
     id: "",
     direct: false,
+    flightId: "",
+    flightSrc: "",
+    flightStyle: "",
   },
   sequence: 0,
   timer: 0,
@@ -52,23 +59,30 @@ Page({
   coverQueue: [] as { index: number; coverId: string }[],
   activeCovers: 0,
   scrollOffset: 0,
+  selectedCat: undefined as ReturnType<typeof describe> | undefined,
+  flightTimer: 0,
   onLoad() {
+    if (this.renderer === "skyline") registerCatRoute();
     this.coverQueue = [];
     this.setData(navigationMetrics());
     this.applyConfig();
     this.load(true);
   },
   onShow() {
+    this.clearFlight();
     this.visible = true;
     this.loadCovers();
     this.config();
   },
   onHide() {
+    // Keep the cover at its landing position until the new page has taken over.
+    if (this.visible) this.clearFlight();
     this.visible = false;
   },
   onUnload() {
     this.alive = false;
     clearTimeout(this.timer);
+    this.clearFlight();
     ++this.sequence;
     this.coverQueue = [];
   },
@@ -212,12 +226,6 @@ Page({
         });
     }
   },
-  coverLoaded(e: WechatMiniprogram.CustomEvent) {
-    const index = Number(e.currentTarget.dataset.index);
-    const card = this.data.items[index];
-    if (card && !card.loaded && card.src === e.currentTarget.dataset.src)
-      this.setData({ ["items[" + index + "].loaded"]: true });
-  },
   coverError(e: WechatMiniprogram.CustomEvent) {
     const index = Number(e.currentTarget.dataset.index);
     const card = this.data.items[index];
@@ -225,7 +233,6 @@ Page({
     const batch = this.coverBatch;
     this.setData({
       ["items[" + index + "].retried"]: true,
-      ["items[" + index + "].loaded"]: false,
       ["items[" + index + "].src"]: "",
     });
     void imageLink(card.coverId, "card").then(
@@ -246,13 +253,69 @@ Page({
     this.load(false);
   },
   openCat(e: WechatMiniprogram.TouchEvent) {
-    const card = this.data.items.find((item) => item.id === e.currentTarget.dataset.id);
-    if (!card) return;
+    const card = this.data.items.find(
+      (item) => item.id === e.currentTarget.dataset.id,
+    );
+    if (!card || this.selectedCat || !this.visible) return;
+    this.selectedCat = card;
+    if (this.renderer !== "skyline" || !canAnimateCatRoute()) {
+      this.enterCat(false);
+      return;
+    }
+    const query = wx.createSelectorQuery();
+    query.select("#cover-" + card.id).boundingClientRect();
+    query.select("#cover-flight-target").boundingClientRect();
+    query.exec(([from, to]: WechatMiniprogram.BoundingClientRectCallbackResult[]) => {
+      if (this.selectedCat !== card || !this.visible) return;
+      if (!from?.width || !from.height || !to?.width || !to.height) {
+        this.enterCat(false);
+        return;
+      }
+      this.setData(
+        {
+          flightId: card.id,
+          flightSrc: card.src,
+          flightStyle: [
+            `left:${to.left}px`,
+            `top:${to.top}px`,
+            `width:${to.width}px`,
+            `height:${to.height}px`,
+            `--cover-x:${from.left - to.left}px`,
+            `--cover-y:${from.top - to.top}px`,
+            `--cover-scale-x:${from.width / to.width}`,
+            `--cover-scale-y:${from.height / to.height}`,
+            `--cover-duration:${coverFlightDuration}ms`,
+          ].join(";"),
+        },
+        () => {
+          if (this.selectedCat === card && this.visible)
+            this.flightTimer = setTimeout(
+              () => this.finishFlight(),
+              coverFlightDuration + 40,
+            );
+        },
+      );
+    });
+  },
+  finishFlight() {
+    this.enterCat(true);
+  },
+  enterCat(animated: boolean) {
+    const card = this.selectedCat;
+    if (!card || !this.visible) return;
     this.visible = false;
-    openCatDetail(card, this.renderer === "skyline" && card.loaded, () => {
+    clearTimeout(this.flightTimer);
+    openCatDetail(card, animated, () => {
       this.visible = true;
+      this.clearFlight();
       this.loadCovers();
     });
+  },
+  clearFlight() {
+    this.selectedCat = undefined;
+    clearTimeout(this.flightTimer);
+    if (this.data.flightId)
+      this.setData({ flightId: "", flightSrc: "", flightStyle: "" });
   },
   toggle() {
     this.setData({ direct: !this.data.direct });
