@@ -1,5 +1,27 @@
 {
-  "pages": ["pages/index/index", "pages/cat/detail"],
+  "pages": ["pages/index/index", "pages/about/about", "pages/cat/detail"],
+  "tabBar": {
+    "custom": false,
+    "position": "bottom",
+    "color": "#705E4F",
+    "selectedColor": "#795438",
+    "backgroundColor": "#FAF6EF",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "首页",
+        "iconPath": "assets/tabbar/home.png",
+        "selectedIconPath": "assets/tabbar/home-selected.png"
+      },
+      {
+        "pagePath": "pages/about/about",
+        "text": "关于",
+        "iconPath": "assets/tabbar/about.png",
+        "selectedIconPath": "assets/tabbar/about-selected.png"
+      }
+    ]
+  },
   "lazyCodeLoading": "requiredComponents",
   "rendererOptions": {
     "skyline": {

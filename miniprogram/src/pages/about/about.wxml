@@ -1,0 +1,11 @@
+<view class="page-shell">
+  <view style="height:{{navTop + navHeight}}px" aria-hidden="true"/>
+  <scroll-view scroll-y type="list" class="page-scroll">
+    <view class="screen">
+      <view class="panel">
+        <view class="title" aria-role="heading">关于校猫志</view>
+        <view class="muted">校猫志是由校园猫协维护的猫咪图鉴。你可以搜索、查看和分享校园猫咪的档案。</view>
+      </view>
+    </view>
+  </scroll-view>
+</view>
