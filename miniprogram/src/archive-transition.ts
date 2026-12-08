@@ -58,8 +58,8 @@ export const archiveMethods = {
       openCatDetail(card);
       return;
     }
-    const { id, name, campusId, coatColor, coverId, src } = card;
-    const archive = { id, name, campusId, coatColor, coverId, src };
+    const { id, name, campusId, coatColor, coverId, lifeStatus, src } = card;
+    const archive = { id, name, campusId, coatColor, coverId, lifeStatus, src };
     let flightStyle = "";
     if (!reduceMotion()) {
       const transition: Transition = {};

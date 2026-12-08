@@ -10,6 +10,7 @@ import {
   type Detail,
 } from "../../api";
 import type { CatPreview } from "../../cat-route";
+import { lifeStatuses } from "../../cat-status";
 
 const defaultCoverId = "00000000-0000-4000-8000-000000000000";
 type Photo = {
@@ -41,6 +42,9 @@ Component({
     aliases: "",
     campus: "",
     coat: "",
+    lifeStatusLabel: "",
+    statusDateLabel: "",
+    statusNoteLabel: "",
     thumbnail: "",
     photos: [] as Photo[],
     cover: "",
@@ -58,10 +62,9 @@ Component({
       const { preview } = this.data;
       this.setData({
         ...navigationMetrics(),
-        ...appearance(),
-        ...(preview ? cardLabels(preview) : {}),
         thumbnail: preview?.src || "",
       });
+      this.labels();
       this.load();
     },
     detached() {
@@ -145,7 +148,14 @@ Component({
     },
     labels() {
       const cat = this.data.cat || this.data.preview;
-      this.setData({ ...appearance(), ...(cat ? cardLabels(cat) : {}) });
+      const status = cat ? lifeStatuses[cat.lifeStatus] : undefined;
+      this.setData({
+        ...appearance(),
+        ...(cat ? cardLabels(cat) : {}),
+        lifeStatusLabel: status?.label || "",
+        statusDateLabel: status?.date || "",
+        statusNoteLabel: status?.note || "",
+      });
     },
     config() {
       const current = activeLoads.get(this);
@@ -240,6 +250,7 @@ Component({
         photos: [],
         campus: "",
         coat: "",
+        lifeStatusLabel: "",
       });
     },
     changePhoto(e: WechatMiniprogram.CustomEvent<{ current: number }>) {

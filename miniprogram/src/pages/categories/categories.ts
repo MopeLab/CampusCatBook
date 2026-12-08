@@ -20,9 +20,18 @@ import {
   suspendArchive,
 } from "../../archive-transition";
 import { takeCatalogSearchFocus } from "../../catalog-search";
+import { lifeStatuses, type CatStatusGroup } from "../../cat-status";
 
 type CoatOption = NonNullable<CatPage["availableCoats"]>[number];
 const allCoats = { code: "" as const, label: "所有" };
+const statusGroups: { code: CatStatusGroup | ""; label: string }[] = [
+  { code: "", label: "全部状态" },
+  { code: "on-campus", label: "在校" },
+  { code: "graduated", label: "毕业" },
+  { code: "on-leave", label: "休学" },
+  { code: "memorial", label: "喵星" },
+];
+const defaultStatus = 1;
 
 function labels(
   card: CatCard,
@@ -39,6 +48,7 @@ function describe(card: CatCard, coats: (CoatOption | typeof allCoats)[]) {
   return {
     ...card,
     ...labels(card, coats),
+    lifeLabel: card.lifeStatus === "healthy" ? "" : lifeStatuses[card.lifeStatus]?.label || "",
     src: cardImage(card),
     retried: false,
   };
@@ -55,6 +65,8 @@ Page({
     campuses: [{ id: "", name: "全部校区" }],
     coats: [allCoats] as (CoatOption | typeof allCoats)[],
     campus: 0,
+    statusGroups,
+    statusIndex: defaultStatus,
     coat: "" as CoatOption["code"] | "",
     keyword: "",
     searchFocus: false,
@@ -71,6 +83,7 @@ Page({
   timer: 0,
   alive: true,
   visible: true,
+  listStarted: false,
   coverBatch: 0,
   coverQueue: [] as { index: number; coverId: string }[],
   activeCovers: 0,
@@ -80,14 +93,19 @@ Page({
   onLoad() {
     this.coverQueue = [];
     this.setData(navigationMetrics());
-    this.applyConfig();
-    this.load(true);
   },
   onShow() {
     this.visible = true;
-    if (takeCatalogSearchFocus()) this.focusSearch();
+    const fromHomeSearch = takeCatalogSearchFocus();
+    if (fromHomeSearch) this.selectStatus(0);
+    this.applyConfig();
+    if (!this.listStarted) {
+      this.listStarted = true;
+      this.load(true);
+    }
+    if (fromHomeSearch) this.focusSearch();
     this.loadCovers();
-    this.config();
+    void this.refreshConfig();
   },
   onHide() {
     this.visible = false;
@@ -97,6 +115,7 @@ Page({
   },
   onTabItemTap() {
     this.dismissArchive();
+    this.selectStatus(defaultStatus);
   },
   onUnload() {
     this.alive = false;
@@ -109,7 +128,10 @@ Page({
   },
   config() {
     this.applyConfig();
-    void refresh().then(
+    void this.refreshConfig();
+  },
+  refreshConfig() {
+    return refresh().then(
       () => {
         if (this.alive) this.applyConfig();
       },
@@ -166,6 +188,14 @@ Page({
     this.setData({ campus, coat: "", coats: [allCoats] });
     this.reset();
   },
+  changeStatus(e: WechatMiniprogram.PickerChange) {
+    this.selectStatus(Number(e.detail.value));
+  },
+  selectStatus(statusIndex: number) {
+    if (!statusGroups[statusIndex] || statusIndex === this.data.statusIndex) return;
+    this.setData({ statusIndex });
+    if (this.listStarted) this.reset();
+  },
   selectCoat(e: WechatMiniprogram.TouchEvent) {
     const option = this.data.coats.find(
       (c) => c.code === e.currentTarget.dataset.code,
@@ -176,7 +206,7 @@ Page({
   },
   clear() {
     const coats = this.data.campus ? [allCoats] : this.data.coats;
-    this.setData({ keyword: "", campus: 0, coat: "", coats });
+    this.setData({ keyword: "", campus: 0, statusIndex: 0, coat: "", coats });
     this.reset();
   },
   scroll(e: WechatMiniprogram.CustomEvent<{ scrollTop: number }>) {
@@ -211,6 +241,7 @@ Page({
       q: d.keyword.trim(),
       campusId: d.campuses[d.campus].id,
       coatColor: d.coat,
+      statusGroup: statusGroups[d.statusIndex].code,
       cursor: first ? "" : d.cursor,
     };
     const params = Object.entries(query)

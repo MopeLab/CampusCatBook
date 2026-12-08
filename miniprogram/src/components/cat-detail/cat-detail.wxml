@@ -28,6 +28,7 @@
           <view wx:if="{{cat || preview}}" class="title">{{cat ? cat.name : preview.name}}</view>
           <view wx:if="{{aliases}}" class="muted">又名 {{aliases}}</view>
           <view wx:if="{{campus || coat}}" class="meta">{{campus}}{{campus && coat ? ' · ' : ''}}{{coat}}</view>
+          <view wx:if="{{lifeStatusLabel}}" class="meta detail-life-status">当前状态 · {{lifeStatusLabel}}</view>
           <button class="button-plain detail-button" size="mini" plain wx:if="{{configError}}" bindtap="config">重试学校配置</button>
           <view wx:if="{{state === 'error'}}" class="detail-status" aria-role="status">
             {{errorMessage}}<button class="button-plain detail-button" size="mini" plain bindtap="load">重试</button>
@@ -35,8 +36,11 @@
           <view wx:elif="{{state === 'loading'}}" class="detail-status" aria-role="status">正在读取档案…</view>
           <view wx:if="{{cat}}">
             <button class="button-plain detail-button" size="mini" plain wx:if="{{!configError && (!campus || !coat)}}" bindtap="config">刷新校区与花色</button>
+            <view wx:if="{{cat.statusDate && statusDateLabel}}" class="section detail-status-date">{{statusDateLabel}}<text class="detail-section-text">{{cat.statusDate}}</text></view>
+            <view wx:if="{{cat.statusNote && statusNoteLabel}}" class="section detail-status-note">{{statusNoteLabel}}<text class="detail-section-text">{{cat.statusNote}}</text></view>
             <view wx:if="{{cat.marks}}" class="section">辨认特征<text class="detail-section-text">{{cat.marks}}</text></view>
             <view wx:if="{{cat.bio}}" class="section">简介<text class="detail-section-text">{{cat.bio}}</text></view>
+            <view wx:for="{{cat.customFields}}" wx:key="label" class="section detail-custom-field">{{item.label}}<text class="detail-section-text">{{item.value}}</text></view>
             <view class="detail-actions">
               <button class="detail-button" hover-class="is-pressed" open-type="share">分享档案</button>
             </view>

@@ -20,14 +20,14 @@ export function saveReduceMotion(value: boolean) {
 }
 
 export function openCatDetail(
-  { id, name, campusId, coatColor, coverId, src }: CatPreview,
+  { id, name, campusId, coatColor, coverId, lifeStatus, src }: CatPreview,
 ) {
   if (opening) return;
   const token = String(++sequence);
   // Keep thumbnail bytes and signed URLs out of route parameters.
   pending = {
     token,
-    cat: { id, name, campusId, coatColor, coverId, src },
+    cat: { id, name, campusId, coatColor, coverId, lifeStatus, src },
   };
   opening = true;
   const url = "/pages/cat/detail?id=" + id + "&preview=" + token;

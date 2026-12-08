@@ -5,11 +5,18 @@
   <view class="category-tools">
     <view class="category-heading">
       <view class="title" aria-role="heading">分类</view>
+      <view class="category-pickers">
       <picker class="campus-picker" range="{{campuses}}" range-key="name" value="{{campus}}" bindchange="selectCampus" aria-label="切换校区，当前{{campuses[campus].name}}">
         <view class="campus-picker-inner">
-          <view>{{campuses[campus].name}}</view><view class="campus-chevron" aria-hidden="true"/>
+          <view class="category-picker-text">{{campuses[campus].name}}</view><view class="campus-chevron" aria-hidden="true"/>
         </view>
       </picker>
+      <picker class="campus-picker status-picker" range="{{statusGroups}}" range-key="label" value="{{statusIndex}}" bindchange="changeStatus" aria-label="切换状态，当前{{statusGroups[statusIndex].label}}">
+        <view class="campus-picker-inner">
+          <view class="category-picker-text">{{statusGroups[statusIndex].label}}</view><view class="campus-chevron" aria-hidden="true"/>
+        </view>
+      </picker>
+      </view>
     </view>
     <view class="cat-search category-search {{searchActive ? 'cat-search-active' : ''}}">
       <view class="cat-search-icon" aria-hidden="true">
@@ -21,7 +28,7 @@
     </view>
     <view class="category-filter-label">
       <view>花色</view>
-      <view class="clear-filters" wx:if="{{keyword || campus || coat}}" bindtap="clear" aria-role="button">清空筛选</view>
+      <view class="clear-filters" wx:if="{{keyword || campus || coat || statusIndex}}" bindtap="clear" aria-role="button">清空筛选</view>
     </view>
     <view class="coat-options">
       <view wx:for="{{coats}}" wx:key="code" class="coat-option {{coat === item.code ? 'selected-coat' : ''}}" data-code="{{item.code}}" bindtap="selectCoat" hover-class="is-pressed" aria-role="button" aria-label="{{item.label}}{{coat === item.code ? '，已选中' : ''}}">
@@ -45,7 +52,7 @@
       </view>
       <view class="card-body">
         <view class="card-name">{{item.name}}</view>
-        <view class="muted">{{item.campus || '校区待更新'}} · {{item.coat || '花色待更新'}}</view>
+        <view class="muted">{{item.campus || '校区待更新'}} · {{item.coat || '花色待更新'}}{{item.lifeLabel ? ' · ' + item.lifeLabel : ''}}</view>
       </view>
     </view>
   </view>

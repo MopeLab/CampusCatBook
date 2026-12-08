@@ -73,6 +73,7 @@ assert.equal(page.data.catId, f.details[0].id);
 mountDetail(page.data);
 assert.equal(page.data.thumbnail, src);
 assert.equal(page.data.preview.name, "团子");
+assert.equal(page.data.lifeStatusLabel, "健康");
 const edgeEvents = [];
 page.triggerEvent = (name) => edgeEvents.push(name);
 const touchAt = (clientX, clientY, identifier = 1) => ({
@@ -148,6 +149,7 @@ ok(stale, f.details[0]);
 await tick();
 assert.equal(page.data.state, "hidden");
 assert.equal(page.data.cat, null);
+assert.equal(page.data.lifeStatusLabel, "");
 assert.equal(page.data.preview, null);
 assert.equal(page.data.thumbnail, "");
 page.load();
@@ -168,13 +170,30 @@ assert.equal(page.data.state, "ready");
 assert.deepEqual(page.data.photos, []);
 assert(page.data.cover.endsWith(`/${defaultCoverId}/detail`));
 assert(page.share().imageUrl.endsWith(`/${defaultCoverId}/share`));
+page.onUnload();
+mountDetail({ catId: f.details[1].id });
+const [adoptedConfig, adoptedDetail] = requests.splice(0);
+ok(adoptedConfig, null, 304);
+ok(adoptedDetail, f.details[1]);
+await tick();
+assert.equal(page.data.lifeStatusLabel, "送养");
+assert.equal(page.data.statusDateLabel, "送养日期");
+assert.equal(page.data.cat.statusDate, "2026-11-20");
+assert.equal(page.data.cat.statusNote, undefined);
+assert.deepEqual(page.data.cat.customFields, [
+  { label: "性格", value: "喜欢晒太阳" },
+]);
+page.onUnload();
 console.log("详情并行加载、缓存、迟到响应和不可见状态检查通过");
 await import("../miniprogram/dist/pages/categories/categories.js");
 page.onLoad();
+page.onShow();
 const old = requests.shift();
+ok(requests.shift(), null, 304);
 const [orangeCoat, unknownCoat] = f.page.availableCoats;
 const coatCodes = () => page.data.coats.map(({ code }) => code);
 assert.equal(new URL(old.url).searchParams.get("includeCoats"), "true");
+assert.equal(new URL(old.url).searchParams.get("statusGroup"), "on-campus");
 assert.deepEqual(coatCodes(), [""]);
 page.selectCampus({ detail: { value: 1 } });
 assert(old.aborted);
@@ -197,6 +216,10 @@ page.next();
 page.reachBottom();
 const continuation = requests.shift();
 assert.equal(new URL(continuation.url).searchParams.has("includeCoats"), false);
+assert.equal(
+  new URL(continuation.url).searchParams.get("statusGroup"),
+  "on-campus",
+);
 continuation.fail();
 await tick();
 assert.equal(page.data.more, "error");
@@ -343,14 +366,35 @@ openCatalogSearch();
 assert.equal(tabSwitches.length, 1);
 assert.equal(tabSwitches[0].url, "/pages/categories/categories");
 page.setData({ keyword: "团", coat: "orange" });
+page.changeStatus({ detail: { value: 2 } });
+const graduated = requests.shift();
+assert.equal(
+  new URL(graduated.url).searchParams.get("statusGroup"),
+  "graduated",
+);
+assert.equal(page.data.cursor, "");
 page.scroll({ detail: { scrollTop: 360 } });
 page.onShow();
+const homeResults = requests.shift();
+assert(graduated.aborted);
+assert(!new URL(homeResults.url).searchParams.has("statusGroup"));
+ok(homeResults, {
+  items: [f.page.items[0]],
+  nextCursor: null,
+  availableCoats: [orangeCoat],
+});
+ok(graduated, f.page);
 ok(requests.shift(), null, 304);
 await tick();
 assert.equal(page.data.scrollTop, 0);
 assert.equal(page.data.searchFocus, true);
 assert.equal(page.data.keyword, "团");
 assert.equal(page.data.coat, "orange");
+assert.equal(page.data.statusIndex, 0);
+assert.deepEqual(
+  page.data.items.map(({ id }) => id),
+  [f.page.items[0].id],
+);
 page.onSearchFocus();
 assert.equal(page.data.searchActive, true);
 page.onHide();
@@ -358,7 +402,15 @@ assert.equal(page.data.searchFocus, false);
 assert.equal(page.data.searchActive, false);
 tabSwitches[0].complete();
 page.onShow();
+page.onTabItemTap();
 ok(requests.shift(), null, 304);
+const manual = requests.shift();
+assert.equal(new URL(manual.url).searchParams.get("statusGroup"), "on-campus");
+ok(manual, {
+  items: [f.page.items[0]],
+  nextCursor: null,
+  availableCoats: [orangeCoat],
+});
 await tick();
 assert.equal(page.data.searchFocus, false);
 wx.showToast = () => {};
@@ -434,13 +486,14 @@ delete require.cache[require.resolve(categoryPath)];
 wx.arrayBufferToBase64 = (bytes) => Buffer.from(bytes).toString("base64");
 require(categoryPath);
 page.onLoad();
+page.onShow();
 ok(requests.shift(), f.page);
 await tick();
 assert.deepEqual(
   page.data.items.map(({ src }) => src),
   ["", ""],
 );
-const [firstCover, staleCover, schoolConfig] = requests.splice(0);
+const [schoolConfig, firstCover, staleCover] = requests.splice(0);
 assert.deepEqual(coatCodes(), ["", "orange", "unknown"]);
 assert.equal(page.data.items[0].coat, orangeCoat.label);
 assert.equal(

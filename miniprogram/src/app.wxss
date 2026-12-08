@@ -338,11 +338,19 @@ input {
 }
 
 .category-heading .title {
+  flex: none;
   margin: 0;
 }
 
+.category-pickers {
+  display: flex;
+  flex-direction: row;
+  gap: 12rpx;
+  min-width: 0;
+}
+
 .campus-picker {
-  max-width: 58%;
+  min-width: 0;
   border: 1rpx solid var(--line, #e4d7c6);
   border-radius: 18rpx;
   background: var(--surface, #fffdf9);
@@ -353,8 +361,19 @@ input {
 
 .campus-picker-inner {
   gap: 16rpx;
-  min-height: 76rpx;
+  min-height: 44px;
   padding: 0 18rpx;
+}
+
+.status-picker {
+  flex: none;
+}
+
+.category-picker-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .campus-chevron {
@@ -471,6 +490,7 @@ text,
   margin-top: 12rpx;
   color: var(--ink, #302923);
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   font-weight: 400;
 }
 
