@@ -90,6 +90,7 @@ try {
   const input = (name) => page.getByLabel(name, { exact: false });
   const status = (text) => expect(page.getByRole("status")).toHaveText(text);
   await page.goto(origin + "/admin/");
+  await expect(button("登录")).toBeEnabled();
   await input("账号").fill("tester");
   await input("密码").fill(password);
   await button("登录").click();
@@ -312,12 +313,19 @@ try {
     (await read(origin + "/api/v1/cats/" + photoLessId)).body,
   );
   validate("CatDetail", photoLess);
-  assert.deepEqual(photoLess.photoIds, [photoLess.coverId]);
+  assert.equal(photoLess.coverId, null);
+  assert.deepEqual(photoLess.photoIds, []);
+  assert.equal(photoLess.photoUrls, undefined);
+  const cards = JSON.parse((await read(origin + "/api/v1/cats")).body);
+  assert.equal(
+    cards.items.find((item) => item.id === photoLessId)?.coverId,
+    null,
+  );
   await input("主名").fill("留白 · 更新");
   await button("保存草稿").click();
   await status("草稿已保存");
   const placeholder = await read(
-    origin + "/api/v1/media/" + photoLess.coverId + "/share",
+    origin + "/api/v1/media/00000000-0000-4000-8000-000000000000/share",
   );
   assert.equal(placeholder.header["content-type"], "image/jpeg");
   assert.deepEqual(

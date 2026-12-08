@@ -127,6 +127,9 @@ export async function isolation({
     ]);
     other = await localPage(browser, second);
     await other.goto(second + "/admin/");
+    await expect(
+      other.getByRole("button", { name: "登录", exact: true }),
+    ).toBeEnabled();
     await other.getByLabel("账号").fill("tester");
     await other.getByLabel("密码").fill(password);
     await other.getByRole("button", { name: "登录" }).click();

@@ -12,6 +12,7 @@ public static partial class Catalog
                 .SingleOrDefaultAsync(c => c.Id == id && c.Revisions.Any(r => r.Live));
             if (cat == null) return Auth.Error(ctx, 404);
             var detail = Published(cat, cat.Revisions.Single());
+            if (detail.CoverId == null) return Results.Ok(detail);
             var settings = await db.Set<Settings>().AsNoTracking().SingleAsync(ctx.RequestAborted);
             if (settings.ImageProvider == ImageStorage.Oss && images.Select(settings.ImageProvider) is { } provider)
             {
@@ -41,12 +42,15 @@ public static partial class Catalog
         if (error != null) return error;
         if (draft.SearchName.Length == 0) return Auth.Error(ctx, 400, title: "请填写主名", field: "name");
         if (d.CoatColor == null) return Auth.Error(ctx, 400, title: "请选择花色", field: "coatColor");
-        var settings = await ImageStorage.CurrentForWrite(db, ctx.RequestAborted);
-        var provider = images.Select(settings.ImageProvider);
-        if (provider == null) return Auth.Error(ctx, 503, "image_provider_unavailable", "图片存储暂不可用");
-        var ready = await Task.WhenAll(d.PhotoIds.Select(id => Media.Ready(provider, id, ctx.RequestAborted)));
-        if (ready.Any(exists => !exists))
-            return Auth.Error(ctx, 400, title: "请移除不可用的照片或重新上传", field: "photoIds");
+        if (d.PhotoIds.Length > 0)
+        {
+            var settings = await ImageStorage.CurrentForWrite(db, ctx.RequestAborted);
+            var provider = images.Select(settings.ImageProvider);
+            if (provider == null) return Auth.Error(ctx, 503, "image_provider_unavailable", "图片存储暂不可用");
+            var ready = await Task.WhenAll(d.PhotoIds.Select(id => Media.Ready(provider, id, ctx.RequestAborted)));
+            if (ready.Any(exists => !exists))
+                return Auth.Error(ctx, 400, title: "请移除不可用的照片或重新上传", field: "photoIds");
+        }
         // Campus deactivation must take the same row lock before checking live references.
         if (d.CampusId is Guid campus)
             await db.Database.ExecuteSqlAsync($"SELECT 1 FROM \"Campuses\" WHERE \"Id\"={campus} FOR UPDATE");

@@ -11,7 +11,7 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml up -d --build --wai
 docker compose --env-file deploy/.env -f deploy/compose.yaml exec api dotnet Api.dll init-admin
 ```
 
-按提示输入首位管理员的账号和密码。打开 [本机后台](https://localhost:8443/admin/)，新建档案，填写主名，选择校区和花色，保存草稿，再点击「预览发布」。可上传授权照片，未上传时使用默认封面。编辑页显示的档案 ID 可直接用于小程序。
+按提示输入首位管理员的账号和密码。打开 [本机后台](https://localhost:8443/admin/)，新建档案，填写主名，选择校区和花色，保存草稿，再点击「预览发布」。可上传授权照片，未上传时小程序按选定花色显示内置占位图。编辑页显示的档案 ID 可直接用于小程序。
 
 本机使用 Caddy 的本地 CA，浏览器可能提示证书未受信任。可以用下面的命令导出此实例的**公开根证书**，供本地测试客户端校验证书。
 

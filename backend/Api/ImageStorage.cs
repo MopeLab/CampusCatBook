@@ -29,7 +29,7 @@ internal sealed class LocalImages(Storage storage) : IImageProvider
 
     public IResult Read(Guid id, string file, string contentType, string cacheControl, HttpContext ctx)
     {
-        var path = file == Media.DefaultCoverFile ? Media.BundledCover : PathFor(id, file);
+        var path = PathFor(id, file);
         if (!File.Exists(path)) return Auth.Error(ctx, 503);
         ctx.Response.Headers.CacheControl = cacheControl;
         return Results.File(path, contentType);
@@ -49,7 +49,6 @@ internal sealed class ImageStorage(Storage storage, IConfiguration configuration
 
     public bool OssConfigured => oss.Value != null;
     public IImageProvider? Select(string provider) => provider == Oss ? oss.Value : local;
-    public Task PrepareOss(CancellationToken ct) => oss.Value!.EnsureDefaultCover(ct);
 
     public static async Task<Settings> CurrentForWrite(Store db, CancellationToken ct)
     {
@@ -138,12 +137,6 @@ internal sealed class OssImages(Client client, string bucket) : IImageProvider, 
 
     public async Task<bool> Exists(Guid id, string file, CancellationToken ct) =>
         await client.IsObjectExistAsync(bucket, Key(id, file), cancellationToken: ct);
-
-    public async Task EnsureDefaultCover(CancellationToken ct)
-    {
-        if (!await Exists(Media.DefaultCoverId, Media.DefaultCoverFile, ct))
-            await Put(Media.DefaultCoverId, Media.DefaultCoverFile, Media.BundledCover, ct);
-    }
 
     public string SignedUrl(Guid id, string file, string cacheControl)
     {

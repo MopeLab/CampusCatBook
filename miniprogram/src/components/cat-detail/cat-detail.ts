@@ -4,6 +4,8 @@ import {
   image,
   imageLink,
   navigationMetrics,
+  photoCoverId,
+  placeholderCover,
   refresh,
   request,
   validId,
@@ -12,7 +14,6 @@ import {
 import type { CatPreview } from "../../cat-route";
 import { lifeStatuses } from "../../cat-status";
 
-const defaultCoverId = "00000000-0000-4000-8000-000000000000";
 type Photo = {
   id: string;
   src: string;
@@ -196,9 +197,12 @@ Component({
             });
             return;
           }
-          if (r.status !== 200 || !validId(r.data?.coverId)) throw Error();
           const cat = r.data;
-          const hasPhotos = cat.coverId !== defaultCoverId;
+          if (r.status !== 200 || !cat || !Array.isArray(cat.photoIds) ||
+            (cat.coverId !== null && !validId(cat.coverId))) throw Error();
+          const coverId = photoCoverId(cat.coverId);
+          const hasPhotos = coverId !== null;
+          if (hasPhotos && cat.photoIds[0] !== coverId) throw Error();
           const slide = hasPhotos
             ? Math.min(this.data.slide, cat.photoIds.length - 1)
             : 0;
@@ -217,16 +221,16 @@ Component({
                 };
               })
             : [];
+          const { preview, thumbnail } = this.data;
+          const sameCover = preview && photoCoverId(preview.coverId) === coverId &&
+            (hasPhotos || preview.coatColor === cat.coatColor);
           this.setData({
             cat,
             slide,
             photos,
             aliases: cat.aliases.join("、"),
-            thumbnail:
-              this.data.preview?.coverId === cat.coverId
-                ? this.data.thumbnail
-                : "",
-            cover: hasPhotos ? "" : cat.photoUrls?.[0] || image(cat.coverId),
+            thumbnail: sameCover ? thumbnail : "",
+            cover: hasPhotos ? "" : placeholderCover(cat.coatColor),
             state: "ready",
           });
           this.labels();
@@ -294,11 +298,12 @@ Component({
     },
     share() {
       const { cat, name } = this.data;
+      const coverId = cat ? photoCoverId(cat.coverId) : null;
       return cat
         ? {
             title: name + " · " + cat.name,
             path: "/pages/cat/detail?id=" + cat.id,
-            imageUrl: image(cat.coverId, "share"),
+            imageUrl: coverId ? image(coverId, "share") : placeholderCover(cat.coatColor),
           }
         : { title: name, path: "/pages/index/index" };
     },

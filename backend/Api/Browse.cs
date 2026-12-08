@@ -50,7 +50,7 @@ public static partial class Catalog
             {
                 x.time,
                 card = new CatCard(x.Id, x.r.Name, x.r.CampusId!.Value,
-                x.r.CoatColor!, x.r.Photos.Where(p => p.Position == 0).Select(p => (Guid?)p.AssetId).FirstOrDefault() ?? Media.DefaultCoverId,
+                x.r.CoatColor!, x.r.Photos.Where(p => p.Position == 0).Select(p => (Guid?)p.AssetId).FirstOrDefault(),
                 x.r.LifeStatus)
             }).ToListAsync(ct);
         var next = rows.Count <= size ? null : protector.Protect(JsonSerializer.Serialize(new Anchor(rows[size - 1].time, rows[size - 1].card.Id)));
@@ -58,13 +58,18 @@ public static partial class Catalog
             ? await db.Coats.Where(c => published.Any(r => r.CoatColor == c.Code))
                 .OrderBy(c => c.Position).Select(c => new CoatOption(c.Code, c.Label)).ToArrayAsync(ct)
             : null;
-        var settings = await db.Set<Settings>().AsNoTracking().SingleAsync(ct);
+        var cards = rows.Take(size).Select(x => x.card).ToArray();
+        var settings = cards.Any(c => c.CoverId != null)
+            ? await db.Set<Settings>().AsNoTracking().SingleAsync(ct)
+            : null;
         if (snapshot != null) await snapshot.CommitAsync(ct);
-        var provider = images.Select(settings.ImageProvider);
-        var cache = ImageStorage.CacheControl(settings);
-        return Results.Ok(new CatPage(rows.Take(size).Select(x => x.card with
+        if (settings?.ImageProvider == ImageStorage.Oss && images.Select(settings.ImageProvider) is { } provider)
         {
-            CoverUrl = Media.SignedUrl(provider, x.card.CoverId, "card", cache)
-        }).ToArray(), next) { AvailableCoats = coats });
+            var cache = ImageStorage.CacheControl(settings);
+            cards = cards.Select(c => c.CoverId is Guid cover
+                ? c with { CoverUrl = Media.SignedUrl(provider, cover, "card", cache) }
+                : c).ToArray();
+        }
+        return Results.Ok(new CatPage(cards, next) { AvailableCoats = coats });
     }
 }

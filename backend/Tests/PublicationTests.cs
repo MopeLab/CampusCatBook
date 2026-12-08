@@ -69,7 +69,7 @@ public partial class Flow
     }
 
     [Fact]
-    public async Task RemovingAllPhotosUsesDefaultCoverAndWithdrawsOldMedia()
+    public async Task RemovingAllPhotosReturnsNoCoverAndWithdrawsOldMedia()
     {
         await SignIn();
         using var guest = Client();
@@ -83,14 +83,19 @@ public partial class Flow
         cat = await Result(Change(cat));
         cat = await Result(Save(cat, draft with { PhotoIds = [] }));
         Assert.Equal(photo, cat.Published!.CoverId);
+        // A photo-less record needs neither local nor OSS media, even during an outage.
+        await db.Set<Settings>().ExecuteUpdateAsync(s => s.SetProperty(x => x.ImageProvider, "oss"));
         cat = await Result(Change(cat));
 
         var detail = (await guest.GetFromJsonAsync<Detail>("/api/v1/cats/" + cat.Id))!;
         var list = (await guest.GetFromJsonAsync<CatPage>("/api/v1/cats"))!;
-        Assert.Equal(new Guid("00000000-0000-4000-8000-000000000000"), detail.CoverId);
-        Assert.Equal(detail.CoverId, Assert.Single(detail.PhotoIds));
-        Assert.Equal(detail.CoverId, Assert.Single(list.Items).CoverId);
-        var cover = await guest.GetAsync($"/api/v1/media/{detail.CoverId}/share");
+        Assert.Null(detail.CoverId);
+        Assert.Empty(detail.PhotoIds);
+        Assert.Null(detail.PhotoUrls);
+        var card = Assert.Single(list.Items);
+        Assert.Null(card.CoverId);
+        Assert.Null(card.CoverUrl);
+        var cover = await guest.GetAsync("/api/v1/media/00000000-0000-4000-8000-000000000000/share");
         cover.EnsureSuccessStatusCode();
         Assert.Equal("image/jpeg", cover.Content.Headers.ContentType!.MediaType);
         Assert.Equal(await guest.GetByteArrayAsync("/api/v1/media/default-cover"), await cover.Content.ReadAsByteArrayAsync());

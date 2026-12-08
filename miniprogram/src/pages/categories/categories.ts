@@ -6,6 +6,7 @@ import {
   lanCover,
   lanCovers,
   navigationMetrics,
+  photoCoverId,
   refresh,
   request,
   school,
@@ -292,7 +293,8 @@ Page({
         });
         if (lanCovers) {
           cards.forEach(({ coverId, coverUrl }, i) => {
-            if (!coverUrl) this.coverQueue.push({ index: start + i, coverId });
+            const id = photoCoverId(coverId);
+            if (id && !coverUrl) this.coverQueue.push({ index: start + i, coverId: id });
           });
           this.loadCovers();
         }
@@ -330,12 +332,14 @@ Page({
     const index = Number(e.currentTarget.dataset.index);
     const card = this.data.items[index];
     if (!card?.coverUrl || card.retried || card.src !== e.currentTarget.dataset.src) return;
+    const coverId = photoCoverId(card.coverId);
+    if (!coverId) return;
     const batch = this.coverBatch;
     this.setData({
       ["items[" + index + "].retried"]: true,
       ["items[" + index + "].src"]: "",
     });
-    void imageLink(card.coverId, "card").then(
+    void imageLink(coverId, "card").then(
       (src) => {
         if (this.alive && this.coverBatch === batch)
           this.setData({ ["items[" + index + "].src"]: src });

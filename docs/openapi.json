@@ -192,15 +192,11 @@
     },
     "/media/default-cover": {
       "get": {
-        "summary": "读取内置默认封面",
+        "summary": "后台预览使用的通用占位图",
         "responses": {
           "200": {
             "description": "内置默认封面",
             "content": { "image/jpeg": {} }
-          },
-          "307": {
-            "description": "重定向到短时签名 OSS 链接",
-            "headers": { "Location": { "schema": { "type": "string" } } }
           }
         }
       }
@@ -437,6 +433,8 @@
           "coverId",
           "lifeStatus"
         ],
+        "if": { "properties": { "coverId": { "type": "null" } } },
+        "then": { "properties": { "coverUrl": false } },
         "properties": {
           "id": {
             "type": "string",
@@ -455,9 +453,9 @@
             "$ref": "#/components/schemas/CoatCode"
           },
           "coverId": {
-            "type": "string",
+            "type": ["string", "null"],
             "format": "uuid",
-            "description": "封面照片 ID，无照片时为内置默认封面 ID 00000000-0000-4000-8000-000000000000。"
+            "description": "真实封面照片 ID。null 表示无照片，客户端可按花色展示本地占位图。"
           },
           "coverUrl": {
             "type": "string",
@@ -531,6 +529,16 @@
           "publishedAt",
           "lifeStatus"
         ],
+        "if": { "properties": { "coverId": { "type": "null" } } },
+        "then": {
+          "properties": {
+            "photoIds": { "type": "array", "maxItems": 0 },
+            "photoUrls": false
+          }
+        },
+        "else": {
+          "properties": { "photoIds": { "type": "array", "minItems": 1 } }
+        },
         "properties": {
           "id": {
             "type": "string",
@@ -549,9 +557,9 @@
             "$ref": "#/components/schemas/CoatCode"
           },
           "coverId": {
-            "type": "string",
+            "type": ["string", "null"],
             "format": "uuid",
-            "description": "首张照片的 ID，无照片时为内置默认封面 ID 00000000-0000-4000-8000-000000000000。"
+            "description": "首张真实照片的 ID。无照片时为 null。"
           },
           "aliases": {
             "type": "array",
@@ -573,14 +581,13 @@
           },
           "photoIds": {
             "type": "array",
-            "description": "按相册顺序排列的照片 ID。无照片时仅含内置默认封面 ID。",
+            "description": "按相册顺序排列的真实照片 ID。无照片时为空数组。",
             "items": {
               "type": "string",
               "format": "uuid"
             },
             "maxItems": 12,
-            "uniqueItems": true,
-            "minItems": 1
+            "uniqueItems": true
           },
           "photoUrls": {
             "type": "array",

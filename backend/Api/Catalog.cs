@@ -12,7 +12,7 @@ public record Draft(string Name, Guid? CampusId, string? CoatColor, string[] Ali
     public string? StatusNote { get; init; }
     public CustomField[] CustomFields { get; init; } = [];
 }
-public record Detail(Guid Id, string Name, Guid CampusId, string CoatColor, Guid CoverId, string[] Aliases,
+public record Detail(Guid Id, string Name, Guid CampusId, string CoatColor, Guid? CoverId, string[] Aliases,
     Guid[] PhotoIds, string Marks, string Bio, DateTime FirstPublishedAt, DateTime PublishedAt)
 {
     public string LifeStatus { get; init; } = CatLifeStatus.Healthy;
@@ -27,7 +27,7 @@ public record Detail(Guid Id, string Name, Guid CampusId, string CoatColor, Guid
 }
 public record AdminCat(Guid Id, long Version, string Status, Detail? Published, Draft? Draft);
 public record SaveInput(long ExpectedVersion, Draft Draft);
-public record CatCard(Guid Id, string Name, Guid CampusId, string CoatColor, Guid CoverId, string LifeStatus)
+public record CatCard(Guid Id, string Name, Guid CampusId, string CoatColor, Guid? CoverId, string LifeStatus)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? CoverUrl { get; init; }
@@ -52,10 +52,9 @@ public static partial class Catalog
     static Detail Published(Cat cat, Revision r, bool includeEmptyFields = false)
     {
         var photos = Photos(r);
-        if (photos.Length == 0) photos = [Media.DefaultCoverId];
         var fields = Fields(r);
         if (!includeEmptyFields) fields = fields.Where(f => f.Value.Length > 0).ToArray();
-        return new(cat.Id, r.Name, r.CampusId!.Value, r.CoatColor!, photos[0], r.Aliases, photos, r.Marks, r.Bio,
+        return new(cat.Id, r.Name, r.CampusId!.Value, r.CoatColor!, photos.Length > 0 ? photos[0] : null, r.Aliases, photos, r.Marks, r.Bio,
             cat.FirstPublishedAt!.Value, r.PublishedAt!.Value)
         {
             LifeStatus = r.LifeStatus, StatusDate = r.StatusDate, StatusNote = r.StatusNote,

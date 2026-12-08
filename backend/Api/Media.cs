@@ -4,25 +4,23 @@ using System.Buffers.Binary;
 
 public static class Media
 {
-    internal static readonly Guid DefaultCoverId = new("00000000-0000-4000-8000-000000000000");
-    internal const string DefaultCoverFile = "default-cover.jpg";
-    internal static string BundledCover => Path.Combine(AppContext.BaseDirectory, "Assets", DefaultCoverFile);
+    static readonly Guid LegacyCoverId = new("00000000-0000-4000-8000-000000000000");
+    static string BundledCover => Path.Combine(AppContext.BaseDirectory, "Assets", "default-cover.jpg");
     const int MaxBytes = 10 * 1024 * 1024;
     static readonly SemaphoreSlim Worker = new(1);
     static readonly Dictionary<string, int> Sizes = new() { ["card"] = 480, ["share"] = 800, ["detail"] = 1800 };
-    static string FileName(Guid id, string size) => id == DefaultCoverId ? DefaultCoverFile
-        : size + (size == "logo" ? ".png" : ".jpg");
+    static string FileName(string size) => size + (size == "logo" ? ".png" : ".jpg");
     internal static Task<bool> LogoReady(IImageProvider provider, Guid id, CancellationToken ct) =>
-        provider.Exists(id, FileName(id, "logo"), ct);
+        provider.Exists(id, FileName("logo"), ct);
 
     internal static async Task<bool> Ready(IImageProvider provider, Guid id, CancellationToken ct)
     {
-        var variants = await Task.WhenAll(Sizes.Keys.Select(size => provider.Exists(id, FileName(id, size), ct)));
+        var variants = await Task.WhenAll(Sizes.Keys.Select(size => provider.Exists(id, FileName(size), ct)));
         return variants.All(exists => exists);
     }
 
     internal static string? SignedUrl(IImageProvider? provider, Guid id, string size, string cacheControl) =>
-        provider?.SignedUrl(id, FileName(id, size), cacheControl);
+        provider?.SignedUrl(id, FileName(size), cacheControl);
 
     public static void Map(WebApplication app, RouteGroupBuilder admin)
     {
@@ -34,7 +32,7 @@ public static class Media
         app.MapGet("/api/v1/media/{id}/{size}/link", (Guid id, string size, Store db, ImageStorage images, HttpContext ctx) =>
             Read(id, size, db, images, ctx, false, link: true));
         app.MapGet("/api/v1/media/default-cover", (Store db, ImageStorage images, HttpContext ctx) =>
-            Read(DefaultCoverId, "detail", db, images, ctx, false));
+            Read(LegacyCoverId, "detail", db, images, ctx, false));
         admin.MapGet("/image-settings", ImageSettings.Read).RequireAuthorization("owner");
         admin.MapPut("/image-settings", ImageSettings.Update).RequireAuthorization("owner");
     }
@@ -42,6 +40,7 @@ public static class Media
     static async Task<IResult> Read(Guid id, string size, Store db, ImageStorage images, HttpContext ctx, bool staff, bool link = false)
     {
         var ct = ctx.RequestAborted;
+        var bundled = !staff && id == LegacyCoverId && Sizes.ContainsKey(size);
         if (size == "logo")
         {
             if (staff && !ctx.User.IsInRole("Admin")) return Auth.Error(ctx, 403);
@@ -51,18 +50,25 @@ public static class Media
         else
         {
             if (!Sizes.ContainsKey(size)) return Auth.Error(ctx, 400, field: "size");
-            if ((staff || id != DefaultCoverId) && !await db.Assets.AnyAsync(a => a.Id == id && a.Purpose == "cat" &&
+            if (!bundled && !await db.Assets.AnyAsync(a => a.Id == id && a.Purpose == "cat" &&
                 (staff || db.Revisions.Any(r => r.Live && r.Photos.Any(p => p.AssetId == a.Id))), ct))
                 return Auth.Error(ctx, 404);
         }
 
         var settings = await db.Set<Settings>().AsNoTracking().SingleAsync(ct);
+        var cache = ImageStorage.CacheControl(settings, staff);
+        if (bundled)
+        {
+            if (link) return Results.Ok(new { url = $"/api/v1/media/{id}/{size}" });
+            if (!File.Exists(BundledCover)) return Auth.Error(ctx, 503);
+            ctx.Response.Headers.CacheControl = cache;
+            return Results.File(BundledCover, "image/jpeg");
+        }
         var provider = images.Select(settings.ImageProvider);
         if (provider == null) return Auth.Error(ctx, 503, "image_provider_unavailable", "图片存储暂不可用");
-        var cache = ImageStorage.CacheControl(settings, staff);
         if (link)
             return Results.Ok(new { url = SignedUrl(provider, id, size, cache) ?? $"/api/v1/media/{id}/{size}" });
-        return provider.Read(id, FileName(id, size), size == "logo" ? "image/png" : "image/jpeg", cache, ctx);
+        return provider.Read(id, FileName(size), size == "logo" ? "image/png" : "image/jpeg", cache, ctx);
     }
 
     static async Task<IResult> Upload(Store db, Storage store, ImageStorage images, HttpContext ctx)

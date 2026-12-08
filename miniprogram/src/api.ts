@@ -14,6 +14,13 @@ export const validId = (id: string) =>
   /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
 export type CatPage = components["schemas"]["CatPage"];
 export type CatCard = CatPage["items"][number];
+const legacyCoverId = "00000000-0000-4000-8000-000000000000";
+const coverCoats = new Set<components["schemas"]["CoatCode"]>([
+  "orange", "tabby", "calico", "black", "black-white", "white", "gray", "colorpoint", "other", "unknown",
+]);
+export const photoCoverId = (id: CatCard["coverId"]) => id === legacyCoverId ? null : id;
+export const placeholderCover = (coat: CatCard["coatColor"]) =>
+  "/assets/covers/" + (coverCoats.has(coat) ? coat : "unknown") + ".jpg";
 export const lanCovers = base.startsWith("http://");
 export const image = (id: string, size = "detail") =>
   base + "/media/" + id + "/" + size;
@@ -25,8 +32,11 @@ export function cardLabels(card: CatCard) {
       config?.coatColors.find((c) => c.code === card.coatColor)?.label || "",
   };
 }
-export const cardImage = (card: CatCard) =>
-  card.coverUrl || (lanCovers ? "" : image(card.coverId, "card"));
+export function cardImage(card: CatCard) {
+  const id = photoCoverId(card.coverId);
+  if (!id) return placeholderCover(card.coatColor);
+  return card.coverUrl || (lanCovers ? "" : image(id, "card"));
+}
 export function lanCover(id: string) {
   // Native HTTP requests also work where the WebView image component rejects LAN URLs.
   return new Promise<string>((resolve, reject) => {

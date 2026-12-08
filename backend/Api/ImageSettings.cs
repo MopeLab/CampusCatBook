@@ -16,7 +16,7 @@ internal static class ImageSettings
     public static async Task<object> Read(Store db, ImageStorage images, CancellationToken ct) =>
         View(await db.Set<Settings>().AsNoTracking().SingleAsync(ct), images);
 
-    public static async Task<IResult> Update(Input input, Store db, ImageStorage images, HttpContext ctx, ILoggerFactory logs)
+    public static async Task<IResult> Update(Input input, Store db, ImageStorage images, HttpContext ctx)
     {
         if (input.Provider is not (ImageStorage.Local or ImageStorage.Oss))
             return Auth.Error(ctx, 400, field: "provider");
@@ -31,16 +31,6 @@ internal static class ImageSettings
         var settings = await db.Set<Settings>().SingleAsync(ct);
         if (settings.Version != input.ExpectedVersion)
             return Auth.Error(ctx, 409, title: "设置已更新，请核对最新版本");
-
-        if (input.Provider == ImageStorage.Oss && settings.ImageProvider != ImageStorage.Oss)
-        {
-            try { await images.PrepareOss(ct); }
-            catch (Exception ex) when (!ct.IsCancellationRequested)
-            {
-                logs.CreateLogger("ImageStorage").LogWarning("OSS setup failed ({Kind})", ex.GetType().Name);
-                return Auth.Error(ctx, 503, "image_provider_unavailable", "无法访问 OSS，请检查 Bucket、地域和凭据");
-            }
-        }
 
         var next = settings with
         {

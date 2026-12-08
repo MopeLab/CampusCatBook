@@ -11,6 +11,15 @@ const project = JSON.parse(
   ),
 );
 assert.equal(project.setting.compileWorklet, true);
+assert.deepEqual(project.packOptions.include, [
+  { type: "folder", value: "assets/covers" },
+]);
+for (const { code } of f.config.coatColors) {
+  const jpg = readFileSync(
+    new URL(`../miniprogram/dist/assets/covers/${code}.jpg`, import.meta.url),
+  );
+  assert.deepEqual([...jpg.subarray(0, 2)], [0xff, 0xd8]);
+}
 
 const requests = [];
 let page;
@@ -162,14 +171,15 @@ ok(refreshConfig, null, 304);
 const defaultCoverId = "00000000-0000-4000-8000-000000000000";
 ok(withoutPhoto, {
   ...f.details[0],
-  coverId: defaultCoverId,
-  photoIds: [defaultCoverId],
+  coverId: null,
+  photoIds: [],
 });
 await tick();
 assert.equal(page.data.state, "ready");
 assert.deepEqual(page.data.photos, []);
-assert(page.data.cover.endsWith(`/${defaultCoverId}/detail`));
-assert(page.share().imageUrl.endsWith(`/${defaultCoverId}/share`));
+assert.equal(page.data.cover, "/assets/covers/orange.jpg");
+assert.equal(page.share().imageUrl, page.data.cover);
+assert.equal(requests.length, 0);
 page.onUnload();
 mountDetail({ catId: f.details[1].id });
 const [adoptedConfig, adoptedDetail] = requests.splice(0);
@@ -474,6 +484,14 @@ assert.equal(
   new URL(navigation.url, "https://example.test").searchParams.get("id"),
   f.page.items[0].id,
 );
+const featuredWithoutPhoto = page.loadFeatured();
+ok(requests.shift(), {
+  items: [{ ...f.page.items[0], coverId: null }],
+  nextCursor: null,
+});
+await featuredWithoutPhoto;
+assert.equal(page.data.featured.src, "/assets/covers/orange.jpg");
+assert.equal(requests.length, 0);
 page.onUnload();
 console.log("小黄历日期和农历换日、跨页每日抽选、首页档案入口检查通过");
 
@@ -514,6 +532,24 @@ assert.equal(page.data["items[1].src"], undefined);
 ok(requests.shift(), { items: [], nextCursor: null });
 await tick();
 assert.equal(page.data.state, "empty");
+page.clear();
+ok(requests.shift(), {
+  items: [
+    { ...f.page.items[0], coverId: null, coatColor: "gray" },
+    {
+      ...f.page.items[1],
+      coverId: defaultCoverId,
+      coverUrl: "https://example.test/old-placeholder.jpg",
+    },
+  ],
+  nextCursor: null,
+});
+await tick();
+assert.deepEqual(
+  page.data.items.map(({ src }) => src),
+  ["/assets/covers/gray.jpg", "/assets/covers/unknown.jpg"],
+);
+assert.equal(requests.length, 0);
 console.log("局域网 HTTP 分类封面使用原生请求，筛选后丢弃旧封面响应");
 
 const signedCover = "https://bucket.example.invalid/card.jpg?signature=test";

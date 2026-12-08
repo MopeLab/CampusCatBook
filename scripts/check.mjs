@@ -78,13 +78,20 @@ for (const [q, n] of [
     n,
   );
 }
-const defaultCoverId = "00000000-0000-4000-8000-000000000000";
+const withoutCover = { ...f.page.items[0], coverId: null };
+check("CatCard", withoutCover);
+check(
+  "CatCard",
+  { ...withoutCover, coverUrl: "https://example.test/cover.jpg" },
+  false,
+);
 check("CatDetail", {
   ...a,
-  coverId: defaultCoverId,
-  photoIds: [defaultCoverId],
+  coverId: null,
+  photoIds: [],
 });
 check("CatDetail", { ...a, photoIds: [] }, false);
+check("CatDetail", { ...a, coverId: null }, false);
 check("CatDetail", { ...a, draft: f.draft.draft }, false);
 check("CatCard", { ...f.page.items[0], coatColor: "missing" }, false);
 check("AdminCat", { ...f.draft, status: "published" }, false);

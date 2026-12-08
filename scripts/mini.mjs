@@ -1,5 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  writeFileSync,
+} from "node:fs";
 import { isIPv4 } from "node:net";
 import { dirname } from "node:path";
 import app from "../miniprogram/src/app.json" with { type: "json" };
@@ -24,6 +30,7 @@ if (
   );
 const dir = "miniprogram/dist/";
 const source = "miniprogram/src/";
+const covers = "assets/covers";
 const tabIcons = app.tabBar.list
   .flatMap(({ iconPath, selectedIconPath }) => [iconPath, selectedIconPath])
   .filter(Boolean);
@@ -32,6 +39,9 @@ for (const path of [
   "app.wxss",
   "archive-transition.wxml",
   "assets/coats/unknown.png",
+  ...readdirSync(source + covers)
+    .filter((name) => name.endsWith(".jpg"))
+    .map((name) => covers + "/" + name),
   ...[...app.pages, "components/cat-detail/cat-detail"].flatMap((page) => {
     const styles = page + ".wxss";
     return [
@@ -80,6 +90,7 @@ writeFileSync(
       appid,
       projectname: "CampusCatBook",
       compileType: "miniprogram",
+      packOptions: { include: [{ type: "folder", value: covers }] },
       setting: {
         urlCheck: !dev,
         es6: true,

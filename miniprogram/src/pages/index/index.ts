@@ -6,6 +6,7 @@ import {
   imageLink,
   lanCover,
   navigationMetrics,
+  photoCoverId,
   refresh,
   school,
   type CatCard,
@@ -126,8 +127,9 @@ Page({
         featured: { ...cat, ...cardLabels(cat), src },
         state: "ready",
       });
-      if (!src) {
-        void lanCover(cat.coverId).then(
+      const coverId = photoCoverId(cat.coverId);
+      if (!src && coverId) {
+        void lanCover(coverId).then(
           (cover) => {
             if (seq === this.sequence) this.setData({ "featured.src": cover });
           },
@@ -142,11 +144,13 @@ Page({
   coverError(e: WechatMiniprogram.CustomEvent) {
     const cat = this.data.featured;
     if (!cat || cat.src !== e.currentTarget.dataset.src) return;
+    const coverId = photoCoverId(cat.coverId);
+    if (!coverId) return;
     this.setData({ "featured.src": "" });
     if (!cat.coverUrl || this.retried) return;
     this.retried = true;
     const seq = this.sequence;
-    void imageLink(cat.coverId, "card").then(
+    void imageLink(coverId, "card").then(
       (src) => {
         if (seq === this.sequence) this.setData({ "featured.src": src });
       },
