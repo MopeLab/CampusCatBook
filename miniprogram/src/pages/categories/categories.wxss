@@ -169,34 +169,9 @@
   right: 5rpx;
 }
 
-.swatch-unknown .mark-first {
-  top: 6rpx;
-  left: 11rpx;
-  width: 12rpx;
-  height: 12rpx;
-  box-sizing: border-box;
-  border: 2.5rpx solid #705e4f;
-  border-bottom-color: transparent;
-  border-left-color: transparent;
-  border-radius: 50%;
-  transform: rotate(-30deg);
-}
-
-.swatch-unknown .mark-second {
-  top: 14rpx;
-  left: 17rpx;
-  width: 2.5rpx;
-  height: 8rpx;
-  border-radius: 2rpx;
-  background: #705e4f;
-  transform: rotate(36deg);
-}
-
-.swatch-unknown .mark-third {
-  top: 24rpx;
-  left: 15rpx;
-  width: 4rpx;
-  height: 4rpx;
-  border-radius: 50%;
-  background: #705e4f;
+.coat-unknown-icon {
+  display: block;
+  flex: none;
+  width: 24rpx;
+  height: 24rpx;
 }

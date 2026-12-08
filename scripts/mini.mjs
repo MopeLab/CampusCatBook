@@ -31,6 +31,7 @@ for (const path of [
   "app.json",
   "app.wxss",
   "archive-transition.wxml",
+  "assets/coats/unknown.png",
   ...[...app.pages, "components/cat-detail/cat-detail"].flatMap((page) => {
     const styles = page + ".wxss";
     return [
