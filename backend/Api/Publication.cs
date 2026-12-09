@@ -8,26 +8,38 @@ public static partial class Catalog
     {
         app.MapGet("/api/v1/cats/{id}", async (Guid id, Store db, ImageStorage images, HttpContext ctx) =>
         {
-            var cat = await db.Cats.AsNoTracking().Include(c => c.Revisions.Where(r => r.Live)).ThenInclude(r => r.Photos)
-                .SingleOrDefaultAsync(c => c.Id == id && c.Revisions.Any(r => r.Live));
-            if (cat == null) return Auth.Error(ctx, 404);
-            var detail = Published(cat, cat.Revisions.Single());
-            if (detail.CoverId == null) return Results.Ok(detail);
-            var settings = await db.Set<Settings>().AsNoTracking().SingleAsync(ctx.RequestAborted);
-            if (settings.ImageProvider == ImageStorage.Oss && images.Select(settings.ImageProvider) is { } provider)
-            {
-                var cache = ImageStorage.CacheControl(settings);
-                detail = detail with
-                {
-                    PhotoUrls = detail.PhotoIds.Select(photo => Media.SignedUrl(provider, photo, "detail", cache)!).ToArray()
-                };
-            }
-            return Results.Ok(detail);
+            var cat = await PublicCats(db).SingleOrDefaultAsync(c => c.Id == id, ctx.RequestAborted);
+            return cat == null ? Auth.Error(ctx, 404) : await PublicDetail(cat, db, images, ctx.RequestAborted);
+        });
+        app.MapGet("/api/v1/cats/random", async (Store db, ImageStorage images, HttpContext ctx) =>
+        {
+            var cat = await PublicCats(db).OrderBy(c => EF.Functions.Random()).FirstOrDefaultAsync(ctx.RequestAborted);
+            return cat == null ? Results.NoContent() : await PublicDetail(cat, db, images, ctx.RequestAborted);
         });
         admin.MapPost("/cats/{id}/publish", (Guid id, Transition input, Store db, ImageStorage images, HttpContext ctx) =>
             Change(db, id, input.ExpectedVersion, ctx, cat => Publish(db, images, cat, ctx)));
         admin.MapPost("/cats/{id}/unpublish", (Guid id, Transition input, Store db, HttpContext ctx) =>
             Change(db, id, input.ExpectedVersion, ctx, cat => Task.FromResult(Unpublish(db, cat, ctx))));
+    }
+
+    static IQueryable<Cat> PublicCats(Store db) => db.Cats.AsNoTracking()
+        .Where(c => c.Revisions.Any(r => r.Live))
+        .Include(c => c.Revisions.Where(r => r.Live)).ThenInclude(r => r.Photos);
+
+    static async Task<IResult> PublicDetail(Cat cat, Store db, ImageStorage images, CancellationToken ct)
+    {
+        var detail = Published(cat, cat.Revisions.Single());
+        if (detail.CoverId == null) return Results.Ok(detail);
+        var settings = await db.Set<Settings>().AsNoTracking().SingleAsync(ct);
+        if (settings.ImageProvider == ImageStorage.Oss && images.Select(settings.ImageProvider) is { } provider)
+        {
+            var cache = ImageStorage.CacheControl(settings);
+            detail = detail with
+            {
+                PhotoUrls = detail.PhotoIds.Select(photo => Media.SignedUrl(provider, photo, "detail", cache)!).ToArray()
+            };
+        }
+        return Results.Ok(detail);
     }
 
     static void Record(Store db, Cat cat, HttpContext ctx, string action) =>

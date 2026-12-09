@@ -153,6 +153,36 @@
         }
       }
     },
+    "/cats/random": {
+      "get": {
+        "summary": "从全校公开档案中随机抽选一只猫，返回完整详情",
+        "responses": {
+          "200": {
+            "description": "抽选成功，响应禁止缓存",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatDetail"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "没有公开档案，响应无内容且禁止缓存"
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/cats/{id}": {
       "get": {
         "parameters": [

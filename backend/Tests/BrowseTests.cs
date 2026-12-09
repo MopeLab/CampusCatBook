@@ -7,6 +7,48 @@ using Xunit;
 public partial class Flow
 {
     [Fact]
+    public async Task RandomCatReturnsPublicDetailWithoutCaching()
+    {
+        await SignIn();
+        using var visitor = Client();
+        const string path = "/api/v1/cats/random";
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Store>();
+        var campus = (await db.Campuses.SingleAsync()).Id;
+        var cat = await NewCat();
+        var draft = new Draft("团子", campus, "black", ["小团"], [], "白爪", "猫咪简介");
+        cat = await Result(Save(cat, draft));
+        await Empty();
+
+        cat = await Result(Change(cat));
+        cat = await Result(Save(cat, draft with { Name = "未公开改名" }));
+        using (var response = await visitor.GetAsync(path))
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.True(response.Headers.CacheControl?.NoStore);
+            var detail = await response.Content.ReadFromJsonAsync<Detail>();
+            Assert.NotNull(detail);
+            Assert.Equal(cat.Id, detail.Id);
+            Assert.Equal(draft.Name, detail.Name);
+            Assert.Equal(draft.Aliases, detail.Aliases);
+            Assert.Equal(draft.Bio, detail.Bio);
+            Assert.Null(detail.CoverId);
+            Assert.Empty(detail.PhotoIds);
+        }
+
+        await Result(Change(cat, "unpublish"));
+        await Empty();
+
+        async Task Empty()
+        {
+            using var response = await visitor.GetAsync(path);
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+            Assert.True(response.Headers.CacheControl?.NoStore);
+            Assert.Empty(await response.Content.ReadAsStringAsync());
+        }
+    }
+
+    [Fact]
     public async Task SearchAndCursorUseOnlyLiveVersions()
     {
         await SignIn();
