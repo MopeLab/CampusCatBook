@@ -18,7 +18,7 @@ import { dailyCat, today } from "../../daily";
 import { renderSchoolCard } from "../../school-cards";
 import { cachedLogo, loadLogo } from "../../school-logo";
 import { openCatalogSearch } from "../../catalog-search";
-import { openCatDetail, reduceMotion } from "../../cat-route";
+import { openCatDetail } from "../../cat-route";
 import {
   archiveData,
   archiveMethods,
@@ -39,7 +39,6 @@ Page({
     notice: null as ReturnType<typeof renderSchoolCard> | null,
     calendar: today(),
     featured: null as Featured | null,
-    reduceMotion: false,
     randomLoading: false,
     state: "loading",
   },
@@ -53,7 +52,6 @@ Page({
     this.setData(navigationMetrics());
   },
   onShow() {
-    this.setData({ reduceMotion: reduceMotion() });
     this.applyConfig();
     void refresh().then(
       () => {

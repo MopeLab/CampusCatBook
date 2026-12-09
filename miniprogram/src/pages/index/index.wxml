@@ -10,7 +10,7 @@
         <image wx:if="{{logo}}" class="school-logo" src="{{logo}}" mode="aspectFill" aria-hidden="true"/>
       </view>
 
-      <button class="cat-search home-search {{reduceMotion ? 'home-search-quiet' : ''}}" bindtap="openSearch" hover-class="home-search-pressed" hover-start-time="0" hover-stay-time="100" aria-label="搜索猫咪名字或别名">
+      <button class="cat-search home-search" bindtap="openSearch" hover-class="home-search-pressed" hover-start-time="0" hover-stay-time="100" aria-label="搜索猫咪名字或别名">
         <view class="cat-search-icon" aria-hidden="true">
           <view class="cat-search-lens"/>
           <view class="cat-search-handle"/>
@@ -40,11 +40,11 @@
       </view>
 
       <view class="home-actions">
-        <button class="home-action {{reduceMotion ? 'home-action-quiet' : ''}}" bindtap="openCategories" hover-class="home-action-pressed" hover-start-time="0" hover-stay-time="100">
+        <button class="home-action" bindtap="openCategories" hover-class="home-action-pressed" hover-start-time="0" hover-stay-time="100">
           <image class="home-action-icon" src="/assets/home/categories.png" mode="aspectFit" aria-hidden="true"/>
           <text>分类找猫</text>
         </button>
-        <button class="home-action {{reduceMotion ? 'home-action-quiet' : ''}}" bindtap="openRandom" hover-class="home-action-pressed" hover-start-time="0" hover-stay-time="100" disabled="{{randomLoading}}">
+        <button class="home-action" bindtap="openRandom" hover-class="home-action-pressed" hover-start-time="0" hover-stay-time="100" disabled="{{randomLoading}}">
           <image class="home-action-icon" src="/assets/home/random.png" mode="aspectFit" aria-hidden="true"/>
           <text>{{randomLoading ? '正在传送…' : '随机传送'}}</text>
         </button>

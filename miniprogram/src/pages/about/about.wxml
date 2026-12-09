@@ -9,10 +9,6 @@
         </view>
         <rich-text wx:if="{{about.nodes.length}}" class="school-card-body" nodes="{{about.nodes}}" mode="compat" space="nbsp"/>
       </view>
-      <view class="about-motion">
-        <view>减少动态效果</view>
-        <switch checked="{{reduceMotion}}" bindchange="changeMotion" color="#795438" aria-label="减少动态效果"/>
-      </view>
     </view>
   </scroll-view>
   <view class="about-build">

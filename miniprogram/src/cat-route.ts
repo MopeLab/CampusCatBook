@@ -3,22 +3,9 @@ import type { CatCard, Detail } from "./api";
 export type CatPreview = CatCard & { src: string };
 type CatEntry = { preview: CatPreview } | { detail: Detail };
 
-const motionKey = "reduce-motion";
 let sequence = 0;
 let opening = false;
 let pending: { token: string; id: string; entry: CatEntry } | undefined;
-
-export function reduceMotion() {
-  try {
-    return wx.getStorageSync(motionKey) === true;
-  } catch {
-    return false;
-  }
-}
-
-export function saveReduceMotion(value: boolean) {
-  wx.setStorageSync(motionKey, value);
-}
 
 export function openCatDetail(cat: CatPreview | Detail, onFail?: () => void) {
   if (opening) return;

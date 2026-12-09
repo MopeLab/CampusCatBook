@@ -46,11 +46,6 @@ button.home-action[disabled] {
   transform: scale(0.98);
 }
 
-.home-action.home-action-quiet {
-  transition: none;
-  transform: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .home-action {
     transition: none;

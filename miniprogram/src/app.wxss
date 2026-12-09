@@ -272,11 +272,6 @@ input {
   transform: scale(0.98);
 }
 
-.home-search-quiet {
-  transition: none;
-  transform: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .home-search {
     transition: none;
@@ -671,17 +666,6 @@ button::after,
   border-top: 1rpx solid var(--line, #e4d7c6);
   color: var(--muted, #705e4f);
   font-size: 24rpx;
-}
-
-.about-motion {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20rpx;
-  margin: 0 28rpx;
-  padding: 16rpx 4rpx;
-  color: var(--muted, #705e4f);
 }
 
 .build-row {

@@ -1,4 +1,4 @@
-import { openCatDetail, reduceMotion, type CatPreview } from "./cat-route";
+import { openCatDetail, type CatPreview } from "./cat-route";
 
 type Rect = WechatMiniprogram.BoundingClientRectCallbackResult;
 type CoverRects = { media: Rect; frame: Rect; viewport: Rect };
@@ -60,26 +60,20 @@ export const archiveMethods = {
     }
     const { id, name, campusId, coatColor, coverId, lifeStatus, src } = card;
     const archive = { id, name, campusId, coatColor, coverId, lifeStatus, src };
-    let flightStyle = "";
-    if (!reduceMotion()) {
-      const transition: Transition = {};
-      transitions.set(this, transition);
-      const [from, to] = await measure(["#cover-" + id, "#archive-cover-target"]);
-      if (transitions.get(this) !== transition) return;
-      transitions.delete(this);
-      if (sized(from) && sized(to)) {
-        flightStyle = [
-          frameStyle("cover", from, to),
-          frameStyle("target", to, to),
-        ].join(";");
-      }
-    }
+    const transition: Transition = {};
+    transitions.set(this, transition);
+    const [from, to] = await measure(["#cover-" + id, "#archive-cover-target"]);
+    if (transitions.get(this) !== transition) return;
+    transitions.delete(this);
+    const flightStyle = sized(from) && sized(to)
+      ? [frameStyle("cover", from, to), frameStyle("target", to, to)].join(";")
+      : "";
     this.setData({ archive, flightStyle });
   },
   async closeArchive(this: ArchivePage) {
     const { archive, flightStyle } = this.data;
     if (!archive || transitions.has(this)) return;
-    if (!flightStyle || reduceMotion()) {
+    if (!flightStyle) {
       archiveMethods.dismissArchive.call(this);
       return;
     }
