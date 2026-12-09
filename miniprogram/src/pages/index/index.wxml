@@ -46,7 +46,7 @@
         </button>
         <button class="home-action {{reduceMotion ? 'home-action-quiet' : ''}}" bindtap="openRandom" hover-class="home-action-pressed" hover-start-time="0" hover-stay-time="100" disabled="{{randomLoading}}">
           <image class="home-action-icon" src="/assets/home/random.png" mode="aspectFit" aria-hidden="true"/>
-          <text>{{randomLoading ? '正在抽选…' : '随机猫猫'}}</text>
+          <text>{{randomLoading ? '正在传送…' : '随机传送'}}</text>
         </button>
       </view>
 
