@@ -16,12 +16,13 @@ dc exec -T api dotnet Api.dll probe
 dc logs api
 ```
 
-> 下述 sh 指令里若提示未找到 `dc` ，请在项目根目录执行 
+> 下述 sh 指令里若提示未找到 `dc` ，请在项目根目录执行
+>
 > ```sh
 > dc() { docker compose -p campuscat-school --env-file deploy/.env -f deploy/compose.yaml -f deploy/release.yaml "$@"; }
 > ```
+>
 > 再重新执行目标指令。
-
 
 API 启动时应用数据库迁移。数据库没有管理员账号时，API 初始化 `admin`，并在日志中输出一次 12 位随机密码。已有任何管理员账号时沿用现有账号和密码。请限制 API 日志的读取权限，并及时修改密码。
 
@@ -39,7 +40,9 @@ dc exec -T api dotnet Api.dll init-admin
 
 ## 微信小程序与日常编辑
 
-小程序从同一标签的源码构建。使用仓库规定的 Node.js 和 npm 版本运行 `npm ci --ignore-scripts`，再以学校自己的 `WX_APPID` 和 `API_BASE=https://<学校域名>/api/v1` 运行 `npm run build:mini`。将 `miniprogram/dist` 导入微信开发者工具，在学校账号后台登记实际使用的 HTTPS 请求和下载域名。用 iOS 和 Android 手机启用域名校验，分别检查首页检索、组合筛选、图片放大、弱网重试、群聊分享冷启动及已下架链接，再提交平台审核。记录手机系统、微信和基础库版本。
+小程序从同一标签的源码构建。使用仓库规定的 Node.js 和 npm 版本运行 `npm ci --ignore-scripts`，再以学校自己的 `WX_APPID` 和 `API_BASE=https://<学校域名>/api/v1` 运行 `npm run build:mini`。将 `miniprogram/dist` 导入微信开发者工具，在学校账号后台登记实际使用的 HTTPS 请求和下载域名。用 iOS 和 Android 手机启用域名校验，分别检查首页检索、随机猫猫、组合筛选、图片放大、弱网重试、群聊分享冷启动及已下架链接，再提交平台审核。记录手机系统、微信和基础库版本。
+
+发布带「随机猫猫」入口的小程序前，先部署支持 `GET /api/v1/cats/random` 的 API，确认有公开档案时返回 200，空图鉴返回 204。使用局域网 HTTP 调试入口时同步更新 LAN 代理配置。此功能无需数据库迁移。
 
 编辑员先保存草稿，核对封面顺序、公开文字和校区，再确认发布。编辑已发布档案期间，访客仍读取上一公开版本。下架后旧分享链接会显示档案不可见，群聊里的旧卡片标题和缩略图可能留存。换届时先用新管理员账号完成登录和发布权限验证，再停用离任账号，交接微信主体、域名、GHCR、备份和恢复材料。已初始化的 PostgreSQL 要通过数据库角色和部署配置一起轮换密码，直接修改环境文件会使 API 和数据库凭证不一致。
 

@@ -1,1 +1,1 @@
-<cat-detail wx:if="{{loaded}}" id="archive" cat-id="{{catId}}" preview="{{preview}}" back-to-list="{{backToList}}" bind:close="home"/>
+<cat-detail wx:if="{{loaded}}" id="archive" cat-id="{{catId}}" preview="{{preview}}" initial-detail="{{initialDetail}}" back-to-list="{{backToList}}" bind:close="home"/>

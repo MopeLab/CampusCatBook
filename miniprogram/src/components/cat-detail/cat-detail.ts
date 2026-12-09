@@ -8,6 +8,7 @@ import {
   placeholderCover,
   refresh,
   request,
+  validDetail,
   validId,
   type Detail,
 } from "../../api";
@@ -33,6 +34,7 @@ Component({
   properties: {
     catId: String,
     preview: { type: null, value: null as CatPreview | null },
+    initialDetail: { type: null, value: null as Detail | null },
     backToList: Boolean,
     edgeBack: Boolean,
     flightStyle: String,
@@ -61,13 +63,19 @@ Component({
   },
   lifetimes: {
     attached() {
-      const { preview } = this.data;
+      const { preview, initialDetail, catId } = this.data;
       this.setData({
         ...navigationMetrics(),
         thumbnail: preview?.src || "",
       });
-      this.labels();
-      this.load();
+      if (validDetail(initialDetail) && initialDetail.id === catId) {
+        activeLoads.set(this, {});
+        this.showDetail(initialDetail);
+        this.config();
+      } else {
+        this.labels();
+        this.load();
+      }
     },
     detached() {
       this.cancelLoad();
@@ -200,42 +208,8 @@ Component({
             return;
           }
           const cat = r.data;
-          if (r.status !== 200 || !cat || !Array.isArray(cat.photoIds) ||
-            (cat.coverId !== null && !validId(cat.coverId))) throw Error();
-          const coverId = photoCoverId(cat.coverId);
-          const hasPhotos = coverId !== null;
-          if (hasPhotos && cat.photoIds[0] !== coverId) throw Error();
-          const slide = hasPhotos
-            ? Math.min(this.data.slide, cat.photoIds.length - 1)
-            : 0;
-          const photos = hasPhotos
-            ? cat.photoIds.map((id, i) => {
-                const src = cat.photoUrls?.[i] || image(id);
-                const previous = this.data.photos.find(
-                  (p) => p.id === id && p.src === src,
-                );
-                return {
-                  id,
-                  src,
-                  requested: i === slide || previous?.requested === true,
-                  loaded: previous?.loaded === true,
-                  failed: previous?.failed === true,
-                };
-              })
-            : [];
-          const { preview, thumbnail } = this.data;
-          const sameCover = preview && photoCoverId(preview.coverId) === coverId &&
-            (hasPhotos || preview.coatColor === cat.coatColor);
-          this.setData({
-            cat,
-            slide,
-            photos,
-            aliases: cat.aliases.join("、"),
-            thumbnail: sameCover ? thumbnail : "",
-            cover: hasPhotos ? "" : placeholderCover(cat.coatColor),
-            state: "ready",
-          });
-          this.labels();
+          if (r.status !== 200 || !validDetail(cat) || cat.id !== catId) throw Error();
+          this.showDetail(cat);
         })
         .catch(() => {
           if (activeLoads.get(this) === current)
@@ -244,6 +218,39 @@ Component({
         .finally(() => {
           current.abort = undefined;
         });
+    },
+    showDetail(cat: Detail) {
+      const coverId = photoCoverId(cat.coverId);
+      const hasPhotos = coverId !== null;
+      const slide = hasPhotos ? Math.min(this.data.slide, cat.photoIds.length - 1) : 0;
+      const photos = hasPhotos
+        ? cat.photoIds.map((id, i) => {
+            const src = cat.photoUrls?.[i] || image(id);
+            const previous = this.data.photos.find(
+              (p) => p.id === id && p.src === src,
+            );
+            return {
+              id,
+              src,
+              requested: i === slide || previous?.requested === true,
+              loaded: previous?.loaded === true,
+              failed: previous?.failed === true,
+            };
+          })
+        : [];
+      const { preview, thumbnail } = this.data;
+      const sameCover = preview && photoCoverId(preview.coverId) === coverId &&
+        (hasPhotos || preview.coatColor === cat.coatColor);
+      this.setData({
+        cat,
+        slide,
+        photos,
+        aliases: cat.aliases.join("、"),
+        thumbnail: sameCover ? thumbnail : "",
+        cover: hasPhotos ? "" : placeholderCover(cat.coatColor),
+        state: "ready",
+      });
+      this.labels();
     },
     hideArchive() {
       this.setData({

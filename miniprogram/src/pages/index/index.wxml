@@ -39,6 +39,17 @@
         <view class="almanac-note">*仅供娱乐喵</view>
       </view>
 
+      <view class="home-actions">
+        <button class="home-action {{reduceMotion ? 'home-action-quiet' : ''}}" bindtap="openCategories" hover-class="home-action-pressed" hover-start-time="0" hover-stay-time="100">
+          <image class="home-action-icon" src="/assets/home/categories.png" mode="aspectFit" aria-hidden="true"/>
+          <text>分类找猫</text>
+        </button>
+        <button class="home-action home-action-random {{reduceMotion ? 'home-action-quiet' : ''}}" bindtap="openRandom" hover-class="home-action-pressed" hover-start-time="0" hover-stay-time="100" disabled="{{randomLoading}}">
+          <image class="home-action-icon" src="/assets/home/random.png" mode="aspectFit" aria-hidden="true"/>
+          <text>{{randomLoading ? '正在抽选…' : '随机猫猫'}}</text>
+        </button>
+      </view>
+
       <view class="daily-feature">
         <view class="subheading" aria-role="heading">今日猫猫</view>
         <view wx:if="{{featured}}" class="featured-card" bindtap="openFeatured" hover-class="is-pressed" aria-role="button" aria-label="查看{{featured.name}}的档案">

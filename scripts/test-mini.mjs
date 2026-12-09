@@ -73,6 +73,7 @@ await import("../miniprogram/dist/components/cat-detail/cat-detail.js");
 const ok = (r, data, statusCode = 200) =>
   r.success({ statusCode, data, header: { ETag: '"1"' } });
 const { openCatDetail } = await import("../miniprogram/dist/cat-route.js");
+const detailPage = page;
 let navigation;
 wx.navigateTo = (options) => {
   navigation = options;
@@ -515,8 +516,64 @@ ok(requests.shift(), {
 await featuredWithoutPhoto;
 assert.equal(page.data.featured.src, "/assets/covers/orange.jpg");
 assert.equal(requests.length, 0);
+
+page.openCategories();
+assert.equal(tabSwitches.at(-1).url, "/pages/categories/categories");
+assert.equal(takeCatalogSearchFocus(), false);
+const notices = [];
+wx.showToast = ({ title }) => notices.push(title);
+navigation = undefined;
+const slowDraw = page.openRandom();
+await page.openRandom();
+assert.equal(page.data.randomLoading, true);
+assert.equal(requests.length, 1);
+assert.match(requests[0].url, /\/cats\/random$/);
+requests.shift().fail({ errMsg: "request:fail timeout" });
+await slowDraw;
+assert.equal(page.data.randomLoading, false);
+assert.equal(notices.at(-1), "抽选失败，请再试一次");
+assert.equal(navigation, undefined);
+
+const emptyDraw = page.openRandom();
+ok(requests.shift(), null, 204);
+await emptyDraw;
+assert.equal(notices.at(-1), "还没有公开档案");
+assert.equal(navigation, undefined);
+
+const abandonedDraw = page.openRandom();
+const abandonedRequest = requests.shift();
+page.onHide();
+assert(abandonedRequest.aborted);
+ok(abandonedRequest, f.details[0]);
+await abandonedDraw;
+assert.equal(notices.length, 2);
+assert.equal(navigation, undefined);
+
+const drawn = page.openRandom();
+ok(requests.shift(), f.details[0]);
+await drawn;
+assert.equal(page.data.randomLoading, false);
 page.onUnload();
-console.log("小黄历日期和农历换日、跨页每日抽选、首页档案入口检查通过");
+page = detailPage;
+page.onLoad(
+  Object.fromEntries(
+    new URL(navigation.url, "https://example.test").searchParams,
+  ),
+);
+mountDetail(page.data);
+page.onShow();
+assert.equal(page.data.state, "ready");
+assert.equal(page.data.cat.id, f.details[0].id);
+assert(page.data.photos[0].requested);
+assert(!page.data.photos[1].requested);
+assert.equal(page.share().path, "/pages/cat/detail?id=" + f.details[0].id);
+assert.equal(requests.length, 1);
+assert.match(requests[0].url, /\/config$/);
+requests.shift().fail({ errMsg: "request:fail timeout" });
+await tick();
+assert.equal(page.data.state, "ready");
+page.onUnload();
+console.log("小黄历、首页分类入口、随机抽选及单次请求打开详情检查通过");
 
 const require = createRequire(import.meta.url);
 const categoryPath = "../miniprogram/dist/pages/categories/categories.js";

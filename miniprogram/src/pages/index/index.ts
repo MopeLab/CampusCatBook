@@ -8,12 +8,15 @@ import {
   navigationMetrics,
   photoCoverId,
   refresh,
+  request,
   school,
+  validDetail,
   type CatCard,
+  type Detail,
 } from "../../api";
 import { dailyCat, today } from "../../daily";
 import { openCatalogSearch } from "../../catalog-search";
-import { reduceMotion } from "../../cat-route";
+import { openCatDetail, reduceMotion } from "../../cat-route";
 import {
   archiveData,
   archiveMethods,
@@ -34,6 +37,7 @@ Page({
     calendar: today(),
     featured: null as Featured | null,
     reduceMotion: false,
+    randomLoading: false,
     state: "loading",
   },
   sequence: 0,
@@ -41,6 +45,7 @@ Page({
   logoRequest: "",
   alive: true,
   retried: false,
+  randomRequest: undefined as ReturnType<typeof request<Detail>> | undefined,
   ...archiveMethods,
   onLoad() {
     this.setData(navigationMetrics());
@@ -57,6 +62,7 @@ Page({
     this.updateToday();
   },
   onHide() {
+    this.cancelRandom();
     suspendArchive(this);
     clearTimeout(this.midnight);
   },
@@ -64,6 +70,7 @@ Page({
     this.dismissArchive();
   },
   onUnload() {
+    this.cancelRandom();
     suspendArchive(this);
     this.alive = false;
     clearTimeout(this.midnight);
@@ -159,10 +166,54 @@ Page({
   },
   openFeatured() {
     const cat = this.data.featured;
-    if (cat) void this.openArchive(cat);
+    if (cat) {
+      this.cancelRandom();
+      void this.openArchive(cat);
+    }
   },
   openSearch() {
+    this.cancelRandom();
     openCatalogSearch();
+  },
+  openCategories() {
+    this.cancelRandom();
+    wx.switchTab({
+      url: "/pages/categories/categories",
+      fail: () => wx.showToast({ title: "暂时无法打开分类", icon: "none" }),
+    });
+  },
+  async openRandom() {
+    if (this.randomRequest || this.data.archive) return;
+    const pending = request<Detail>("/cats/random");
+    this.randomRequest = pending;
+    this.setData({ randomLoading: true });
+    try {
+      const { status, data } = await pending.response;
+      if (this.randomRequest !== pending) return;
+      if (status === 204) {
+        wx.showToast({ title: "还没有公开档案", icon: "none" });
+        return;
+      }
+      if (status !== 200 || !validDetail(data)) throw Error();
+      openCatDetail(data, () =>
+        wx.showToast({ title: "暂时无法打开档案，请重试", icon: "none" }),
+      );
+    } catch {
+      if (this.randomRequest === pending)
+        wx.showToast({ title: "抽选失败，请再试一次", icon: "none" });
+    } finally {
+      if (this.randomRequest === pending) {
+        this.randomRequest = undefined;
+        this.setData({ randomLoading: false });
+      }
+    }
+  },
+  cancelRandom() {
+    const pending = this.randomRequest;
+    if (!pending) return;
+    this.randomRequest = undefined;
+    pending.abort();
+    this.setData({ randomLoading: false });
   },
   onShareAppMessage() {
     return shareArchive(this, "/pages/index/index");

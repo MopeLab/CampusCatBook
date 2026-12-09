@@ -39,6 +39,8 @@ for (const path of [
   "app.wxss",
   "archive-transition.wxml",
   "assets/coats/unknown.png",
+  "assets/home/categories.png",
+  "assets/home/random.png",
   ...assetFolders.flatMap((folder) =>
     readdirSync(source + folder)
       .filter((name) => /\.(jpg|png)$/.test(name))

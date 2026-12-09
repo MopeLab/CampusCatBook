@@ -1,17 +1,21 @@
-import { takeCatPreview } from "../../cat-route";
+import type { Detail } from "../../api";
+import { takeCatEntry, type CatPreview } from "../../cat-route";
 
 Page({
   data: {
     catId: "",
-    preview: null as ReturnType<typeof takeCatPreview> | null,
+    preview: null as CatPreview | null,
+    initialDetail: null as Detail | null,
     backToList: false,
     loaded: false,
   },
   onLoad(options) {
     const catId = options.id || "";
+    const entry = takeCatEntry(catId, options.entry);
     this.setData({
       catId,
-      preview: takeCatPreview(catId, options.preview) || null,
+      preview: entry && "preview" in entry ? entry.preview : null,
+      initialDetail: entry && "detail" in entry ? entry.detail : null,
       backToList: getCurrentPages().length > 1,
       loaded: true,
     });

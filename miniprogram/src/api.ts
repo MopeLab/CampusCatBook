@@ -19,6 +19,12 @@ const coverCoats = new Set<components["schemas"]["CoatCode"]>([
   "orange", "tabby", "calico", "black", "black-white", "white", "gray", "colorpoint", "other", "unknown",
 ]);
 export const photoCoverId = (id: CatCard["coverId"]) => id === legacyCoverId ? null : id;
+export function validDetail(cat: Detail | null | undefined): cat is Detail {
+  if (!cat || !validId(cat.id) || !Array.isArray(cat.aliases) ||
+    !Array.isArray(cat.photoIds)) return false;
+  const coverId = photoCoverId(cat.coverId);
+  return coverId === null || (validId(coverId) && cat.photoIds[0] === coverId);
+}
 export const placeholderCover = (coat: CatCard["coatColor"]) =>
   "/assets/covers/" + (coverCoats.has(coat) ? coat : "unknown") + ".jpg";
 export const lanCovers = base.startsWith("http://");
