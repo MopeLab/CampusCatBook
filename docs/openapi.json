@@ -63,6 +63,32 @@
         }
       }
     },
+    "/admin/cats/temperaments": {
+      "get": {
+        "summary": "读取性格快捷填充选项",
+        "description": "管理员或编辑员登录后可读。返回本校曾成功保存到档案草稿的非空性格，去首尾空白后去重。初始为空数组。",
+        "responses": {
+          "200": {
+            "description": "本校的性格选项",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "未登录" },
+          "403": { "description": "无后台权限" }
+        }
+      }
+    },
     "/admin/school-cards": {
       "get": {
         "description": "管理员或编辑员读取首页注意事项和关于卡片。",
@@ -822,6 +848,12 @@
           "statusDate": { "type": "string", "format": "date" },
           "statusNote": { "type": "string", "minLength": 1, "maxLength": 200 },
           "neuterStatus": { "$ref": "#/components/schemas/CatNeuterStatus" },
+          "temperament": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "性格。未填写时省略。"
+          },
           "location": {
             "type": "string",
             "minLength": 1,
@@ -899,6 +931,11 @@
           "neuterStatus": {
             "$ref": "#/components/schemas/CatNeuterStatus",
             "default": "unknown"
+          },
+          "temperament": {
+            "type": ["string", "null"],
+            "maxLength": 200,
+            "description": "性格。空白、null 或省略时清除。成功保存的非空值加入本校快捷选项。"
           },
           "location": {
             "type": ["string", "null"],

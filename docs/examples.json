@@ -127,7 +127,8 @@
       "firstPublishedAt": "2026-12-01T08:00:00Z",
       "publishedAt": "2026-12-01T08:00:00Z",
       "lifeStatus": "healthy",
-      "neuterStatus": "neutered"
+      "neuterStatus": "neutered",
+      "temperament": "亲人不可抱"
     },
     {
       "id": "00000000-0000-4000-8000-000000000011",
@@ -146,8 +147,8 @@
       "statusDate": "2026-11-20",
       "customFields": [
         {
-          "label": "性格",
-          "value": "喜欢晒太阳"
+          "label": "体重",
+          "value": "5 kg"
         }
       ]
     }
@@ -169,6 +170,7 @@
       "statusDate": null,
       "statusNote": null,
       "neuterStatus": "unknown",
+      "temperament": null,
       "customFields": []
     }
   },

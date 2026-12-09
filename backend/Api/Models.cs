@@ -17,6 +17,7 @@ public sealed record Campus(Guid Id, string Name, string SearchName, bool Enable
 public sealed record Coat(string Code, string Label, int Position, string Guide);
 public sealed record Asset(Guid Id, Guid Author, DateTime CreatedAt, string Purpose, int Width, int Height, long Bytes);
 public sealed record Audit(Guid Id, Guid ObjectId, Guid Actor, string Action, long Version, DateTime Time);
+public sealed record TemperamentOption(string Value);
 
 public sealed class Cat
 {
@@ -43,6 +44,7 @@ public sealed class Revision
     public string Bio { get; set; } = "";
     public string? Location { get; set; }
     public string NeuterStatus { get; set; } = CatNeuterStatus.Unknown;
+    public string? Temperament { get; set; }
     public string LifeStatus { get; set; } = CatLifeStatus.Healthy;
     public DateOnly? StatusDate { get; set; }
     public string? StatusNote { get; set; }
@@ -61,6 +63,7 @@ public sealed partial class Store
     public DbSet<Campus> Campuses => Set<Campus>();
     public DbSet<Coat> Coats => Set<Coat>();
     public DbSet<Asset> Assets => Set<Asset>();
+    public DbSet<TemperamentOption> TemperamentOptions => Set<TemperamentOption>();
 
     protected override void OnModelCreating(ModelBuilder m)
     {
@@ -96,6 +99,8 @@ public sealed partial class Store
             new Coat("other", "其他", 8, "能看清花色，但不符合前面的类型，例如少见的纯巧克力棕。"),
             new Coat("unknown", "未知", 9, "照片或观察信息不足，暂时无法判断。"));
         m.Entity<Audit>().HasIndex(a => new { a.ObjectId, a.Version }).IsUnique();
+        m.Entity<TemperamentOption>().HasKey(option => option.Value);
+        m.Entity<TemperamentOption>().Property(option => option.Value).HasMaxLength(200);
         m.Entity<Cat>().Property(c => c.Id).ValueGeneratedNever();
         m.Entity<Cat>().Property(c => c.Version).IsConcurrencyToken();
         m.Entity<Cat>().HasIndex(c => new { c.FirstPublishedAt, c.Id });
@@ -107,6 +112,7 @@ public sealed partial class Store
         revision.Property(r => r.LifeStatus).HasMaxLength(12).HasDefaultValue(CatLifeStatus.Healthy);
         revision.Property(r => r.Location).HasMaxLength(200);
         revision.Property(r => r.NeuterStatus).HasMaxLength(10).HasDefaultValue(CatNeuterStatus.Unknown);
+        revision.Property(r => r.Temperament).HasMaxLength(200);
         revision.ToTable(t => t.HasCheckConstraint("valid_neuter_status", CatNeuterStatus.CheckConstraint));
         revision.Property(r => r.StatusNote).HasMaxLength(200);
         revision.Property(r => r.CustomFieldsJson).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb");

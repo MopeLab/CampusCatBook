@@ -56,6 +56,11 @@ const busy = ref(false),
   preview = ref<HTMLDialogElement>(),
   baseline = ref("");
 const aliases = ref("");
+const temperamentInput = ref<HTMLInputElement>();
+const temperamentPicker = ref<HTMLDetailsElement>();
+const temperamentOptions = ref<string[]>([]);
+const loadingTemperaments = ref(false);
+const temperamentError = ref(false);
 const snapshot = () => JSON.stringify([form.value, aliases.value]);
 const dirty = computed(() => !!form.value && snapshot() !== baseline.value);
 const lifeStatus = computed(
@@ -98,6 +103,7 @@ async function run(task: () => Promise<void>) {
 }
 function show(c: Cat) {
   conflict.value = false;
+  if (temperamentPicker.value) temperamentPicker.value.open = false;
   cat.value = c;
   const d = c.draft ?? c.published!;
   form.value = {
@@ -109,6 +115,7 @@ function show(c: Cat) {
     bio: d.bio,
     location: d.location ?? "",
     neuterStatus: d.neuterStatus ?? "unknown",
+    temperament: d.temperament ?? "",
     photoIds: d.photoIds.filter((id) => id !== defaultCoverId),
     lifeStatus: d.lifeStatus ?? "healthy",
     statusDate: d.statusDate ?? "",
@@ -118,6 +125,23 @@ function show(c: Cat) {
   aliases.value = d.aliases.join("\n");
   baseline.value = snapshot();
   history.replaceState(null, "", "?id=" + c.id);
+}
+async function loadTemperaments() {
+  if (!temperamentPicker.value?.open || loadingTemperaments.value) return;
+  temperamentError.value = false;
+  loadingTemperaments.value = true;
+  try {
+    temperamentOptions.value = await request<string[]>(base + "/temperaments");
+  } catch {
+    temperamentError.value = true;
+  } finally {
+    loadingTemperaments.value = false;
+  }
+}
+function pickTemperament(value: string) {
+  form.value!.temperament = value;
+  temperamentPicker.value!.open = false;
+  temperamentInput.value?.focus();
 }
 function clearStatusDetails() {
   if (!form.value) return;
@@ -407,6 +431,20 @@ function change(action: "draft" | "publish" | "unpublish") {
               </option>
             </select>
           </label>
+          <div class="temperament-field">
+            <label>性格（选填）<input ref="temperamentInput" v-model="form.temperament" maxlength="200" /></label>
+            <details ref="temperamentPicker" @toggle="loadTemperaments">
+              <summary>快捷填充</summary>
+              <small v-if="loadingTemperaments" aria-live="polite">正在读取性格选项…</small>
+              <button v-else-if="temperamentError" type="button" @click="loadTemperaments">重试读取性格选项</button>
+              <small v-else-if="!temperamentOptions.length">保存填写过性格的草稿后，这里会出现快捷选项。</small>
+              <ul v-else class="temperament-options" aria-label="性格快捷选项">
+                <li v-for="option in temperamentOptions" :key="option">
+                  <button type="button" @click="pickTemperament(option)">{{ option }}</button>
+                </li>
+              </ul>
+            </details>
+          </div>
           <label
             >简介<textarea
               rows="4"
@@ -491,6 +529,7 @@ function change(action: "draft" | "publish" | "unpublish") {
           <p>{{ form.marks }}</p>
           <p v-if="form.location">出没地点　{{ form.location }}</p>
           <p>绝育情况　{{ neuterStatuses[form.neuterStatus] }}</p>
+          <p v-if="form.temperament">性格　{{ form.temperament }}</p>
           <p>{{ form.bio }}</p>
           <template v-for="field in form.customFields" :key="field.label">
             <p v-if="field.value">
@@ -598,6 +637,31 @@ textarea {
 .custom-fields {
   display: grid;
   gap: 12px;
+}
+.temperament-field {
+  display: grid;
+  gap: 8px;
+}
+.temperament-field summary {
+  width: fit-content;
+  min-height: 32px;
+  cursor: pointer;
+  color: var(--accent-strong);
+}
+.temperament-options {
+  display: grid;
+  gap: 6px;
+  max-height: 220px;
+  overflow: auto;
+  padding: 4px;
+  margin: 0;
+  list-style: none;
+}
+.temperament-options button {
+  width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: left;
 }
 .custom-field {
   display: grid;

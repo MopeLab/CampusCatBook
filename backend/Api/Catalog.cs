@@ -9,6 +9,7 @@ public record Draft(string Name, Guid? CampusId, string? CoatColor, string[] Ali
 {
     public string? Location { get; init; }
     public string NeuterStatus { get; init; } = CatNeuterStatus.Unknown;
+    public string? Temperament { get; init; }
     public string LifeStatus { get; init; } = CatLifeStatus.Healthy;
     public DateOnly? StatusDate { get; init; }
     public string? StatusNote { get; init; }
@@ -20,6 +21,8 @@ public record Detail(Guid Id, string Name, Guid CampusId, string CoatColor, Guid
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Location { get; init; }
     public string NeuterStatus { get; init; } = CatNeuterStatus.Unknown;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Temperament { get; init; }
     public string LifeStatus { get; init; } = CatLifeStatus.Healthy;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public DateOnly? StatusDate { get; init; }
@@ -52,8 +55,8 @@ public static partial class Catalog
     static CustomField[] Fields(Revision r) => JsonSerializer.Deserialize<CustomField[]>(r.CustomFieldsJson)!;
     static Draft Editable(Revision r) => new(r.Name, r.CampusId, r.CoatColor, r.Aliases, Photos(r), r.Marks, r.Bio)
     {
-        Location = r.Location, NeuterStatus = r.NeuterStatus, LifeStatus = r.LifeStatus, StatusDate = r.StatusDate, StatusNote = r.StatusNote,
-        CustomFields = Fields(r)
+        Location = r.Location, NeuterStatus = r.NeuterStatus, Temperament = r.Temperament,
+        LifeStatus = r.LifeStatus, StatusDate = r.StatusDate, StatusNote = r.StatusNote, CustomFields = Fields(r)
     };
     static Detail Published(Cat cat, Revision r, bool includeEmptyFields = false)
     {
@@ -63,8 +66,8 @@ public static partial class Catalog
         return new(cat.Id, r.Name, r.CampusId!.Value, r.CoatColor!, photos.Length > 0 ? photos[0] : null, r.Aliases, photos, r.Marks, r.Bio,
             cat.FirstPublishedAt!.Value, r.PublishedAt!.Value)
         {
-            Location = r.Location, NeuterStatus = r.NeuterStatus, LifeStatus = r.LifeStatus, StatusDate = r.StatusDate, StatusNote = r.StatusNote,
-            CustomFields = fields.Length == 0 ? null : fields
+            Location = r.Location, NeuterStatus = r.NeuterStatus, Temperament = r.Temperament,
+            LifeStatus = r.LifeStatus, StatusDate = r.StatusDate, StatusNote = r.StatusNote, CustomFields = fields.Length == 0 ? null : fields
         };
     }
     static AdminCat View(Cat cat)
@@ -117,6 +120,8 @@ public static partial class Catalog
                 hasMore = cats.Count > 20
             };
         });
+        admin.MapGet("/cats/temperaments", (Store db, CancellationToken ct) => db.TemperamentOptions
+            .OrderBy(option => option.Value).Select(option => option.Value).ToArrayAsync(ct));
         admin.MapGet("/cats/{id}", async (Store db, Guid id, HttpContext ctx) =>
             await Current(db).AsNoTracking().SingleOrDefaultAsync(c => c.Id == id) is Cat cat ?
                 Results.Ok(View(cat)) : Auth.Error(ctx, 404));
@@ -173,6 +178,7 @@ public static partial class Catalog
         if (!TextOk(d.Marks, 200)) return Bad("marks", "辨认特征需为 200 字以内的纯文本");
         if (!TextOk(d.Location ?? "", 200)) return Bad("location", "出没地点需为 200 字以内的纯文本");
         if (!CatNeuterStatus.IsValid(d.NeuterStatus)) return Bad("neuterStatus", "请选择已绝育、未绝育或未知");
+        if (!TextOk(d.Temperament ?? "", 200)) return Bad("temperament", "性格需为 200 字以内的纯文本");
         if (!CatLifeStatus.IsValid(d.LifeStatus)) return Bad("lifeStatus", "猫咪状态无效");
         if (!TextOk(d.StatusNote ?? "", 200)) return Bad("statusNote", "状态补充说明需为 200 字以内的纯文本");
         if (d.CustomFields == null || d.CustomFields.Length > 12 ||
@@ -206,6 +212,7 @@ public static partial class Catalog
             Bio = d.Bio,
             Location = string.IsNullOrWhiteSpace(d.Location) ? null : d.Location.Trim(),
             NeuterStatus = d.NeuterStatus,
+            Temperament = string.IsNullOrWhiteSpace(d.Temperament) ? null : d.Temperament.Trim(),
             LifeStatus = d.LifeStatus,
             StatusDate = d.LifeStatus == CatLifeStatus.Healthy ? null : d.StatusDate,
             StatusNote = d.LifeStatus == CatLifeStatus.Healthy || string.IsNullOrWhiteSpace(d.StatusNote) ? null : d.StatusNote.Trim(),
@@ -227,7 +234,12 @@ public static partial class Catalog
             db.Remove(old);
             await db.SaveChangesAsync();
         }
-        cat.Revisions.Add(Copy(d!, Actor(ctx)));
+        var draft = Copy(d!, Actor(ctx));
+        cat.Revisions.Add(draft);
+        if (draft.Temperament is string temperament)
+            await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO "TemperamentOptions" ("Value") VALUES ({temperament}) ON CONFLICT ("Value") DO NOTHING
+                """, ctx.RequestAborted);
         return null;
     }
 }

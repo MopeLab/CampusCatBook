@@ -108,6 +108,13 @@ async function configureCards(page, origin, schoolLogo) {
   await page.getByLabel("密码").fill("EastCat8");
   await button("登录").click();
   await expect(button("新建档案")).toBeEnabled();
+  await button("新建档案").click();
+  const temperament = page.getByLabel("性格（选填）");
+  await expect(temperament).toHaveValue("");
+  await page.locator("summary").filter({ hasText: "快捷填充" }).click();
+  await button("亲人不可抱").click();
+  await expect(temperament).toHaveValue("亲人不可抱");
+  await temperament.fill("");
   const [response] = await Promise.all([
     page.waitForResponse(
       (r) => r.url() === origin + "/api/v1/admin/school-cards",
@@ -248,6 +255,11 @@ export async function isolation({
       (await other.request.get(second + "/api/v1/cats/" + id)).status(),
       404,
     );
+    const secondOptions = await other.request.get(
+      second + "/api/v1/admin/cats/temperaments",
+    );
+    assert.equal(secondOptions.status(), 200);
+    assert.deepEqual(await secondOptions.json(), []);
     const first = await (
       await page.request.get(origin + "/api/v1/config")
     ).json();

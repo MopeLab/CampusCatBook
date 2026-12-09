@@ -45,6 +45,7 @@
             <view wx:if="{{cat.marks}}" class="section">辨认特征<text class="detail-section-text">{{cat.marks}}</text></view>
             <view wx:if="{{cat.location}}" class="section detail-location">出没地点<text class="detail-section-text">{{cat.location}}</text></view>
             <view class="section detail-neuter-status">绝育情况<text class="detail-section-text">{{neuterStatusLabel}}</text></view>
+            <view wx:if="{{cat.temperament}}" class="section detail-temperament">性格<text class="detail-section-text">{{cat.temperament}}</text></view>
             <view wx:if="{{cat.bio}}" class="section">简介<text class="detail-section-text">{{cat.bio}}</text></view>
             <view wx:for="{{cat.customFields}}" wx:key="label" class="section detail-custom-field">{{item.label}}<text class="detail-section-text">{{item.value}}</text></view>
             <view class="detail-actions">

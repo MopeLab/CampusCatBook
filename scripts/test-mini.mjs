@@ -138,6 +138,7 @@ assert.equal(page.data.state, "ready");
 assert.equal(page.data.cat.name, "团子");
 assert.equal(page.data.neuterStatusLabel, "已绝育");
 assert.equal(page.data.cat.location, "图书馆南侧");
+assert.equal(page.data.cat.temperament, "亲人不可抱");
 assert(page.data.photos[0].requested);
 assert(!page.data.photos[1].requested);
 page.changePhoto({ detail: { current: 1 } });
@@ -202,12 +203,13 @@ await tick();
 assert.equal(page.data.lifeStatusLabel, "送养");
 assert.equal(page.data.neuterStatusLabel, "未知");
 assert.equal(page.data.cat.location, undefined);
+assert.equal(page.data.cat.temperament, undefined);
 assert.equal(page.data.lifeStatusIcon, lifeStatuses.adopted.icon);
 assert.equal(page.data.statusDateLabel, "送养日期");
 assert.equal(page.data.cat.statusDate, "2026-11-20");
 assert.equal(page.data.cat.statusNote, undefined);
 assert.deepEqual(page.data.cat.customFields, [
-  { label: "性格", value: "喜欢晒太阳" },
+  { label: "体重", value: "5 kg" },
 ]);
 page.onUnload();
 console.log("详情并行加载、缓存、迟到响应和不可见状态检查通过");

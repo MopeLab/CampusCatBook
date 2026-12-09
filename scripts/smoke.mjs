@@ -98,9 +98,17 @@ try {
   await expect(input("猫咪当前状态")).toHaveValue("healthy");
   await input("猫咪当前状态").selectOption("adopted");
   await input("送养日期").fill("2026-12-01");
+  await input("出没地点").fill("图书馆南侧");
+  await expect(input("绝育情况")).toHaveValue("unknown");
+  await input("绝育情况").selectOption("neutered");
+  await page.locator("summary").filter({ hasText: "快捷填充" }).click();
+  await expect(
+    page.getByText("这里会出现快捷选项", { exact: false }),
+  ).toBeVisible();
+  await input("性格（选填）").fill("亲人不可抱");
   await button("添加字段").click();
-  await input("字段名称").first().fill("性格");
-  await input("内容").first().fill("喜欢晒太阳");
+  await input("字段名称").first().fill("体重");
+  await input("内容").first().fill("5 kg");
   await button("添加字段").click();
   await input("字段名称").last().fill("生日");
   const png = await page.evaluate(() => {
@@ -143,13 +151,19 @@ try {
   await expect(input("主名")).toHaveValue("团子");
   await expect(input("猫咪当前状态")).toHaveValue("adopted");
   await expect(input("送养日期")).toHaveValue("2026-12-01");
+  await expect(input("出没地点")).toHaveValue("图书馆南侧");
+  await expect(input("绝育情况")).toHaveValue("neutered");
+  await expect(input("性格（选填）")).toHaveValue("亲人不可抱");
   await expect(input("字段名称").last()).toHaveValue("生日");
   await expect
     .poll(() => thumbs.first().evaluate((img) => img.naturalWidth))
     .toBeGreaterThan(0);
   await button("预览发布").click();
   await expect(page.getByRole("dialog")).toContainText("小团、团团");
-  await expect(page.getByRole("dialog")).toContainText("喜欢晒太阳");
+  await expect(page.getByRole("dialog")).toContainText("5 kg");
+  await expect(page.getByRole("dialog")).toContainText("图书馆南侧");
+  await expect(page.getByRole("dialog")).toContainText("已绝育");
+  await expect(page.getByRole("dialog")).toContainText("亲人不可抱");
   await expect(page.getByRole("dialog")).not.toContainText("生日");
   await expect(page.getByRole("dialog")).not.toContainText("送养说明");
   await button("确认发布").click();
@@ -162,9 +176,10 @@ try {
   assert.equal(detail.lifeStatus, "adopted");
   assert.equal(detail.statusDate, "2026-12-01");
   assert.equal(detail.statusNote, undefined);
-  assert.deepEqual(detail.customFields, [
-    { label: "性格", value: "喜欢晒太阳" },
-  ]);
+  assert.equal(detail.location, "图书馆南侧");
+  assert.equal(detail.neuterStatus, "neutered");
+  assert.equal(detail.temperament, "亲人不可抱");
+  assert.deepEqual(detail.customFields, [{ label: "体重", value: "5 kg" }]);
   const graduated = JSON.parse(
     (await read(origin + "/api/v1/cats?statusGroup=graduated")).body,
   );
@@ -226,6 +241,9 @@ try {
   openArchive(id);
   await expect.poll(() => archive.data.campus).toBe("主校区");
   assert.equal(archive.data.cat.name, "团子");
+  assert.equal(archive.data.cat.location, "图书馆南侧");
+  assert.equal(archive.data.neuterStatusLabel, "已绝育");
+  assert.equal(archive.data.cat.temperament, "亲人不可抱");
   const shared = mini.onShareAppMessage();
   const [coverPhoto] = archive.data.photos;
   assert.equal(coverPhoto.id, detail.coverId);

@@ -546,6 +546,10 @@ namespace Api.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("Temperament")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CampusId");
@@ -682,6 +686,17 @@ namespace Api.Migrations
                             UseSchoolLogoOnAbout = true,
                             Version = 1L
                         });
+                });
+
+            modelBuilder.Entity("TemperamentOption", b =>
+                {
+                    b.Property<string>("Value")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Value");
+
+                    b.ToTable("TemperamentOptions");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
