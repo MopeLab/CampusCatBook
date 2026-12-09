@@ -7,6 +7,8 @@ public static class Media
     static readonly Guid LegacyCoverId = new("00000000-0000-4000-8000-000000000000");
     static string BundledCover => Path.Combine(AppContext.BaseDirectory, "Assets", "default-cover.jpg");
     const int MaxBytes = 10 * 1024 * 1024;
+    const int LogoSize = 256;
+    const string LogoCache = "private, max-age=86400, immutable";
     static readonly SemaphoreSlim Worker = new(1);
     static readonly Dictionary<string, int> Sizes = new() { ["card"] = 480, ["share"] = 800, ["detail"] = 1800 };
     static string FileName(string size) => size + (size == "logo" ? ".png" : ".jpg");
@@ -41,19 +43,11 @@ public static class Media
     {
         var ct = ctx.RequestAborted;
         var bundled = !staff && id == LegacyCoverId && Sizes.ContainsKey(size);
-        if (size == "logo")
-        {
-            if (staff && !ctx.User.IsInRole("Admin")) return Auth.Error(ctx, 403);
-            if (!await db.Assets.AnyAsync(a => a.Id == id && a.Purpose == "logo" &&
-               (staff || db.Set<Settings>().Any(s => s.LogoId == a.Id)), ct)) return Auth.Error(ctx, 404);
-        }
-        else
-        {
-            if (!Sizes.ContainsKey(size)) return Auth.Error(ctx, 400, field: "size");
-            if (!bundled && !await db.Assets.AnyAsync(a => a.Id == id && a.Purpose == "cat" &&
-                (staff || db.Revisions.Any(r => r.Live && r.Photos.Any(p => p.AssetId == a.Id))), ct))
-                return Auth.Error(ctx, 404);
-        }
+        if (size == "logo") return await ReadLogo(id, db, images.LocalStore, ctx, staff, link);
+        if (!Sizes.ContainsKey(size)) return Auth.Error(ctx, 400, field: "size");
+        if (!bundled && !await db.Assets.AnyAsync(a => a.Id == id && a.Purpose == "cat" &&
+            (staff || db.Revisions.Any(r => r.Live && r.Photos.Any(p => p.AssetId == a.Id))), ct))
+            return Auth.Error(ctx, 404);
 
         var settings = await db.Set<Settings>().AsNoTracking().SingleAsync(ct);
         var cache = ImageStorage.CacheControl(settings, staff);
@@ -68,7 +62,30 @@ public static class Media
         if (provider == null) return Auth.Error(ctx, 503, "image_provider_unavailable", "图片存储暂不可用");
         if (link)
             return Results.Ok(new { url = SignedUrl(provider, id, size, cache) ?? $"/api/v1/media/{id}/{size}" });
-        return provider.Read(id, FileName(size), size == "logo" ? "image/png" : "image/jpeg", cache, ctx);
+        return provider.Read(id, FileName(size), "image/jpeg", cache, ctx);
+    }
+
+    static async Task<IResult> ReadLogo(Guid id, Store db, IImageProvider store, HttpContext ctx, bool staff, bool link)
+    {
+        var ct = ctx.RequestAborted;
+        if (staff && !ctx.User.IsInRole("Admin")) return Auth.Error(ctx, 403);
+        if (!await db.Assets.AnyAsync(a => a.Id == id && a.Purpose == "logo" &&
+            (staff || db.Set<Settings>().Any(s => s.LogoId == a.Id)), ct)) return Auth.Error(ctx, 404);
+        if (!await LogoReady(store, id, ct)) return Auth.Error(ctx, 503);
+        if (link)
+        {
+            ctx.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(new { url = $"/api/v1/media/{id}/logo" });
+        }
+        if (!staff)
+        {
+            var tag = new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{id:N}\"");
+            ctx.Response.GetTypedHeaders().ETag = tag;
+            ctx.Response.Headers.CacheControl = LogoCache;
+            if (ctx.Request.GetTypedHeaders().IfNoneMatch?.Any(t => t.Tag == "*" || t.Compare(tag, false)) == true)
+                return Results.StatusCode(304);
+        }
+        return store.Read(id, FileName("logo"), "image/png", staff ? "no-store" : LogoCache, ctx);
     }
 
     static async Task<IResult> Upload(Store db, Storage store, ImageStorage images, HttpContext ctx)
@@ -89,10 +106,11 @@ public static class Media
             await file.CopyToAsync(buffer, ctx.RequestAborted);
             Directory.CreateDirectory(temp);
             var asset = Encode(buffer.GetBuffer(), temp, id, Catalog.Actor(ctx), purpose);
-            if (asset == null) return Auth.Error(ctx, 400, title: "请选择有效的单帧 JPEG、PNG 或 WebP 照片，最多 2400 万像素", field: "file");
+            if (asset == null) return Auth.Error(ctx, 400, title: purpose == "logo" ? "请上传已裁切为正方形的有效标识图片" :
+                "请选择有效的单帧 JPEG、PNG 或 WebP 照片，最多 2400 万像素", field: "file");
             await using var tx = await db.Database.BeginTransactionAsync(ctx.RequestAborted);
-            var settings = await ImageStorage.CurrentForWrite(db, ctx.RequestAborted);
-            var provider = images.Select(settings.ImageProvider);
+            var provider = purpose == "logo" ? images.LocalStore :
+                images.Select((await ImageStorage.CurrentForWrite(db, ctx.RequestAborted)).ImageProvider);
             if (provider == null) return Auth.Error(ctx, 503, "image_provider_unavailable", "图片存储暂不可用");
             await provider.Write(id, temp, ctx.RequestAborted);
             // Only completed uploads are registered. An uncertain commit must never remove live files.
@@ -131,6 +149,7 @@ public static class Media
             || codec.FrameCount > 1 || (codec.EncodedFormat == SKEncodedImageFormat.Png && !StaticPng(bytes))) return null;
         int w = codec.Info.Width, h = codec.Info.Height;
         if (w < 1 || h < 1 || w > 32768 || h > 32768 || (long)w * h > 24_000_000) return null;
+        if (purpose == "logo" && w != h) return null;
         using var source = new SKBitmap(w, h);
         if (codec.GetPixels(source.Info, source.GetPixels()) != SKCodecResult.Success) return null;
         using var image = SKImage.FromBitmap(source);
@@ -138,7 +157,7 @@ public static class Media
         bool swap = orientation >= 5;
         int width = swap ? h : w, height = swap ? w : h;
         long total = 0;
-        foreach (var (size, limit) in purpose == "logo" ? new Dictionary<string, int> { ["logo"] = 480 } : Sizes)
+        foreach (var (size, limit) in purpose == "logo" ? new Dictionary<string, int> { ["logo"] = LogoSize } : Sizes)
         {
             float scale = Math.Min(1f, (float)limit / Math.Max(width, height));
             int x = Math.Max(1, (int)Math.Round(width * scale)), y = Math.Max(1, (int)Math.Round(height * scale));

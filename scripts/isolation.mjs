@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, request } from "@playwright/test";
 import assert from "node:assert/strict";
 import { setDefaultCACertificates } from "node:tls";
 import { execFileSync } from "node:child_process";
@@ -38,10 +38,11 @@ async function configure(page, origin, key, color) {
   await page.getByLabel("校区名称 1").fill(key + "校区");
   const png = await page.evaluate((fill) => {
     const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 40;
+    canvas.width = 80;
+    canvas.height = 40;
     const ctx = canvas.getContext("2d");
     ctx.fillStyle = fill;
-    ctx.fillRect(0, 0, 40, 40);
+    ctx.fillRect(0, 0, 80, 40);
     return canvas.toDataURL().split(",")[1];
   }, color);
   await page.locator("input[type=file]").setInputFiles({
@@ -49,10 +50,20 @@ async function configure(page, origin, key, color) {
     mimeType: "image/png",
     buffer: Buffer.from(png, "base64"),
   });
+  const crop = page.getByRole("dialog", { name: "裁切标识" });
+  await expect(crop).toBeVisible();
+  await crop.getByRole("slider", { name: "缩放" }).press("ArrowRight");
+  const pixels = await crop.locator("canvas").evaluate((canvas) => {
+    const ctx = canvas.getContext("2d");
+    return [
+      ctx.getImageData(0, 0, 1, 1).data[3],
+      ctx.getImageData(128, 128, 1, 1).data[3],
+    ];
+  });
+  assert.deepEqual(pixels, [0, 255]);
+  await crop.getByRole("button", { name: "确认裁切并上传" }).click();
   const logo = page.getByAltText("学校标识");
-  await expect
-    .poll(() => logo.evaluate((img) => img.naturalWidth))
-    .toBeGreaterThan(0);
+  await expect.poll(() => logo.evaluate((img) => img.naturalWidth)).toBe(256);
   const path = (await logo.getAttribute("src")).replace("/admin/", "/");
   assert.equal((await page.request.get(origin + path)).status(), 404);
   await button("保存设置").click();
@@ -66,7 +77,17 @@ async function configure(page, origin, key, color) {
   assert.equal(config.campuses[0].name, key + "校区");
   assert.equal(config.theme, key === "东" ? "default" : "warm");
   assert(path.includes(config.logoId));
-  assert.equal((await page.request.get(origin + path)).status(), 200);
+  const visitor = await request.newContext();
+  try {
+    const publicLogo = await visitor.get(origin + path);
+    assert.equal(publicLogo.status(), 200);
+    assert.equal(
+      publicLogo.headers()["cache-control"],
+      "private, max-age=86400, immutable",
+    );
+  } finally {
+    await visitor.dispose();
+  }
   await button("人员账号").click();
   await page.getByLabel("新账号").fill(key === "东" ? "east" : "west");
   await page

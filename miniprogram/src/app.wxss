@@ -48,13 +48,18 @@ page {
   flex-direction: row;
 }
 
-.brand image {
-  width: 92rpx;
-  height: 92rpx;
+.brand-text {
+  flex: 1;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.school-logo {
+  width: 94rpx;
+  height: 94rpx;
   flex: none;
-  padding: 12rpx;
   background: var(--accent-soft, #f2e5d3);
-  border-radius: 26rpx;
+  border-radius: 50%;
 }
 
 .brand .title {

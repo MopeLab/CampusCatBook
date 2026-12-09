@@ -3,11 +3,11 @@
   <scroll-view id="archive-list" scroll-y type="list" class="page-scroll {{archiveLeaving ? 'archive-list-returning' : flightStyle ? 'archive-list-opening' : ''}}">
     <view class="screen">
       <view class="home-heading brand">
-        <image wx:if="{{logo}}" src="{{logo}}" mode="aspectFit"/>
-        <view>
+        <view class="brand-text">
           <view wx:if="{{schoolName}}" class="eyebrow">{{schoolName}}</view>
           <view class="title" aria-role="heading">{{name}}</view>
         </view>
+        <image wx:if="{{logo}}" class="school-logo" src="{{logo}}" mode="aspectFill" aria-hidden="true"/>
       </view>
 
       <button class="cat-search home-search {{reduceMotion ? 'home-search-quiet' : ''}}" bindtap="openSearch" hover-class="home-search-pressed" hover-start-time="0" hover-stay-time="100" aria-label="搜索猫咪名字或别名">

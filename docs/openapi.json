@@ -270,7 +270,14 @@
     },
     "/media/{id}/{size}": {
       "get": {
+        "description": "标识始终同源返回 PNG，支持 ETag 和 24 小时私有缓存。猫照可重定向到 OSS。",
         "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "schema": { "type": "string" },
+            "description": "仅用于标识。"
+          },
           {
             "name": "id",
             "in": "path",
@@ -302,6 +309,7 @@
             "description": "重定向到短时签名 OSS 链接",
             "headers": { "Location": { "schema": { "type": "string" } } }
           },
+          "304": { "description": "标识仍公开且 ETag 匹配，无响应体" },
           "default": {
             "description": "请求失败",
             "content": {
@@ -337,7 +345,7 @@
         ],
         "responses": {
           "200": {
-            "description": "OSS 签名 HTTPS 链接，或本地存储的同源路径",
+            "description": "猫照的 OSS 签名 HTTPS 链接或同源路径。标识返回同源路径。",
             "content": {
               "application/json": {
                 "schema": {

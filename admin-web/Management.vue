@@ -9,6 +9,7 @@ import {
 import { request, ApiError } from "./api";
 import { palette } from "../miniprogram/src/theme";
 import type { components } from "../generated/api";
+import LogoUpload from "./LogoUpload.vue";
 const SchoolCardEditor = defineAsyncComponent(
   () => import("./SchoolCardEditor.vue"),
 );
@@ -159,20 +160,6 @@ async function schoolCards(save = false) {
       : await request("/admin/school-cards");
   baseline.value = JSON.stringify(cards.value);
 }
-function logo(e: Event) {
-  const el = e.target as HTMLInputElement,
-    file = el.files?.[0];
-  el.value = "";
-  if (!file) return;
-  run(async () => {
-    const body = new FormData();
-    body.append("file", file);
-    body.append("purpose", "logo");
-    settings.value!.logoId = (
-      await request<{ id: string }>("/admin/media", "POST", body)
-    ).id;
-  });
-}
 async function users() {
   accounts.value = await request<Account[]>("/admin/users");
 }
@@ -286,12 +273,11 @@ onUnmounted(() => window.removeEventListener("beforeunload", guard));
           /></label>
         </div>
         <div class="row">
-          <label
-            >学校标识<input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              @change="logo"
-          /></label>
+          <LogoUpload
+            label="学校标识"
+            @uploading="busy = $event"
+            @uploaded="settings.logoId = $event"
+          />
           <button
             type="button"
             v-if="settings.logoId"
@@ -588,7 +574,9 @@ input[type="color"] {
 .sample img {
   width: 54px;
   height: 54px;
-  object-fit: contain;
+  object-fit: cover;
+  border-radius: 50%;
+  background: var(--accent-soft);
 }
 .entry {
   border-top: 1px solid var(--line);

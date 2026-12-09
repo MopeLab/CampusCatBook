@@ -48,6 +48,7 @@ internal sealed class ImageStorage(Storage storage, IConfiguration configuration
     readonly Lazy<OssImages?> oss = new(() => OssImages.Create(configuration));
 
     public bool OssConfigured => oss.Value != null;
+    public IImageProvider LocalStore => local;
     public IImageProvider? Select(string provider) => provider == Oss ? oss.Value : local;
 
     public static async Task<Settings> CurrentForWrite(Store db, CancellationToken ct)

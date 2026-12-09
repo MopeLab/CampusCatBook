@@ -16,6 +16,7 @@ import {
 } from "../../api";
 import { dailyCat, today } from "../../daily";
 import { renderSchoolCard } from "../../school-cards";
+import { cachedLogo, loadLogo } from "../../school-logo";
 import { openCatalogSearch } from "../../catalog-search";
 import { openCatDetail, reduceMotion } from "../../cat-route";
 import {
@@ -44,7 +45,6 @@ Page({
   },
   sequence: 0,
   midnight: 0,
-  logoRequest: "",
   alive: true,
   retried: false,
   randomRequest: undefined as ReturnType<typeof request<Detail>> | undefined,
@@ -81,26 +81,23 @@ Page({
   applyConfig() {
     const config = school();
     const logoId = config?.logoId;
-    const logoRequest = logoId ? config.version + ":" + logoId : "";
-    if (logoRequest !== this.logoRequest) {
-      this.logoRequest = logoRequest;
-      if (logoId && config.imageProvider === "oss") {
-        this.setData({ logo: "" });
-        void imageLink(logoId, "logo").then(
-          (logo) => {
-            if (this.alive && this.logoRequest === logoRequest)
-              this.setData({ logo });
-          },
-          () => {
-            if (this.logoRequest === logoRequest) this.logoRequest = "";
-          },
-        );
-      } else this.setData({ logo: logoId ? image(logoId, "logo") : "" });
-    }
+    if (logoId)
+      void loadLogo(logoId).then(
+        (logo) => {
+          if (
+            this.alive &&
+            school()?.logoId === logoId &&
+            this.data.logo !== logo
+          )
+            this.setData({ logo });
+        },
+        () => {},
+      );
     const featured = this.data.featured;
     this.setData({
       ...appearance(),
       schoolName: config?.schoolName || "",
+      logo: cachedLogo(logoId),
       notice: config?.notice ? renderSchoolCard(config.notice) : null,
       featured: featured && { ...featured, ...cardLabels(featured) },
     });

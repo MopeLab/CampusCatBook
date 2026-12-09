@@ -48,10 +48,8 @@ public static partial class Catalog
         if (settings.Version != input.ExpectedVersion) return Auth.Error(ctx, 409, title: "设置已更新，请核对最新版本");
         if (input.LogoId is Guid logo && logo != settings.LogoId)
         {
-            var provider = images.Select(settings.ImageProvider);
-            if (provider == null) return Auth.Error(ctx, 503, "image_provider_unavailable", "图片存储暂不可用");
             if (!await db.Assets.AnyAsync(a => a.Id == logo && a.Purpose == "logo") ||
-                !await Media.LogoReady(provider, logo, ctx.RequestAborted))
+                !await Media.LogoReady(images.LocalStore, logo, ctx.RequestAborted))
                 return Auth.Error(ctx, 400, field: "logoId");
         }
         await db.Database.ExecuteSqlRawAsync("SELECT 1 FROM \"Campuses\" ORDER BY \"Id\" FOR UPDATE");

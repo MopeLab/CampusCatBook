@@ -1,6 +1,10 @@
 using SkiaSharp;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 public partial class Flow
@@ -65,4 +69,57 @@ public partial class Flow
     }
 
     record ImageSettingsView(long Version, string Provider);
+
+    [Fact]
+    public async Task SchoolLogoUsesPersistentLocalStorageAndAnIndependentCache()
+    {
+        await SignIn();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Store>();
+        // An unavailable cat-photo provider must have no effect on logos.
+        await db.Database.ExecuteSqlRawAsync("UPDATE \"Settings\" SET \"ImageProvider\" = 'oss', \"ImageCacheEnabled\" = false");
+        async Task<HttpResponseMessage> UploadLogo(int width)
+        {
+            using var bmp = new SKBitmap(width, 400);
+            bmp.Erase(SKColors.SteelBlue);
+            using var encoded = bmp.Encode(SKEncodedImageFormat.Png, 100);
+            using var form = new MultipartFormDataContent();
+            form.Add(new StringContent("logo"), "purpose");
+            form.Add(new ByteArrayContent(encoded.ToArray()), "file", "logo.png");
+            return await client.PostAsync(Admin + "/media", form);
+        }
+        Assert.Equal(HttpStatusCode.BadRequest, (await UploadLogo(600)).StatusCode);
+        var upload = (await UploadLogo(400)).EnsureSuccessStatusCode();
+        var id = (await upload.Content.ReadFromJsonAsync<Dictionary<string, Guid>>())!["id"];
+        var preview = (await client.GetAsync(upload.Headers.Location!)).EnsureSuccessStatusCode();
+        Assert.True(preview.Headers.CacheControl!.NoStore);
+        Assert.True(File.Exists(Path.Combine(root, id.ToString("N"), "logo.png")));
+
+        using var guest = Client();
+        var path = $"/api/v1/media/{id}/logo";
+        Assert.Equal(HttpStatusCode.NotFound, (await guest.GetAsync(path)).StatusCode);
+        var school = (await client.GetFromJsonAsync<JsonObject>(Admin + "/settings"))!;
+        var settings = school.Deserialize<SchoolInput>(JsonSerializerOptions.Web)! with
+        { ExpectedVersion = school["version"]!.GetValue<long>(), LogoId = id };
+        (await client.PutAsJsonAsync(Admin + "/settings", settings)).EnsureSuccessStatusCode();
+
+        var response = (await guest.GetAsync(path)).EnsureSuccessStatusCode();
+        Assert.Equal("image/png", response.Content.Headers.ContentType!.MediaType);
+        Assert.Equal(TimeSpan.FromDays(1), response.Headers.CacheControl!.MaxAge);
+        using var image = SKBitmap.Decode(await response.Content.ReadAsByteArrayAsync());
+        Assert.Equal(256, image.Width);
+        Assert.Equal(256, image.Height);
+        using var conditional = new HttpRequestMessage(HttpMethod.Get, path);
+        conditional.Headers.IfNoneMatch.Add(response.Headers.ETag!);
+        Assert.Equal(HttpStatusCode.NotModified, (await guest.SendAsync(conditional)).StatusCode);
+        Assert.Equal(path, (await guest.GetFromJsonAsync<JsonObject>(path + "/link"))!["url"]!.GetValue<string>());
+
+        (await client.PutAsJsonAsync(Admin + "/settings", settings with { ExpectedVersion = settings.ExpectedVersion + 1, LogoId = null }))
+            .EnsureSuccessStatusCode();
+        using var stale = new HttpRequestMessage(HttpMethod.Get, path);
+        stale.Headers.IfNoneMatch.Add(response.Headers.ETag!);
+        var removed = await guest.SendAsync(stale);
+        Assert.Equal(HttpStatusCode.NotFound, removed.StatusCode);
+        Assert.True(removed.Headers.CacheControl!.NoStore);
+    }
 }

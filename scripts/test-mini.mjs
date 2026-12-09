@@ -494,10 +494,23 @@ const notice = {
     },
   ],
 };
+const logoId = "4a5bf129-5e62-4cd3-b8cf-89f6f77f548c";
+wx.arrayBufferToBase64 = (bytes) => Buffer.from(bytes).toString("base64");
 assert.equal(page.data.notice, null);
-ok(homeConfig, { ...f.config, notice });
+assert.equal(page.data.logo, "");
+ok(homeConfig, { ...f.config, notice, logoId, imageProvider: "oss" });
 ok(homeCats, { items: [f.page.items[0]], nextCursor: null });
 await tick();
+const logoRequest = requests.shift();
+assert.match(logoRequest.url, new RegExp(`/media/${logoId}/logo$`));
+const logoBytes = Uint8Array.of(0x89, 0x50, 0x4e, 0x47).buffer;
+ok(logoRequest, logoBytes);
+await tick();
+assert.equal(page.data.logo, "data:image/png;base64,iVBORw==");
+const { cachedLogo, loadLogo } =
+  await import("../miniprogram/dist/school-logo.js");
+assert.equal(await loadLogo(logoId), cachedLogo(logoId));
+assert.equal(requests.length, 0);
 assert.equal(page.data.state, "ready");
 assert.equal(page.data.notice.title, notice.title);
 assert.equal(
