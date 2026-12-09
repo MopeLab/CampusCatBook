@@ -6,6 +6,7 @@
 }
 
 .home-action {
+  --home-action-bg: #f8efe3;
   display: flex;
   flex: 1 1 0;
   flex-direction: row;
@@ -21,7 +22,7 @@
   border: 1rpx solid var(--line, #e4d7c6);
   border-radius: 28rpx;
   color: var(--ink, #302923);
-  background: var(--accent-soft, #f2e5d3);
+  background: var(--home-action-bg);
   font-size: 32rpx;
   font-weight: 600;
   line-height: 1.35;
@@ -31,7 +32,7 @@
 
 button.home-action[disabled] {
   color: var(--muted, #705e4f);
-  background: var(--accent-soft, #f2e5d3);
+  background: var(--home-action-bg);
 }
 
 .home-action-icon {
