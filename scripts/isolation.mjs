@@ -3,6 +3,12 @@ import assert from "node:assert/strict";
 import { setDefaultCACertificates } from "node:tls";
 import { execFileSync } from "node:child_process";
 
+export function adminPassword(log) {
+  const password = log.match(/用户名 admin，密码 ([A-Za-z0-9]{12})\b/)?.[1];
+  assert(password, "日志中缺少 admin 的 12 位随机密码");
+  return password;
+}
+
 // Limit this browser's traffic to the test origin. Node validates the local CA.
 export async function localPage(browser, origin, options = {}) {
   const page = await browser.newPage(options);
@@ -22,7 +28,7 @@ export async function localPage(browser, origin, options = {}) {
   return page;
 }
 
-async function configure(page, origin, key, color, secret) {
+async function configure(page, origin, key, color) {
   const button = (name) => page.getByRole("button", { name, exact: true });
   await button("学校设置").click();
   await page.getByLabel("学校全称").fill(key + "大学");
@@ -63,7 +69,9 @@ async function configure(page, origin, key, color, secret) {
   assert.equal((await page.request.get(origin + path)).status(), 200);
   await button("人员账号").click();
   await page.getByLabel("新账号").fill(key === "东" ? "east" : "west");
-  await page.getByLabel("初始密码").fill(secret() + "Aa1!");
+  await page
+    .getByLabel("初始密码")
+    .fill(key === "东" ? "EastCat8" : "WestCat8");
   await button("创建账号").click();
   await expect(page.getByRole("status")).toHaveText("账号已创建");
   await button("操作记录").click();
@@ -110,11 +118,7 @@ export async function isolation({
       ["-f", "-", "up", "-d", "--no-build", "--wait"],
       JSON.stringify({ services }),
     );
-    const passB = secret() + "Aa1!";
-    compose(
-      ["exec", "-T", "api", "dotnet", "Api.dll", "init-admin"],
-      "tester\n" + passB + "\n" + passB + "\n",
-    );
+    const passB = adminPassword(compose(["logs", "--no-color", "api"]));
     setDefaultCACertificates([
       ca,
       compose([
@@ -130,14 +134,14 @@ export async function isolation({
     await expect(
       other.getByRole("button", { name: "登录", exact: true }),
     ).toBeEnabled();
-    await other.getByLabel("账号").fill("tester");
+    await other.getByLabel("账号").fill("admin");
     await other.getByLabel("密码").fill(password);
     await other.getByRole("button", { name: "登录" }).click();
     await expect(other.getByRole("alert")).toContainText("密码错误");
     await other.getByLabel("密码").fill(passB);
     await other.getByRole("button", { name: "登录" }).click();
-    const a = await configure(page, origin, "东", "#236552", secret);
-    const b = await configure(other, second, "西", "#ffc684", secret);
+    const a = await configure(page, origin, "东", "#236552");
+    const b = await configure(other, second, "西", "#ffc684");
     for (const [tab, host, foreign, user] of [
       [page, origin, b, "east"],
       [other, second, a, "west"],
@@ -148,7 +152,7 @@ export async function isolation({
       ).json();
       assert.deepEqual(
         users.map((u) => u.username).sort(),
-        ["tester", user].sort(),
+        ["admin", user].sort(),
       );
     }
     assert.equal(

@@ -385,7 +385,8 @@ onUnmounted(() => window.removeEventListener("beforeunload", guard));
                 required
                 type="password"
                 autocomplete="new-password"
-                minlength="12"
+                minlength="8"
+                maxlength="256"
                 v-model="password"
             /></label>
             <label
@@ -396,8 +397,7 @@ onUnmounted(() => window.removeEventListener("beforeunload", guard));
             >
           </div>
           <small
-            >密码至少 12
-            位，含大小写、数字和符号。编辑员可直接发布与下架档案。</small
+            >密码为 8 至 256 位，须含大小写字母和数字。编辑员可直接发布与下架档案。</small
           >
           <button class="primary">创建账号</button>
         </form>
@@ -461,10 +461,11 @@ onUnmounted(() => window.removeEventListener("beforeunload", guard));
             type="password"
             autocomplete="new-password"
             v-model="password"
-            minlength="12"
+            minlength="8"
+            maxlength="256"
             required
         /></label>
-        <small>至少 12 位，含大小写、数字和符号。修改后需要重新登录。</small>
+        <small>密码为 8 至 256 位，须含大小写字母和数字。修改后需要重新登录。</small>
         <button class="primary">确认修改</button>
       </form>
     </fieldset>

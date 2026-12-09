@@ -8,7 +8,7 @@ public static class Accounts
     public record Update(long ExpectedVersion, string Role, bool Enabled);
     public record PasswordChange(string CurrentPassword, string NewPassword);
     static bool ValidRole(string role) => role is "Admin" or "Editor";
-    static bool PasswordOk(string? s) => s is { Length: >= 12 and <= 256 };
+    static bool PasswordOk(string? s) => s is { Length: >= Auth.MinPasswordLength and <= Auth.MaxPasswordLength };
 
     public static void Map(RouteGroupBuilder staff)
     {
@@ -76,7 +76,7 @@ public static class Accounts
 
     static async Task<IResult> ChangePassword(PasswordChange input, Store db, HttpContext ctx, SignInManager<User> sign)
     {
-        if (!PasswordOk(input.NewPassword) || string.IsNullOrEmpty(input.CurrentPassword) || input.CurrentPassword.Length > 256)
+        if (!PasswordOk(input.NewPassword) || string.IsNullOrEmpty(input.CurrentPassword) || input.CurrentPassword.Length > Auth.MaxPasswordLength)
             return Auth.Error(ctx, 400);
         await using var tx = await db.Database.BeginTransactionAsync();
         await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(71801)");

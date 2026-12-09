@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using System.Net;
 using Xunit;
 
@@ -16,20 +17,14 @@ public partial class Flow : IAsyncLifetime
         var password = Environment.GetEnvironmentVariable("DB_PASSWORD") ?? "";
         factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b
             .UseSetting("ConnectionStrings:Db", $"Host=127.0.0.1;Port=55432;Username=cats;Password={password};Database={database};Ssl Mode=Disable;GSS Encryption Mode=Disable;Timeout=5")
-            .UseSetting("MediaRoot", root));
+            .UseSetting("MediaRoot", root)
+            .ConfigureLogging(logging => logging.ClearProviders().AddProvider(adminCredentials)));
         client = Client();
     }
 
     private HttpClient Client() => factory.CreateClient(new() { BaseAddress = new("https://localhost"), AllowAutoRedirect = false });
 
-    public async Task InitializeAsync()
-    {
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<Store>();
-        Assert.StartsWith("test_", db.Database.GetDbConnection().Database);
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync("/health/ready")).StatusCode);
-        await db.Database.MigrateAsync();
-    }
+    public Task InitializeAsync() => Task.CompletedTask;
 
     public async Task DisposeAsync()
     {

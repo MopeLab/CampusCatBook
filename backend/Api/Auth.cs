@@ -2,11 +2,13 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
-using System.Text;
 using User = Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>;
 
 public static class Auth
 {
+    public const int MinPasswordLength = 8;
+    public const int MaxPasswordLength = 256;
+
     public static IResult Error(HttpContext ctx, int status, string? code = null, string? title = null, string? field = null)
     {
         var (key, message) = status switch
@@ -45,8 +47,11 @@ public static class Auth
 
     public static void Configure(IServiceCollection services)
     {
-        services.AddIdentity<User, IdentityRole<Guid>>(o => o.Password.RequiredLength = 12)
-            .AddEntityFrameworkStores<Store>();
+        services.AddIdentity<User, IdentityRole<Guid>>(o =>
+        {
+            o.Password.RequiredLength = MinPasswordLength;
+            o.Password.RequireNonAlphanumeric = false;
+        }).AddEntityFrameworkStores<Store>().AddDefaultTokenProviders();
         services.ConfigureApplicationCookie(o =>
         {
             Secure(o.Cookie, "session");
@@ -109,7 +114,7 @@ public static class Auth
         admin.MapPost("/auth/login", async (Login input, HttpContext c, Store db, SignInManager<User> sign) =>
         {
             if (string.IsNullOrWhiteSpace(input.Username) || string.IsNullOrEmpty(input.Password)
-                || input.Username.Length > 256 || input.Password.Length > 256) return Error(c, 400);
+                || input.Username.Length > 256 || input.Password.Length > MaxPasswordLength) return Error(c, 400);
             var user = await sign.UserManager.FindByNameAsync(input.Username);
             var ok = user != null && !db.Entry(user).Property<bool>("Disabled").CurrentValue &&
                 (await sign.PasswordSignInAsync(user, input.Password, false, true)).Succeeded;
@@ -123,48 +128,5 @@ public static class Auth
         });
         Accounts.Map(admin);
         return admin;
-    }
-
-    public static async Task<bool> Initialize(IServiceProvider services, string name, string password)
-    {
-        var db = services.GetRequiredService<Store>();
-        var roles = services.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
-        var users = services.GetRequiredService<UserManager<User>>();
-        await using var tx = await db.Database.BeginTransactionAsync();
-        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(71801)");
-        if (await db.Users.AnyAsync() || password.Length > 256 || name.Length > 256) return false;
-        foreach (var role in new[] { "Admin", "Editor" })
-            if (!(await roles.CreateAsync(new(role))).Succeeded) return false;
-        var user = new User { UserName = name };
-        if (!(await users.CreateAsync(user, password)).Succeeded ||
-            !(await users.AddToRoleAsync(user, "Admin")).Succeeded) return false;
-        await tx.CommitAsync();
-        return true;
-    }
-
-    private static string ReadHidden()
-    {
-        if (Console.IsInputRedirected) return Console.ReadLine() ?? "";
-        var text = new StringBuilder();
-        while (true)
-        {
-            var key = Console.ReadKey(true);
-            if (key.Key == ConsoleKey.Enter) return text.ToString();
-            if (key.Key == ConsoleKey.Backspace && text.Length > 0) text.Length--;
-            else if (!char.IsControl(key.KeyChar)) text.Append(key.KeyChar);
-        }
-    }
-
-    public static async Task Bootstrap(IServiceProvider services)
-    {
-        Console.WriteLine("管理员账号（英文或数字）");
-        var name = Console.ReadLine() ?? "";
-        Console.WriteLine("密码（12–256 位，含大小写、数字和符号）");
-        var password = ReadHidden();
-        Console.WriteLine("再次输入密码");
-        using var scope = services.CreateScope();
-        bool ok = password == ReadHidden() && await Initialize(scope.ServiceProvider, name, password);
-        Console.WriteLine(ok ? "管理员已创建" : "已有账号或输入无效，未创建管理员");
-        Environment.ExitCode = ok ? 0 : 1;
     }
 }

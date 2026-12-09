@@ -1,4 +1,4 @@
-import { localPage, isolation } from "./isolation.mjs";
+import { adminPassword, localPage, isolation } from "./isolation.mjs";
 import { setDefaultCACertificates } from "node:tls";
 import { chromium, expect } from "@playwright/test";
 import { randomBytes } from "node:crypto";
@@ -23,11 +23,11 @@ const env = {
   DB_PASSWORD: secret(),
   POSTGRES_PASSWORD: secret(),
 };
-function compose(args, input) {
+function compose(args) {
   return execFileSync(
     "docker",
     ["compose", "-p", project, "-f", "deploy/compose.yaml", ...args],
-    { env, input, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
+    { env, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
   );
 }
 const ajv = new Ajv();
@@ -50,11 +50,7 @@ function validate(name, data) {
 let browser;
 try {
   compose(["up", "-d", "--build", "--wait"]);
-  const password = secret() + "Aa1!";
-  compose(
-    ["exec", "-T", "api", "dotnet", "Api.dll", "init-admin"],
-    "tester\n" + password + "\n" + password + "\n",
-  );
+  const password = adminPassword(compose(["logs", "--no-color", "api"]));
   const ca = compose([
     "exec",
     "-T",
@@ -91,7 +87,7 @@ try {
   const status = (text) => expect(page.getByRole("status")).toHaveText(text);
   await page.goto(origin + "/admin/");
   await expect(button("登录")).toBeEnabled();
-  await input("账号").fill("tester");
+  await input("账号").fill("admin");
   await input("密码").fill(password);
   await button("登录").click();
   await button("新建档案").click();
@@ -333,7 +329,26 @@ try {
     (await read(origin + "/api/v1/media/default-cover")).body,
   );
   await button("退出登录").click();
-  await expect(button("登录")).toBeVisible();
+  await expect(button("登录")).toBeEnabled();
+  const resetPassword = adminPassword(
+    compose(["exec", "-T", "api", "dotnet", "Api.dll", "init-admin"]),
+  );
+  await input("账号").fill("admin");
+  await input("密码").fill(password);
+  await button("登录").click();
+  await expect(page.getByRole("alert")).toContainText("密码错误");
+  await input("密码").fill(resetPassword);
+  await button("登录").click();
+  await expect(button("新建档案")).toBeEnabled();
+  await button("修改密码").click();
+  await input("原密码").fill(resetPassword);
+  await input("新密码").fill("Example8");
+  await button("确认修改").click();
+  await expect(button("登录")).toBeEnabled();
+  await input("账号").fill("admin");
+  await input("密码").fill("Example8");
+  await button("登录").click();
+  await expect(button("退出登录")).toBeVisible();
   console.log("本机 HTTPS、后台、详情页逻辑、容器重建与下架检查通过");
 } finally {
   try {

@@ -5,7 +5,7 @@
 每所学校使用独立的 Compose 项目、域名、数据卷、密码和微信 AppID。服务器需要 Docker 和 Compose v2。以下命令在 Linux 服务器的部署包根目录执行。
 
 1. 从 [GitHub Releases](https://github.com/MopeLab/CampusCatBook/releases) 下载同一版本的 `campuscatbook-deploy.tar.gz` 和 `SHA256SUMS`。运行 `sha256sum -c SHA256SUMS` 后解包。
-2. 让域名指向服务器，开放 Caddy 使用的 TCP 80 和 443。复制 `deploy/.env.example` 为 `deploy/.env` 并设为仅自己可读。分别用 `openssl rand -hex 32` 生成 `DB_PASSWORD` 和 `POSTGRES_PASSWORD`。将 `DOMAIN` 设为学校域名，`BIND` 设为 `0.0.0.0`，`HTTP_PORT`、`HTTPS_PORT` 设为 `80`、`443`。同一主机部署多个实例时，为每个实例分配不同的 Compose 项目名、监听地址或入口端口和 `NETWORK_PREFIX`。
+2. 让域名指向服务器，开放 Caddy 使用的 TCP 80 和 443。复制 `deploy/.env.example` 为 `deploy/.env` 并设为仅自己可读。分别用 `openssl rand -hex 32` 生成 `DB_PASSWORD` 和 `POSTGRES_PASSWORD`。将 `DOMAIN` 设为目标域名，`BIND` 设为 `0.0.0.0`，`HTTP_PORT`、`HTTPS_PORT` 设为 `80`、`443`。同一主机部署多个实例时，为每个实例分配不同的 Compose 项目名、监听地址或入口端口和 `NETWORK_PREFIX`。
 3. 在 `deploy/.env` 设置 `API_IMAGE=ghcr.io/mopelab/campuscatbook-api:<版本>` 和 `WEB_IMAGE=ghcr.io/mopelab/campuscatbook-web:<版本>`，两处均使用该发布的标签。若镜像需要登录，由部署账号先登录 GHCR。部署后记录两份镜像的摘要。
 
 ```sh
@@ -13,10 +13,29 @@ dc() { docker compose -p campuscat-school --env-file deploy/.env -f deploy/compo
 dc pull
 dc up -d --wait
 dc exec -T api dotnet Api.dll probe
-dc exec api dotnet Api.dll init-admin
+dc logs api
 ```
 
-首次部署后打开 `https://<学校域名>/admin/`。配置学校名称、标识、主题、校区和人员账号。建档时使用已获授权的照片，公开位置只写到校区。发布一只测试猫，核对 `/api/v1/config`、首页列表、档案和图片，并在服务重启后复查。同机各实例在 `dc` 中使用自己的项目名和环境文件。
+> 下述 sh 指令里若提示未找到 `dc` ，请在项目根目录执行 
+> ```sh
+> dc() { docker compose -p campuscat-school --env-file deploy/.env -f deploy/compose.yaml -f deploy/release.yaml "$@"; }
+> ```
+> 再重新执行目标指令。
+
+
+API 启动时应用数据库迁移。数据库没有管理员账号时，API 初始化 `admin`，并在日志中输出一次 12 位随机密码。已有任何管理员账号时沿用现有账号和密码。请限制 API 日志的读取权限，并及时修改密码。
+
+打开 `https://<目标域名>/admin/`，用管理员账号登录并修改初始密码。配置学校名称、标识、主题、校区和人员账号。建档时使用已获授权的照片，公开位置只写到校区。发布一只测试猫，核对 `/api/v1/config`、首页列表、档案和图片，并在服务重启后复查。同机各实例在 `dc` 中使用自己的项目名和环境文件。
+
+## 重置管理员
+
+在目标实例执行以下命令。命令会输出 `admin` 的新随机密码。已有同名账号时保留其 ID，启用账号、解除锁定、恢复管理员权限，并撤销旧会话。其他账号继续使用原有凭证和会话。
+
+```sh
+dc exec -T api dotnet Api.dll init-admin
+```
+
+如果 API 容器未运行，可用 `dc run --rm -T api init-admin`。登录后在「修改密码」设置新密码，长度为 8 至 256 位，须含大小写字母和数字，符号可选。
 
 ## 微信小程序与日常编辑
 

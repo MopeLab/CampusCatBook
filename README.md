@@ -1,17 +1,26 @@
-# 校猫志 · CampusCatBook
+# 校猫志 | CampusCatBook
 
 高校猫协可以独立部署校猫志，在 Web 后台建档、保存草稿、上传照片和发布。小程序首页展示小黄历和今日猫猫，分类页支持按名字或别名搜索、按花色和校区筛选。访客可以查看相册并分享固定 ID 的详情页。后台编辑已发布档案时，访客继续看到上一次发布的版本。下架后，API 停止公开详情及该档案独占的照片。
 
-## 本机启动
+## 本机快速上手 | 直接构建容器
+
+Clone 本仓库: 
+
+```sh
+git clone --depth 1 https://github.com/MopeLab/CampusCatBook.git
+cd CampusCatBook
+```
 
 安装带 Compose v2 的 Docker，在仓库根复制 `deploy/.env.example` 为 `deploy/.env`，为 `DB_PASSWORD` 和 `POSTGRES_PASSWORD` 分别生成一个随机密码。已有部署请沿用原配置。默认仅监听本机。
 
 ```sh
 docker compose --env-file deploy/.env -f deploy/compose.yaml up -d --build --wait
-docker compose --env-file deploy/.env -f deploy/compose.yaml exec api dotnet Api.dll init-admin
+docker compose --env-file deploy/.env -f deploy/compose.yaml logs api
 ```
 
-按提示输入首位管理员的账号和密码。打开 [本机后台](https://localhost:8443/admin/)，新建档案，填写主名，选择校区和花色，保存草稿，再点击「预览发布」。可上传授权照片，未上传时小程序按选定花色显示内置占位图。编辑页显示的档案 ID 可直接用于小程序。
+API 启动时若发现数据库没有管理员账号，会初始化 `admin` 并将 12 位随机密码写入日志。
+
+打开本机后台登录，修改初始密码，即可开始您的编辑。
 
 本机使用 Caddy 的本地 CA，浏览器可能提示证书未受信任。可以用下面的命令导出此实例的**公开根证书**，供本地测试客户端校验证书。
 
@@ -29,6 +38,8 @@ PostgreSQL、私有图片、登录密钥和证书分别保存在命名卷中。`
 管理员在「学校设置」修改名称、上传标识、预览主题和调整校区顺序，然后保存。校区仍有公开档案时，点击「迁出」进入已发布列表，逐份更换校区、保存并确认发布，再回到设置停用原校区。重新发布会公开该份草稿的全部改动，请先核对预览。
 
 在「人员账号」创建编辑员或管理员。编辑员可以建档、发布和下架。管理员可以调整角色、停用账号，在「操作记录」按对象 ID 和时间查询变更。调整权限或密码后旧会话失效。遇到版本冲突时，在新窗口核对最新版本，再手动合并需要保留的内容。
+
+新密码为 8 至 256 位，须含大小写字母和数字，符号可选。需要恢复 `admin` 时，可通过运维命令重新生成密码。[重置管理员](docs/operations.md#重置管理员)
 
 ## 小程序
 

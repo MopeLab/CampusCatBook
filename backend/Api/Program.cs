@@ -27,11 +27,14 @@ if (builder.Configuration["KeyRoot"] is string keys)
     builder.Services.AddDataProtection().SetApplicationName("CampusCatBook").PersistKeysToFileSystem(new DirectoryInfo(keys));
 Auth.Configure(builder.Services);
 var app = builder.Build();
-if (command == "init-admin")
+await using (var scope = app.Services.CreateAsyncScope())
 {
-    await Auth.Bootstrap(app.Services);
-    return;
+    await scope.ServiceProvider.GetRequiredService<Store>().Database.MigrateAsync();
 }
+if (command == "migrate") return;
+await AdminInitialization.Run(app.Services, force: command == "init-admin");
+if (command == "init-admin") return;
+
 if (app.Configuration["ProxyAddress"] is string proxy)
 {
     var forwarding = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedProto };
@@ -43,12 +46,6 @@ if (app.Configuration["ProxyAddress"] is string proxy)
 var admin = Auth.Map(app);
 Catalog.Map(app, admin);
 Media.Map(app, admin);
-if (command == "migrate")
-{
-    using var scope = app.Services.CreateScope();
-    await scope.ServiceProvider.GetRequiredService<Store>().Database.MigrateAsync();
-    return;
-}
 
 app.MapGet("/health/live", () => Results.Ok());
 app.MapGet("/health/ready", async (Store db, Storage storage, CancellationToken ct) =>
