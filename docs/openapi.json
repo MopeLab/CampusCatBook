@@ -100,6 +100,45 @@
         }
       }
     },
+    "/admin/media": {
+      "post": {
+        "description": "后台上传单帧 JPEG、PNG 或 WebP。上传标识须先裁切为正方形。写入须提供后台会话及 X-CSRF。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["file"],
+                "properties": {
+                  "file": { "type": "string", "format": "binary" },
+                  "purpose": {
+                    "type": "string",
+                    "enum": ["cat", "logo", "about-logo"],
+                    "default": "cat",
+                    "description": "cat 为猫照。logo 仅管理员可用于学校标识。about-logo 为管理员和编辑员可上传的关于标识。"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "文件已存储，返回媒体 ID。保存档案或相应设置后才公开。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["id"],
+                  "properties": { "id": { "type": "string", "format": "uuid" } }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/cats": {
       "get": {
         "parameters": [
@@ -398,7 +437,8 @@
           "campuses",
           "coatColors",
           "notice",
-          "about"
+          "about",
+          "aboutLogoId"
         ],
         "properties": {
           "notice": {
@@ -409,6 +449,13 @@
             ]
           },
           "about": { "$ref": "#/components/schemas/SchoolCard" },
+          "aboutLogoId": {
+            "description": "关于卡片实际使用的标识 ID，未配置或隐藏时为 null。",
+            "anyOf": [
+              { "type": "string", "format": "uuid" },
+              { "type": "null" }
+            ]
+          },
           "imageProvider": {
             "type": "string",
             "enum": ["local", "oss"],
@@ -522,11 +569,18 @@
       "SchoolCards": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["version", "notice", "about"],
+        "required": ["version", "notice", "about", "schoolLogoId", "aboutLogo"],
         "properties": {
           "version": { "type": "integer", "minimum": 1 },
           "notice": { "$ref": "#/components/schemas/SchoolCard" },
-          "about": { "$ref": "#/components/schemas/SchoolCard" }
+          "about": { "$ref": "#/components/schemas/SchoolCard" },
+          "schoolLogoId": {
+            "anyOf": [
+              { "type": "string", "format": "uuid" },
+              { "type": "null" }
+            ]
+          },
+          "aboutLogo": { "$ref": "#/components/schemas/AboutLogo" }
         }
       },
       "SchoolCardsInput": {
@@ -536,7 +590,23 @@
         "properties": {
           "expectedVersion": { "type": "integer", "minimum": 1 },
           "notice": { "$ref": "#/components/schemas/SchoolCard" },
-          "about": { "$ref": "#/components/schemas/SchoolCard" }
+          "about": { "$ref": "#/components/schemas/SchoolCard" },
+          "aboutLogo": { "$ref": "#/components/schemas/AboutLogo" }
+        }
+      },
+      "AboutLogo": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["mode", "id"],
+        "properties": {
+          "mode": { "type": "string", "enum": ["school", "custom", "none"] },
+          "id": {
+            "description": "custom 需要 about-logo 媒体 ID，school 和 none 使用 null。",
+            "anyOf": [
+              { "type": "string", "format": "uuid" },
+              { "type": "null" }
+            ]
+          }
         }
       },
       "CatLifeStatus": {

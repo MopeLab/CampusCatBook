@@ -68,6 +68,7 @@ onUnmounted(() => editor.off("text-change", changed));
       {{ label }}标题
       <input v-model="title" required />
     </label>
+    <slot />
     <div class="editor-frame">
       <div ref="toolbar" class="format-bar" :aria-label="`${label}格式`">
         <button

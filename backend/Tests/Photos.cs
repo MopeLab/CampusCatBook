@@ -102,6 +102,9 @@ public partial class Flow
         var settings = school.Deserialize<SchoolInput>(JsonSerializerOptions.Web)! with
         { ExpectedVersion = school["version"]!.GetValue<long>(), LogoId = id };
         (await client.PutAsJsonAsync(Admin + "/settings", settings)).EnsureSuccessStatusCode();
+        var config = (await guest.GetFromJsonAsync<JsonObject>("/api/v1/config"))!;
+        Assert.Equal(id, config["logoId"]!.GetValue<Guid>());
+        Assert.Equal(id, config["aboutLogoId"]!.GetValue<Guid>());
 
         var response = (await guest.GetAsync(path)).EnsureSuccessStatusCode();
         Assert.Equal("image/png", response.Content.Headers.ContentType!.MediaType);

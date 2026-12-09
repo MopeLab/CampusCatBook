@@ -8,10 +8,12 @@ public static class Media
     static string BundledCover => Path.Combine(AppContext.BaseDirectory, "Assets", "default-cover.jpg");
     const int MaxBytes = 10 * 1024 * 1024;
     const int LogoSize = 256;
+    internal const string AboutLogoPurpose = "about-logo";
     const string LogoCache = "private, max-age=86400, immutable";
     static readonly SemaphoreSlim Worker = new(1);
     static readonly Dictionary<string, int> Sizes = new() { ["card"] = 480, ["share"] = 800, ["detail"] = 1800 };
     static string FileName(string size) => size + (size == "logo" ? ".png" : ".jpg");
+    static bool IsLogo(string purpose) => purpose is "logo" or AboutLogoPurpose;
     internal static Task<bool> LogoReady(IImageProvider provider, Guid id, CancellationToken ct) =>
         provider.Exists(id, FileName("logo"), ct);
 
@@ -68,9 +70,16 @@ public static class Media
     static async Task<IResult> ReadLogo(Guid id, Store db, IImageProvider store, HttpContext ctx, bool staff, bool link)
     {
         var ct = ctx.RequestAborted;
-        if (staff && !ctx.User.IsInRole("Admin")) return Auth.Error(ctx, 403);
-        if (!await db.Assets.AnyAsync(a => a.Id == id && a.Purpose == "logo" &&
-            (staff || db.Set<Settings>().Any(s => s.LogoId == a.Id)), ct)) return Auth.Error(ctx, 404);
+        var logos = db.Assets.Where(a => a.Id == id && (a.Purpose == "logo" || a.Purpose == AboutLogoPurpose));
+        if (!staff)
+            logos = logos.Where(a => db.Set<Settings>().Any(s => s.LogoId == a.Id || s.AboutLogoId == a.Id));
+        else if (!ctx.User.IsInRole("Admin"))
+        {
+            var actor = Catalog.Actor(ctx);
+            logos = logos.Where(a => a.Purpose == AboutLogoPurpose &&
+                (a.Author == actor || db.Set<Settings>().Any(s => s.AboutLogoId == a.Id)));
+        }
+        if (!await logos.AnyAsync(ct)) return Auth.Error(ctx, 404);
         if (!await LogoReady(store, id, ct)) return Auth.Error(ctx, 503);
         if (link)
         {
@@ -99,17 +108,18 @@ public static class Media
             var form = await ctx.Request.ReadFormAsync(ctx.RequestAborted);
             var purpose = form.ContainsKey("purpose") ? form["purpose"].ToString() : "cat";
             if (purpose == "logo" && !ctx.User.IsInRole("Admin")) return Auth.Error(ctx, 403);
+            var isLogo = IsLogo(purpose);
             if (form.Files.Count != 1 || form.Files.GetFile("file") is not IFormFile file || file.Length == 0 ||
-                purpose is not ("cat" or "logo")) return Auth.Error(ctx, 400, field: "file");
+                (purpose != "cat" && !isLogo)) return Auth.Error(ctx, 400, field: "file");
             if (file.Length > MaxBytes) return Auth.Error(ctx, 413);
             using var buffer = new MemoryStream((int)file.Length);
             await file.CopyToAsync(buffer, ctx.RequestAborted);
             Directory.CreateDirectory(temp);
             var asset = Encode(buffer.GetBuffer(), temp, id, Catalog.Actor(ctx), purpose);
-            if (asset == null) return Auth.Error(ctx, 400, title: purpose == "logo" ? "请上传已裁切为正方形的有效标识图片" :
+            if (asset == null) return Auth.Error(ctx, 400, title: isLogo ? "请上传已裁切为正方形的有效标识图片" :
                 "请选择有效的单帧 JPEG、PNG 或 WebP 照片，最多 2400 万像素", field: "file");
             await using var tx = await db.Database.BeginTransactionAsync(ctx.RequestAborted);
-            var provider = purpose == "logo" ? images.LocalStore :
+            var provider = isLogo ? images.LocalStore :
                 images.Select((await ImageStorage.CurrentForWrite(db, ctx.RequestAborted)).ImageProvider);
             if (provider == null) return Auth.Error(ctx, 503, "image_provider_unavailable", "图片存储暂不可用");
             await provider.Write(id, temp, ctx.RequestAborted);
@@ -117,7 +127,7 @@ public static class Media
             db.Assets.Add(asset);
             await db.SaveChangesAsync(ctx.RequestAborted);
             await tx.CommitAsync(ctx.RequestAborted);
-            return Results.Created("/api/v1/admin/media/" + id + "/" + (purpose == "logo" ? "logo" : "detail"), new { id });
+            return Results.Created("/api/v1/admin/media/" + id + "/" + (isLogo ? "logo" : "detail"), new { id });
         }
         catch (InvalidDataException) { return Auth.Error(ctx, 400, field: "file"); }
         finally
@@ -149,7 +159,8 @@ public static class Media
             || codec.FrameCount > 1 || (codec.EncodedFormat == SKEncodedImageFormat.Png && !StaticPng(bytes))) return null;
         int w = codec.Info.Width, h = codec.Info.Height;
         if (w < 1 || h < 1 || w > 32768 || h > 32768 || (long)w * h > 24_000_000) return null;
-        if (purpose == "logo" && w != h) return null;
+        var isLogo = IsLogo(purpose);
+        if (isLogo && w != h) return null;
         using var source = new SKBitmap(w, h);
         if (codec.GetPixels(source.Info, source.GetPixels()) != SKCodecResult.Success) return null;
         using var image = SKImage.FromBitmap(source);
@@ -157,21 +168,21 @@ public static class Media
         bool swap = orientation >= 5;
         int width = swap ? h : w, height = swap ? w : h;
         long total = 0;
-        foreach (var (size, limit) in purpose == "logo" ? new Dictionary<string, int> { ["logo"] = LogoSize } : Sizes)
+        foreach (var (size, limit) in isLogo ? new Dictionary<string, int> { ["logo"] = LogoSize } : Sizes)
         {
             float scale = Math.Min(1f, (float)limit / Math.Max(width, height));
             int x = Math.Max(1, (int)Math.Round(width * scale)), y = Math.Max(1, (int)Math.Round(height * scale));
             using var output = new SKBitmap(x, y);
             using var canvas = new SKCanvas(output);
-            canvas.Clear(purpose == "logo" ? SKColors.Transparent : SKColors.White);
+            canvas.Clear(isLogo ? SKColors.Transparent : SKColors.White);
             canvas.Translate(x / 2f, y / 2f);
             canvas.Scale((float)x / width, (float)y / height);
             if (orientation is 2 or 5 or 7) canvas.Scale(-1, 1);
             if (orientation == 4) canvas.Scale(1, -1);
             canvas.RotateDegrees(orientation switch { 3 => 180, 5 or 6 => 90, 7 or 8 => -90, _ => 0 });
             canvas.DrawImage(image, -w / 2f, -h / 2f, new SKSamplingOptions(SKFilterMode.Linear));
-            using var encoded = output.Encode(purpose == "logo" ? SKEncodedImageFormat.Png : SKEncodedImageFormat.Jpeg, 86);
-            using var file = File.Create(Path.Combine(folder, size + (purpose == "logo" ? ".png" : ".jpg")));
+            using var encoded = output.Encode(isLogo ? SKEncodedImageFormat.Png : SKEncodedImageFormat.Jpeg, 86);
+            using var file = File.Create(Path.Combine(folder, FileName(size)));
             encoded.SaveTo(file);
             total += file.Length;
         }

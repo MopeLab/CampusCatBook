@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using SkiaSharp;
 using Xunit;
 
 public partial class Flow
@@ -109,5 +110,31 @@ public partial class Flow
         using var conditional = new HttpRequestMessage(HttpMethod.Get, configUrl);
         conditional.Headers.IfNoneMatch.Add(updated.Headers.ETag!);
         Assert.Equal(HttpStatusCode.NotModified, (await anonymous.SendAsync(conditional)).StatusCode);
+
+        using var bitmap = new SKBitmap(32, 32);
+        bitmap.Erase(SKColors.SteelBlue);
+        using var png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        using var form = new MultipartFormDataContent();
+        form.Add(new StringContent("about-logo"), "purpose");
+        form.Add(new ByteArrayContent(png.ToArray()), "file", "about.png");
+        var upload = (await staff.PostAsync(Admin + "/media", form)).EnsureSuccessStatusCode();
+        var id = (await upload.Content.ReadFromJsonAsync<Dictionary<string, Guid>>())!["id"];
+        var publicLogo = $"/api/v1/media/{id}/logo";
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync(publicLogo)).StatusCode);
+        (await staff.GetAsync(upload.Headers.Location!)).EnsureSuccessStatusCode();
+        var withLogo = new { expectedVersion = version + 1, notice, about, aboutLogo = new { mode = "custom", id } };
+        (await staff.PutAsJsonAsync(url, withLogo)).EnsureSuccessStatusCode();
+        var withCustomLogo = (await anonymous.GetFromJsonAsync<JsonObject>(configUrl))!;
+        Assert.Null(withCustomLogo["logoId"]);
+        Assert.Equal(id, withCustomLogo["aboutLogoId"]!.GetValue<Guid>());
+        (await anonymous.GetAsync(publicLogo)).EnsureSuccessStatusCode();
+
+        var remove = new { expectedVersion = version + 2, notice = new { notice.title, body = Array.Empty<object>() }, about,
+            aboutLogo = new { mode = "none", id = (Guid?)null } };
+        (await staff.PutAsJsonAsync(url, remove)).EnsureSuccessStatusCode();
+        var hidden = (await anonymous.GetFromJsonAsync<JsonObject>(configUrl))!;
+        Assert.Null(hidden["notice"]);
+        Assert.Null(hidden["aboutLogoId"]);
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync(publicLogo)).StatusCode);
     }
 }

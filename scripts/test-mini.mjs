@@ -614,9 +614,19 @@ requests.shift().fail({ errMsg: "request:fail timeout" });
 await tick();
 assert.equal(page.data.about.title, f.config.about.title);
 page.onShow();
-ok(requests.shift(), { ...f.config, about: { title: "关于猫协", body: [] } });
+ok(requests.shift(), {
+  ...f.config,
+  aboutLogoId: logoId,
+  about: { title: "关于猫协", body: [] },
+});
 await tick();
 assert.deepEqual(page.data.about, { title: "关于猫协", nodes: [] });
+assert.equal(page.data.logo, cachedLogo(logoId));
+assert.equal(requests.length, 0);
+page.onShow();
+ok(requests.shift(), { ...f.config, aboutLogoId: null });
+await tick();
+assert.equal(page.data.logo, "");
 console.log("展示卡片格式、换行、缓存与弱网回退检查通过");
 
 const require = createRequire(import.meta.url);

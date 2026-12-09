@@ -2,6 +2,7 @@ import { appearance, navigationMetrics, refresh, school } from "../../api";
 import { reduceMotion, saveReduceMotion } from "../../cat-route";
 import { build } from "../../env";
 import { defaultAbout, renderSchoolCard } from "../../school-cards";
+import { cachedLogo, loadLogo } from "../../school-logo";
 
 Page({
   data: {
@@ -11,19 +12,44 @@ Page({
     build,
     reduceMotion: false,
     about: renderSchoolCard(defaultAbout),
+    logo: "",
   },
+  alive: true,
   onLoad() {
     this.setData(navigationMetrics());
   },
   onShow() {
     this.setData({ reduceMotion: reduceMotion() });
-    const applyConfig = () =>
-      this.setData({
-        style: appearance().style,
-        about: renderSchoolCard(school()?.about ?? defaultAbout),
-      });
-    applyConfig();
-    void refresh().then(applyConfig, () => {});
+    this.applyConfig();
+    void refresh().then(
+      () => this.applyConfig(),
+      () => {},
+    );
+  },
+  onUnload() {
+    this.alive = false;
+  },
+  applyConfig() {
+    if (!this.alive) return;
+    const config = school();
+    const id = config?.aboutLogoId;
+    this.setData({
+      style: appearance().style,
+      about: renderSchoolCard(config?.about ?? defaultAbout),
+      logo: cachedLogo(id),
+    });
+    if (id)
+      void loadLogo(id).then(
+        (logo) => {
+          if (
+            this.alive &&
+            school()?.aboutLogoId === id &&
+            this.data.logo !== logo
+          )
+            this.setData({ logo });
+        },
+        () => {},
+      );
   },
   changeMotion(e: WechatMiniprogram.SwitchChange) {
     const value = e.detail.value;

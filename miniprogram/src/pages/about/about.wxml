@@ -3,7 +3,10 @@
   <scroll-view scroll-y type="list" class="page-scroll">
     <view class="screen">
       <view class="panel school-card">
-        <view class="school-card-title" aria-role="heading">{{about.title}}</view>
+        <view class="about-card-heading brand">
+          <image wx:if="{{logo}}" class="school-logo" src="{{logo}}" mode="aspectFill" aria-hidden="true"/>
+          <view class="school-card-title brand-text" aria-role="heading">{{about.title}}</view>
+        </view>
         <rich-text wx:if="{{about.nodes.length}}" class="school-card-body" nodes="{{about.nodes}}" mode="compat" space="nbsp"/>
       </view>
       <view class="about-motion">

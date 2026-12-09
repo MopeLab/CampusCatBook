@@ -22,7 +22,12 @@ type Campus = {
 };
 type Settings = Omit<
   components["schemas"]["Config"],
-  "coatColors" | "campuses" | "imageProvider" | "notice" | "about"
+  | "coatColors"
+  | "campuses"
+  | "imageProvider"
+  | "notice"
+  | "about"
+  | "aboutLogoId"
 > & { campuses: Campus[] };
 type ImageSettings = {
   version: number;
@@ -81,6 +86,7 @@ const dirty = computed(
 const validCards = computed(
   () =>
     cards.value &&
+    (cards.value.aboutLogo.mode !== "custom" || cards.value.aboutLogo.id) &&
     [cards.value.notice, cards.value.about].every(
       (card) =>
         card.title.trim() &&
@@ -89,6 +95,14 @@ const validCards = computed(
         card.body.reduce((sum, run) => sum + [...run.text].length, 0) <= 4000,
     ),
 );
+const aboutLogoPreview = computed(() => {
+  const value = cards.value;
+  if (value?.aboutLogo.mode === "custom" && value.aboutLogo.id)
+    return `/api/v1/admin/media/${value.aboutLogo.id}/logo`;
+  if (value?.aboutLogo.mode === "school" && value.schoolLogoId)
+    return `/api/v1/media/${value.schoolLogoId}/logo`;
+  return "";
+});
 const actions: Record<string, string> = {
   publish: "发布档案",
   unpublish: "下架档案",
@@ -156,6 +170,7 @@ async function schoolCards(save = false) {
           expectedVersion: value.version,
           notice: value.notice,
           about: value.about,
+          aboutLogo: value.aboutLogo,
         })
       : await request("/admin/school-cards");
   baseline.value = JSON.stringify(cards.value);
@@ -246,7 +261,33 @@ onUnmounted(() => window.removeEventListener("beforeunload", guard));
           v-model:title="cards.about.title"
           v-model:body="cards.about.body"
           :busy="busy"
-        />
+        >
+          <div class="row about-logo-settings">
+            <label>
+              关于标识来源
+              <select
+                v-model="cards.aboutLogo.mode"
+                @change="cards.aboutLogo.id = null"
+              >
+                <option value="school">沿用学校标识</option>
+                <option value="custom">自定义标识</option>
+                <option value="none">隐藏标识</option>
+              </select>
+            </label>
+            <img
+              v-if="aboutLogoPreview"
+              :src="aboutLogoPreview"
+              alt="关于标识预览"
+            />
+            <LogoUpload
+              v-if="cards.aboutLogo.mode === 'custom'"
+              label="上传关于标识"
+              purpose="about-logo"
+              @uploading="busy = $event"
+              @uploaded="cards.aboutLogo.id = $event"
+            />
+          </div>
+        </SchoolCardEditor>
         <button class="primary" :disabled="!dirty || !validCards">
           保存卡片
         </button>
@@ -571,12 +612,17 @@ input[type="color"] {
 .sample div {
   padding: 12px 20px;
 }
-.sample img {
+.sample img,
+.about-logo-settings img {
   width: 54px;
   height: 54px;
   object-fit: cover;
   border-radius: 50%;
   background: var(--accent-soft);
+}
+.about-logo-settings {
+  margin: 2px 0;
+  align-items: flex-end;
 }
 .entry {
   border-top: 1px solid var(--line);

@@ -574,6 +574,9 @@ namespace Api.Migrations
                         .HasColumnType("jsonb")
                         .HasDefaultValue("[{\"text\":\"校猫志是由校园猫协维护的猫咪图鉴。你可以搜索、查看和分享校园猫咪的档案。\"}]");
 
+                    b.Property<Guid?>("AboutLogoId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("AboutTitle")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -629,10 +632,17 @@ namespace Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("UseSchoolLogoOnAbout")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<long>("Version")
                         .HasColumnType("bigint");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AboutLogoId");
 
                     b.HasIndex("LogoId");
 
@@ -656,6 +666,7 @@ namespace Api.Migrations
                             PrimaryColor = "#236552",
                             SchoolName = "示例大学",
                             Theme = "default",
+                            UseSchoolLogoOnAbout = true,
                             Version = 1L
                         });
                 });
@@ -747,6 +758,11 @@ namespace Api.Migrations
 
             modelBuilder.Entity("Settings", b =>
                 {
+                    b.HasOne("Asset", null)
+                        .WithMany()
+                        .HasForeignKey("AboutLogoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Asset", null)
                         .WithMany()
                         .HasForeignKey("LogoId")

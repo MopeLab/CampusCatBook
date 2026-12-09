@@ -2,7 +2,10 @@
 import { onUnmounted, ref, watch } from "vue";
 import { ApiError, request } from "./api";
 
-defineProps<{ label: string }>();
+const props = withDefaults(
+  defineProps<{ label: string; purpose?: "logo" | "about-logo" }>(),
+  { purpose: "logo" },
+);
 const emit = defineEmits<{ uploaded: [string]; uploading: [boolean] }>();
 const size = 256;
 const dialog = ref<HTMLDialogElement>();
@@ -133,7 +136,7 @@ async function confirmCrop() {
     if (!blob) throw Error();
     const form = new FormData();
     form.append("file", blob, "logo.png");
-    form.append("purpose", "logo");
+    form.append("purpose", props.purpose);
     const { id } = await request<{ id: string }>("/admin/media", "POST", form);
     emit("uploaded", id);
     dialog.value?.close();

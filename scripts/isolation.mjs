@@ -100,6 +100,67 @@ async function configure(page, origin, key, color) {
   return path;
 }
 
+async function configureCards(page, origin, schoolLogo) {
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await page.goto(origin + "/admin/");
+  await expect(button("登录")).toBeEnabled();
+  await page.getByLabel("账号").fill("east");
+  await page.getByLabel("密码").fill("EastCat8");
+  await button("登录").click();
+  await expect(button("新建档案")).toBeEnabled();
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      (r) => r.url() === origin + "/api/v1/admin/school-cards",
+    ),
+    button("展示卡片").click(),
+  ]);
+  assert.equal(response.status(), 200, "读取展示卡片失败");
+  await expect(button("学校设置")).toHaveCount(0);
+  const notice = page.getByRole("textbox", { name: "注意事项正文" });
+  await notice.fill("让猫猫主动靠近");
+  const noticeToolbar = page
+    .getByRole("button", { name: "粗体", exact: true })
+    .first();
+  await notice.press("Home");
+  await notice.press("Shift+End");
+  await noticeToolbar.click();
+  await expect(notice.locator("strong")).toHaveText("让猫猫主动靠近");
+  await page.getByLabel("关于卡片标题").fill("关于东校猫协");
+  await page
+    .getByRole("textbox", { name: "关于卡片正文" })
+    .fill("今天也一起照顾校园猫咪。");
+  await page.getByLabel("关于标识来源").selectOption("custom");
+  await expect(button("保存卡片")).toBeDisabled();
+  const logo = await page.request.get(origin + schoolLogo);
+  await page.getByLabel("上传关于标识").setInputFiles({
+    name: "about.png",
+    mimeType: "image/png",
+    buffer: await logo.body(),
+  });
+  await button("确认裁切并上传").click();
+  await expect(page.getByAltText("关于标识预览")).toBeVisible();
+  await button("保存卡片").click();
+  await expect(page.getByRole("status")).toHaveText("卡片已保存");
+  const config = await (
+    await page.request.get(origin + "/api/v1/config")
+  ).json();
+  assert.equal(config.about.title, "关于东校猫协");
+  assert.deepEqual(config.notice.body, [
+    { text: "让猫猫主动靠近", marks: ["bold"] },
+  ]);
+  assert.notEqual(config.aboutLogoId, config.logoId);
+  assert.equal(
+    (
+      await page.request.get(
+        `${origin}/api/v1/media/${config.aboutLogoId}/logo`,
+      )
+    ).status(),
+    200,
+  );
+  await button("重新读取").click();
+  await expect(notice.locator("strong")).toHaveText("让猫猫主动靠近");
+}
+
 export async function isolation({
   browser,
   page,
@@ -163,6 +224,13 @@ export async function isolation({
     await other.getByRole("button", { name: "登录" }).click();
     const a = await configure(page, origin, "东", "#236552");
     const b = await configure(other, second, "西", "#ffc684");
+    const editor = await localPage(browser, origin);
+    try {
+      await configureCards(editor, origin, a);
+    } finally {
+      await editor.unrouteAll({ behavior: "wait" });
+      await editor.close();
+    }
     for (const [tab, host, foreign, user] of [
       [page, origin, b, "east"],
       [other, second, a, "west"],

@@ -4,6 +4,7 @@
     "schoolName": "示例大学",
     "displayName": "校猫志",
     "logoId": null,
+    "aboutLogoId": null,
     "notice": null,
     "about": {
       "title": "关于校猫志",

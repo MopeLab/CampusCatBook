@@ -10,6 +10,8 @@ public sealed record Settings(int Id, long Version, string SchoolName, string Di
     public string NoticeBody { get; init; } = "[]";
     public string AboutTitle { get; init; } = SchoolCards.DefaultAboutTitle;
     public string AboutBody { get; init; } = SchoolCards.DefaultAboutBody;
+    public Guid? AboutLogoId { get; init; }
+    public bool UseSchoolLogoOnAbout { get; init; } = true;
 }
 public sealed record Campus(Guid Id, string Name, string SearchName, bool Enabled, int Position);
 public sealed record Coat(string Code, string Label, int Position, string Guide);
@@ -67,6 +69,7 @@ public sealed partial class Store
         m.Entity<Settings>().ToTable(t => t.HasCheckConstraint("singleton", "\"Id\" = 1"))
             .HasData(new Settings(1, 1, "示例大学", "校猫志", null, "default", "#236552"));
         m.Entity<Settings>().HasOne<Asset>().WithMany().HasForeignKey(s => s.LogoId).OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Settings>().HasOne<Asset>().WithMany().HasForeignKey(s => s.AboutLogoId).OnDelete(DeleteBehavior.Restrict);
         m.Entity<Settings>().Property(s => s.ImageProvider).HasDefaultValue(ImageStorage.Local);
         m.Entity<Settings>().Property(s => s.ImageCacheSeconds).HasDefaultValue(ImageStorage.DefaultCacheSeconds);
         m.Entity<Settings>().Property(s => s.ImageCacheEnabled).HasDefaultValue(true).HasSentinel(true);
@@ -74,6 +77,7 @@ public sealed partial class Store
         m.Entity<Settings>().Property(s => s.NoticeBody).HasColumnType("jsonb").HasDefaultValue("[]");
         m.Entity<Settings>().Property(s => s.AboutTitle).HasMaxLength(60).HasDefaultValue(SchoolCards.DefaultAboutTitle);
         m.Entity<Settings>().Property(s => s.AboutBody).HasColumnType("jsonb").HasDefaultValue(SchoolCards.DefaultAboutBody);
+        m.Entity<Settings>().Property(s => s.UseSchoolLogoOnAbout).HasDefaultValue(true).HasSentinel(true);
         m.Entity<Campus>().Property<bool>("EverUsed").HasDefaultValue(false);
         m.Entity<Campus>().HasIndex(c => c.SearchName).IsUnique();
         m.Entity<Campus>().HasData(new Campus(Guid.Parse("00000000-0000-4000-8000-000000000001"), "主校区", "主校区", true, 0));
