@@ -41,6 +41,10 @@ OpenAPI 路径相对 `/api/v1`。样例外层仅用于分组，每条接口直�
 
 管理员在后台改学校全称、图鉴名、Logo、主题（default 默认、warm 暖色）、六位十六进制主色及校区名称、启停、排序。预览时按对比度选择前景色，可恢复日系奶油风默认主题。禁止自定义 CSS。设置和校区变更同步递增 config.version。GET /config 返回 ETag，启动及回前台带 If-None-Match，304 沿用缓存。离线保留上次配置，首次失败使用“校猫志”、默认主题、#D5A675 和空校区，并提供重试。
 
+管理员和编辑员可在「展示卡片」即时更新首页今日猫猫下方的注意事项和关于页的关于卡片。卡片含 `title` 和有序 `body` 数组。每个正文片段含 `text` 和可选的 `marks`，支持 `bold`、`italic`、`underline`、`strike` 同时生效，采用 LF 换行。标题最多 60 字，正文合计最多 4000 字和 256 个片段。正文是结构化文本，字面内容原样显示。清空注意事项正文会隐藏该卡片，`config.notice` 为 `null`。清空关于正文时仍显示标题。
+
+`config.about` 和 `config.notice` 随同一配置响应及 ETag 更新。小程序复用其持久化配置缓存，弱网时可先显示上次成功加载的内容。首次加载配置失败时沿用默认关于文案，首页隐藏注意事项。
+
 学校在构建时注入 AppID 和 HTTPS API 基址，在微信平台维护登记名称、合法域名、主体、隐私及审核。后台改图鉴名不会更改微信登记名称。AppSecret、数据库密码和管理密钥不得进入客户端。
 
 ## 建档与发布
@@ -117,6 +121,7 @@ OpenAPI 路径相对 `/api/v1`。样例外层仅用于分组，每条接口直�
 | 接口                     | 约定                                                                                                                                                                                                              |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GET、PUT /settings       | 读取学校设置，或提交 expectedVersion、schoolName、displayName、logoId、theme、primaryColor 和完整有序 campuses。校区含 id、name、enabled，新增项的 id 为 null，省略已有项表示删除。所有变更原子保存，返回新版本。 |
+| GET、PUT /school-cards   | 管理员和编辑员可读写。读取返回 version、notice 和 about。保存提交 expectedVersion 及两张卡片，成功后立即公开并返回新版本。与学校设置共用版本号，冲突时返回 409。                                                  |
 | GET、PUT /image-settings | 读取图片存储和缓存设置，或提交 expectedVersion、provider（local 或 oss）、cacheEnabled 和 cacheSeconds（1 至 3600）。与学校设置共用版本号。                                                                       |
 | POST /media              | 上传标识时 multipart 设置 purpose=logo，文件字段为 file。上传后先用于后台预览，保存设置才对外可见。猫照上传仍供编辑员使用。                                                                                       |
 | GET、POST /users         | 列出账号状态与版本，或提交 username、password、role 创建账号。角色取 Admin 或 Editor。                                                                                                                            |

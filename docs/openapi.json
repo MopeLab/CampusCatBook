@@ -63,6 +63,43 @@
         }
       }
     },
+    "/admin/school-cards": {
+      "get": {
+        "description": "管理员或编辑员读取首页注意事项和关于卡片。",
+        "responses": {
+          "200": {
+            "description": "当前卡片与学校配置版本",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SchoolCards" }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "description": "管理员或编辑员保存两张卡片，须提供后台会话及 X-CSRF。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SchoolCardsInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "已保存的卡片与新版本",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SchoolCards" }
+              }
+            }
+          },
+          "409": { "description": "学校配置版本冲突" }
+        }
+      }
+    },
     "/cats": {
       "get": {
         "parameters": [
@@ -351,9 +388,19 @@
           "theme",
           "primaryColor",
           "campuses",
-          "coatColors"
+          "coatColors",
+          "notice",
+          "about"
         ],
         "properties": {
+          "notice": {
+            "description": "首页注意事项。正文为空时为 null。",
+            "anyOf": [
+              { "$ref": "#/components/schemas/SchoolCard" },
+              { "type": "null" }
+            ]
+          },
+          "about": { "$ref": "#/components/schemas/SchoolCard" },
           "imageProvider": {
             "type": "string",
             "enum": ["local", "oss"],
@@ -431,6 +478,57 @@
               }
             }
           }
+        }
+      },
+      "SchoolCard": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "body"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 60 },
+          "body": {
+            "type": "array",
+            "maxItems": 256,
+            "description": "有序文本片段，合计最多 4000 个 Unicode 字符，换行为 LF。",
+            "items": { "$ref": "#/components/schemas/SchoolCardRun" }
+          }
+        }
+      },
+      "SchoolCardRun": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text"],
+        "properties": {
+          "text": { "type": "string", "minLength": 1, "maxLength": 4000 },
+          "marks": {
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 4,
+            "items": {
+              "type": "string",
+              "enum": ["bold", "italic", "underline", "strike"]
+            }
+          }
+        }
+      },
+      "SchoolCards": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "notice", "about"],
+        "properties": {
+          "version": { "type": "integer", "minimum": 1 },
+          "notice": { "$ref": "#/components/schemas/SchoolCard" },
+          "about": { "$ref": "#/components/schemas/SchoolCard" }
+        }
+      },
+      "SchoolCardsInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["expectedVersion", "notice", "about"],
+        "properties": {
+          "expectedVersion": { "type": "integer", "minimum": 1 },
+          "notice": { "$ref": "#/components/schemas/SchoolCard" },
+          "about": { "$ref": "#/components/schemas/SchoolCard" }
         }
       },
       "CatLifeStatus": {

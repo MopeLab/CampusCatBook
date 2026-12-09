@@ -70,6 +70,10 @@
           <view wx:else>暂时无法读取档案<button class="button-plain" plain bindtap="loadFeatured">重试</button></view>
         </view>
       </view>
+      <view wx:if="{{notice}}" class="panel school-card">
+        <view class="school-card-title" aria-role="heading">{{notice.title}}</view>
+        <rich-text class="school-card-body" nodes="{{notice.nodes}}" mode="compat" space="nbsp"/>
+      </view>
     </view>
   </scroll-view>
   <include src="../../archive-transition.wxml"/>

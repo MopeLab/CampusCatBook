@@ -66,6 +66,7 @@ public partial class Flow
         (await staff.PostAsJsonAsync(Admin + "/auth/login", login)).EnsureSuccessStatusCode();
         await Token();
         (await staff.PostAsync(Admin + "/cats", null)).EnsureSuccessStatusCode();
+        await VerifySchoolCards(staff);
         foreach (var path in new[] { "/users", "/settings", "/image-settings", "/audit-events" })
             Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync(Admin + path)).StatusCode);
         using var logo = new MultipartFormDataContent();
@@ -77,5 +78,36 @@ public partial class Flow
         Assert.Equal(HttpStatusCode.Unauthorized, (await staff.PostAsJsonAsync(Admin + "/auth/login", login)).StatusCode);
         var events = await client.GetFromJsonAsync<JsonObject>(Admin + "/audit-events?objectId=" + id);
         Assert.Equal(2, events!["items"]!.AsArray().Count);
+    }
+
+    async Task VerifySchoolCards(HttpClient staff)
+    {
+        const string url = Admin + "/school-cards", configUrl = "/api/v1/config";
+        using var anonymous = Client();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(url)).StatusCode);
+        var original = await anonymous.GetAsync(configUrl);
+        var initial = (await original.Content.ReadFromJsonAsync<JsonObject>())!;
+        Assert.Null(initial["notice"]);
+        Assert.Equal("关于校猫志", initial["about"]!["title"]!.GetValue<string>());
+        var current = (await staff.GetFromJsonAsync<JsonObject>(url))!;
+        var version = current["version"]!.GetValue<long>();
+        var notice = new { title = "请保持安静", body = new[] { new { text = "不追逐\n不抱猫", marks = new[] { "bold", "italic", "underline", "strike" } } } };
+        var about = new { title = "关于猫协", body = new[] { new { text = "A < B & C" } } };
+        var input = new { expectedVersion = version, notice, about };
+        var invalid = new { expectedVersion = version, notice, about = new { about.title, body = new[] { new { text = "图片", marks = new[] { "image" } } } } };
+        Assert.Equal(HttpStatusCode.BadRequest, (await staff.PutAsJsonAsync(url, invalid)).StatusCode);
+        (await staff.PutAsJsonAsync(url, input)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Conflict, (await staff.PutAsJsonAsync(url, input)).StatusCode);
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, configUrl);
+        request.Headers.IfNoneMatch.Add(original.Headers.ETag!);
+        var updated = await anonymous.SendAsync(request);
+        var config = (await updated.Content.ReadFromJsonAsync<JsonObject>())!;
+        Assert.Equal(version + 1, config["version"]!.GetValue<long>());
+        Assert.True(JsonNode.DeepEquals(JsonSerializer.SerializeToNode(notice), config["notice"]));
+        Assert.True(JsonNode.DeepEquals(JsonSerializer.SerializeToNode(about), config["about"]));
+        using var conditional = new HttpRequestMessage(HttpMethod.Get, configUrl);
+        conditional.Headers.IfNoneMatch.Add(updated.Headers.ETag!);
+        Assert.Equal(HttpStatusCode.NotModified, (await anonymous.SendAsync(conditional)).StatusCode);
     }
 }

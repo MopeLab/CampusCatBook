@@ -2,9 +2,9 @@
   <view style="height:{{navTop + navHeight}}px" aria-hidden="true"/>
   <scroll-view scroll-y type="list" class="page-scroll">
     <view class="screen">
-      <view class="panel">
-        <view class="title" aria-role="heading">关于校猫志</view>
-        <view class="muted">校猫志是由校园猫协维护的猫咪图鉴。你可以搜索、查看和分享校园猫咪的档案。</view>
+      <view class="panel school-card">
+        <view class="school-card-title" aria-role="heading">{{about.title}}</view>
+        <rich-text wx:if="{{about.nodes.length}}" class="school-card-body" nodes="{{about.nodes}}" mode="compat" space="nbsp"/>
       </view>
       <view class="about-motion">
         <view>减少动态效果</view>

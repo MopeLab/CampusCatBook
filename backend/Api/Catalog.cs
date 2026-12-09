@@ -75,6 +75,7 @@ public static partial class Catalog
     {
         MapPublication(app, admin);
         MapSchool(admin);
+        SchoolCards.Map(admin);
         app.MapGet("/api/v1/config", Config);
         app.MapGet("/api/v1/cats", ListPublic);
         admin.MapPost("/cats", async (Store db, HttpContext ctx) =>
@@ -124,13 +125,17 @@ public static partial class Catalog
     {
         await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead);
         var s = await db.Set<Settings>().SingleAsync();
-        var tag = new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{s.Version}\"");
+        var tag = new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"cards-{s.Version}\"");
         ctx.Response.GetTypedHeaders().ETag = tag;
+        ctx.Response.Headers.CacheControl = "private, no-cache";
         if (ctx.Request.GetTypedHeaders().IfNoneMatch?.Any(t => t.Tag == "*" || t.Compare(tag, false)) == true)
             return Results.StatusCode(304);
         var campuses = await db.Campuses.Where(c => c.Enabled).OrderBy(c => c.Position).Select(c => new { c.Id, c.Name }).ToArrayAsync();
         var coatColors = await db.Coats.OrderBy(c => c.Position).Select(c => new { c.Code, c.Label, c.Guide }).ToArrayAsync();
-        return Results.Ok(new { s.Version, s.SchoolName, s.DisplayName, s.LogoId, s.Theme, s.PrimaryColor, s.ImageProvider, campuses, coatColors });
+        var notice = SchoolCards.Notice(s);
+        return Results.Ok(new { s.Version, s.SchoolName, s.DisplayName, s.LogoId, s.Theme, s.PrimaryColor, s.ImageProvider,
+            campuses, coatColors, notice = notice.Body.Any(run => !string.IsNullOrWhiteSpace(run.Text)) ? notice : null,
+            about = SchoolCards.About(s) });
     }
 
     static async Task<IResult> Change(Store db, Guid id, long expected, HttpContext ctx, Func<Cat, Task<IResult?>> apply)

@@ -22,6 +22,20 @@ page {
   word-break: break-word;
 }
 
+.school-card-title {
+  color: var(--ink, #302923);
+  font-size: 34rpx;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.school-card-body {
+  margin-top: 16rpx;
+  color: var(--muted, #705e4f);
+  font-size: 28rpx;
+  line-height: 1.65;
+}
+
 .brand,
 .cards,
 .detail-actions {

@@ -4,6 +4,14 @@
     "schoolName": "示例大学",
     "displayName": "校猫志",
     "logoId": null,
+    "notice": null,
+    "about": {
+      "title": "关于校猫志",
+      "body": [
+        { "text": "校猫志", "marks": ["bold"] },
+        { "text": "是由校园猫协维护的猫咪图鉴。" }
+      ]
+    },
     "theme": "default",
     "primaryColor": "#D5A675",
     "campuses": [

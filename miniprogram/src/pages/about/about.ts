@@ -1,17 +1,29 @@
-import { appearance, navigationMetrics, refresh } from "../../api";
+import { appearance, navigationMetrics, refresh, school } from "../../api";
 import { reduceMotion, saveReduceMotion } from "../../cat-route";
 import { build } from "../../env";
+import { defaultAbout, renderSchoolCard } from "../../school-cards";
 
 Page({
-  data: { navTop: 24, navHeight: 44, style: "", build, reduceMotion: false },
+  data: {
+    navTop: 24,
+    navHeight: 44,
+    style: "",
+    build,
+    reduceMotion: false,
+    about: renderSchoolCard(defaultAbout),
+  },
   onLoad() {
     this.setData(navigationMetrics());
   },
   onShow() {
     this.setData({ reduceMotion: reduceMotion() });
-    const applyTheme = () => this.setData({ style: appearance().style });
-    applyTheme();
-    void refresh().then(applyTheme, () => {});
+    const applyConfig = () =>
+      this.setData({
+        style: appearance().style,
+        about: renderSchoolCard(school()?.about ?? defaultAbout),
+      });
+    applyConfig();
+    void refresh().then(applyConfig, () => {});
   },
   changeMotion(e: WechatMiniprogram.SwitchChange) {
     const value = e.detail.value;

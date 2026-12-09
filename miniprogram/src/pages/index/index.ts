@@ -15,6 +15,7 @@ import {
   type Detail,
 } from "../../api";
 import { dailyCat, today } from "../../daily";
+import { renderSchoolCard } from "../../school-cards";
 import { openCatalogSearch } from "../../catalog-search";
 import { openCatDetail, reduceMotion } from "../../cat-route";
 import {
@@ -34,6 +35,7 @@ Page({
     navHeight: 44,
     schoolName: "",
     logo: "",
+    notice: null as ReturnType<typeof renderSchoolCard> | null,
     calendar: today(),
     featured: null as Featured | null,
     reduceMotion: false,
@@ -99,6 +101,7 @@ Page({
     this.setData({
       ...appearance(),
       schoolName: config?.schoolName || "",
+      notice: config?.notice ? renderSchoolCard(config.notice) : null,
       featured: featured && { ...featured, ...cardLabels(featured) },
     });
   },

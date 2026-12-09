@@ -485,10 +485,27 @@ assert.equal(tabSwitches[2].url, "/pages/categories/categories");
 assert.equal(takeCatalogSearchFocus(), true);
 tabSwitches[2].complete();
 const [homeConfig, homeCats] = requests.splice(0);
-ok(homeConfig, null, 304);
+const notice = {
+  title: "请保持安静",
+  body: [
+    {
+      text: "不追逐\nA < B & C",
+      marks: ["bold", "italic", "underline", "strike"],
+    },
+  ],
+};
+assert.equal(page.data.notice, null);
+ok(homeConfig, { ...f.config, notice });
 ok(homeCats, { items: [f.page.items[0]], nextCursor: null });
 await tick();
 assert.equal(page.data.state, "ready");
+assert.equal(page.data.notice.title, notice.title);
+assert.equal(
+  page.data.notice.nodes[0].attrs.style,
+  "font-weight:700;font-style:italic;text-decoration:underline line-through",
+);
+assert.deepEqual(page.data.notice.nodes[1], { name: "br" });
+assert.equal(page.data.notice.nodes[2].children[0].text, "A &lt; B &amp; C");
 assert.equal(page.data.featured.campus, f.config.campuses[0].name);
 assert.match(page.data.featured.src, /\/card$/);
 page.selectComponent = () => ({ coverRects: async () => null });
@@ -574,6 +591,20 @@ await tick();
 assert.equal(page.data.state, "ready");
 page.onUnload();
 console.log("小黄历、首页分类入口、随机抽选及单次请求打开详情检查通过");
+
+await import("../miniprogram/dist/pages/about/about.js");
+page.onLoad();
+page.onShow();
+assert.equal(page.data.about.title, f.config.about.title);
+assert.equal(page.data.about.nodes[0].children[0].text, "校猫志");
+requests.shift().fail({ errMsg: "request:fail timeout" });
+await tick();
+assert.equal(page.data.about.title, f.config.about.title);
+page.onShow();
+ok(requests.shift(), { ...f.config, about: { title: "关于猫协", body: [] } });
+await tick();
+assert.deepEqual(page.data.about, { title: "关于猫协", nodes: [] });
+console.log("展示卡片格式、换行、缓存与弱网回退检查通过");
 
 const require = createRequire(import.meta.url);
 const categoryPath = "../miniprogram/dist/pages/categories/categories.js";

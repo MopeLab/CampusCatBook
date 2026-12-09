@@ -1,8 +1,17 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from "vue";
+import {
+  ref,
+  computed,
+  defineAsyncComponent,
+  onMounted,
+  onUnmounted,
+} from "vue";
 import { request, ApiError } from "./api";
 import { palette } from "../miniprogram/src/theme";
 import type { components } from "../generated/api";
+const SchoolCardEditor = defineAsyncComponent(
+  () => import("./SchoolCardEditor.vue"),
+);
 type Campus = {
   id: string | null;
   name: string;
@@ -12,7 +21,7 @@ type Campus = {
 };
 type Settings = Omit<
   components["schemas"]["Config"],
-  "coatColors" | "campuses" | "imageProvider"
+  "coatColors" | "campuses" | "imageProvider" | "notice" | "about"
 > & { campuses: Campus[] };
 type ImageSettings = {
   version: number;
@@ -45,6 +54,7 @@ const busy = ref(false),
   error = ref(""),
   baseline = ref("");
 const settings = ref<Settings>(),
+  cards = ref<components["schemas"]["SchoolCards"]>(),
   images = ref<ImageSettings>(),
   accounts = ref<Account[]>([]),
   events = ref<Events>();
@@ -59,10 +69,24 @@ const objectId = ref(""),
 const colors = computed(() =>
   palette(settings.value?.primaryColor, settings.value?.theme),
 );
+const currentSettings = computed(
+  () => settings.value ?? images.value ?? cards.value,
+);
 const dirty = computed(
   () =>
-    (settings.value || images.value) &&
-    JSON.stringify(settings.value || images.value) !== baseline.value,
+    currentSettings.value &&
+    JSON.stringify(currentSettings.value) !== baseline.value,
+);
+const validCards = computed(
+  () =>
+    cards.value &&
+    [cards.value.notice, cards.value.about].every(
+      (card) =>
+        card.title.trim() &&
+        [...card.title.trim()].length <= 60 &&
+        card.body.length <= 256 &&
+        card.body.reduce((sum, run) => sum + [...run.text].length, 0) <= 4000,
+    ),
 );
 const actions: Record<string, string> = {
   publish: "发布档案",
@@ -72,6 +96,7 @@ const actions: Record<string, string> = {
   "user.update": "调整账号",
   "user.password": "修改密码",
   "settings.update": "修改设置",
+  "school_cards.update": "修改展示卡片",
   "image_settings.update": "修改图片存储",
   "campus.create": "新增校区",
   "campus.update": "调整校区",
@@ -121,6 +146,18 @@ async function imageSettings(save = false) {
         })
       : await request<ImageSettings>("/admin/image-settings");
   baseline.value = JSON.stringify(images.value);
+}
+async function schoolCards(save = false) {
+  const value = cards.value;
+  cards.value =
+    save && value
+      ? await request("/admin/school-cards", "PUT", {
+          expectedVersion: value.version,
+          notice: value.notice,
+          about: value.about,
+        })
+      : await request("/admin/school-cards");
+  baseline.value = JSON.stringify(cards.value);
 }
 function logo(e: Event) {
   const el = e.target as HTMLInputElement,
@@ -187,6 +224,7 @@ async function query(start = 0) {
 function reload() {
   if (!leave()) return;
   if (props.tab === "学校设置") run(() => school());
+  if (props.tab === "展示卡片") run(() => schoolCards());
   if (props.tab === "图片存储") run(() => imageSettings());
   if (props.tab === "人员账号") run(users);
   if (props.tab === "操作记录") run(() => query());
@@ -206,6 +244,26 @@ onUnmounted(() => window.removeEventListener("beforeunload", guard));
       </button>
     </div>
     <fieldset :disabled="busy">
+      <form
+        v-if="cards"
+        @submit.prevent="run(() => schoolCards(true), '卡片已保存')"
+      >
+        <SchoolCardEditor
+          label="注意事项"
+          v-model:title="cards.notice.title"
+          v-model:body="cards.notice.body"
+          :busy="busy"
+        />
+        <SchoolCardEditor
+          label="关于卡片"
+          v-model:title="cards.about.title"
+          v-model:body="cards.about.body"
+          :busy="busy"
+        />
+        <button class="primary" :disabled="!dirty || !validCards">
+          保存卡片
+        </button>
+      </form>
       <form
         v-if="settings"
         @submit.prevent="run(() => school(true), '设置已保存')"
@@ -353,10 +411,14 @@ onUnmounted(() => window.removeEventListener("beforeunload", guard));
           图片存储方式
           <select v-model="images.provider">
             <option value="local">本地存储</option>
-            <option value="oss" :disabled="!images.ossConfigured">阿里云 OSS</option>
+            <option value="oss" :disabled="!images.ossConfigured">
+              阿里云 OSS
+            </option>
           </select>
         </label>
-        <small v-if="!images.ossConfigured">请在服务端配置 OSS Bucket、地域和访问凭据。</small>
+        <small v-if="!images.ossConfigured"
+          >请在服务端配置 OSS Bucket、地域和访问凭据。</small
+        >
         <small>切换前请手动复制已有图片至目标存储，并保留目录和文件名。</small>
         <label class="row">
           <input v-model="images.cacheEnabled" type="checkbox" />缓存公开图片
@@ -397,7 +459,8 @@ onUnmounted(() => window.removeEventListener("beforeunload", guard));
             >
           </div>
           <small
-            >密码为 8 至 256 位，须含大小写字母和数字。编辑员可直接发布与下架档案。</small
+            >密码为 8 至 256
+            位，须含大小写字母和数字。编辑员可直接发布与下架档案。</small
           >
           <button class="primary">创建账号</button>
         </form>
@@ -465,7 +528,9 @@ onUnmounted(() => window.removeEventListener("beforeunload", guard));
             maxlength="256"
             required
         /></label>
-        <small>密码为 8 至 256 位，须含大小写字母和数字。修改后需要重新登录。</small>
+        <small
+          >密码为 8 至 256 位，须含大小写字母和数字。修改后需要重新登录。</small
+        >
         <button class="primary">确认修改</button>
       </form>
     </fieldset>

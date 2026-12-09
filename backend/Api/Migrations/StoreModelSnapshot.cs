@@ -568,6 +568,19 @@ namespace Api.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AboutBody")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValue("[{\"text\":\"校猫志是由校园猫协维护的猫咪图鉴。你可以搜索、查看和分享校园猫咪的档案。\"}]");
+
+                    b.Property<string>("AboutTitle")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasDefaultValue("关于校猫志");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasColumnType("text");
@@ -590,6 +603,19 @@ namespace Api.Migrations
 
                     b.Property<Guid?>("LogoId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("NoticeBody")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValue("[]");
+
+                    b.Property<string>("NoticeTitle")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasDefaultValue("注意事项");
 
                     b.Property<string>("PrimaryColor")
                         .IsRequired()
@@ -619,10 +645,14 @@ namespace Api.Migrations
                         new
                         {
                             Id = 1,
+                            AboutBody = "[{\"text\":\"校猫志是由校园猫协维护的猫咪图鉴。你可以搜索、查看和分享校园猫咪的档案。\"}]",
+                            AboutTitle = "关于校猫志",
                             DisplayName = "校猫志",
                             ImageCacheEnabled = true,
                             ImageCacheSeconds = 300,
                             ImageProvider = "local",
+                            NoticeBody = "[]",
+                            NoticeTitle = "注意事项",
                             PrimaryColor = "#236552",
                             SchoolName = "示例大学",
                             Theme = "default",
