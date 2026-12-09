@@ -36,7 +36,7 @@
             <view>{{calendar.avoid}}</view>
           </view>
         </view>
-        <view class="almanac-note">仅供娱乐</view>
+        <view class="almanac-note">*仅供娱乐喵</view>
       </view>
 
       <view class="daily-feature">

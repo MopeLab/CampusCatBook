@@ -139,7 +139,7 @@ page {
 .almanac-note {
   margin-top: 10rpx;
   color: var(--muted, #705e4f);
-  font-size: 22rpx;
+  font-size: 18rpx;
   text-align: right;
 }
 
