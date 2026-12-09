@@ -316,11 +316,11 @@ function change(action: "draft" | "publish" | "unpublish") {
         >
         <fieldset :disabled="busy">
           <label
-            >主名<input v-model="form.name" placeholder="最多 40 字"
+            >主名 *<input v-model="form.name" placeholder="最多 40 字"
           /></label>
           <div class="pair">
             <label
-              >校区<select v-model="form.campusId">
+              >校区 *<select v-model="form.campusId">
                 <option :value="null">请选择</option>
                 <option
                   v-for="c in campuses"
@@ -332,7 +332,7 @@ function change(action: "draft" | "publish" | "unpublish") {
               </select></label
             >
             <label
-              >花色<select v-model="form.coatColor" aria-describedby="coat-guide">
+              >花色 *<select v-model="form.coatColor" aria-describedby="coat-guide">
                 <option :value="null">请选择</option>
                 <option v-for="c in config?.coatColors" :value="c.code">
                   {{ c.label }}
@@ -357,12 +357,12 @@ function change(action: "draft" | "publish" | "unpublish") {
           </label>
           <div v-if="lifeStatus.date" class="pair">
             <label
-              >{{ lifeStatus.date }}（选填）<input
+              >{{ lifeStatus.date }}<input
                 type="date"
                 v-model="form.statusDate"
             /></label>
             <label
-              >{{ lifeStatus.note }}（选填）<input
+              >{{ lifeStatus.note }}<input
                 v-model="form.statusNote"
                 maxlength="200"
             /></label>
@@ -411,7 +411,7 @@ function change(action: "draft" | "publish" | "unpublish") {
               accept="image/jpeg,image/png,image/webp"
               @change="upload"
             /><small
-              >照片可选，未上传时使用默认封面。首张照片为封面，每张最多 10 MiB。</small
+              >首张照片为封面，每张最多 10 MiB。未上传时使用默认封面。</small
             ></label
           >
           <label
@@ -422,7 +422,7 @@ function change(action: "draft" | "publish" | "unpublish") {
             />
           </label>
           <label>辨认特征<input v-model="form.marks" /></label>
-          <label>出没地点（选填）<input v-model="form.location" maxlength="200" /></label>
+          <label>出没地点<input v-model="form.location" maxlength="200" /></label>
           <label>
             绝育情况
             <select v-model="form.neuterStatus">
@@ -432,7 +432,7 @@ function change(action: "draft" | "publish" | "unpublish") {
             </select>
           </label>
           <div class="temperament-field">
-            <label>性格（选填）<input ref="temperamentInput" v-model="form.temperament" maxlength="200" /></label>
+            <label>性格<input ref="temperamentInput" v-model="form.temperament" maxlength="200" /></label>
             <details ref="temperamentPicker" @toggle="loadTemperaments">
               <summary>快捷填充</summary>
               <small v-if="loadingTemperaments" aria-live="polite">正在读取性格选项…</small>
@@ -469,7 +469,7 @@ function change(action: "draft" | "publish" | "unpublish") {
               class="custom-field"
             >
               <label
-                >字段名称<input v-model="field.label" maxlength="40"
+                >字段名称 *<input v-model="field.label" maxlength="40"
               /></label>
               <label
                 >内容<textarea v-model="field.value" rows="2" maxlength="500" />

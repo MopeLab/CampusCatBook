@@ -105,7 +105,8 @@ try {
   await expect(
     page.getByText("这里会出现快捷选项", { exact: false }),
   ).toBeVisible();
-  await input("性格（选填）").fill("亲人不可抱");
+  const temperament = page.getByLabel("性格", { exact: true });
+  await temperament.fill("亲人不可抱");
   await button("添加字段").click();
   await input("字段名称").first().fill("体重");
   await input("内容").first().fill("5 kg");
@@ -153,7 +154,7 @@ try {
   await expect(input("送养日期")).toHaveValue("2026-12-01");
   await expect(input("出没地点")).toHaveValue("图书馆南侧");
   await expect(input("绝育情况")).toHaveValue("neutered");
-  await expect(input("性格（选填）")).toHaveValue("亲人不可抱");
+  await expect(temperament).toHaveValue("亲人不可抱");
   await expect(input("字段名称").last()).toHaveValue("生日");
   await expect
     .poll(() => thumbs.first().evaluate((img) => img.naturalWidth))

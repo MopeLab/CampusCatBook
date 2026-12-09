@@ -109,7 +109,7 @@ async function configureCards(page, origin, schoolLogo) {
   await button("登录").click();
   await expect(button("新建档案")).toBeEnabled();
   await button("新建档案").click();
-  const temperament = page.getByLabel("性格（选填）");
+  const temperament = page.getByLabel("性格", { exact: true });
   await expect(temperament).toHaveValue("");
   await page.locator("summary").filter({ hasText: "快捷填充" }).click();
   await button("亲人不可抱").click();
