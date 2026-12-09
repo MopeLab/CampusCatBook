@@ -451,6 +451,18 @@ assert.equal(newYear.solar, "2月17日");
 assert.equal(newYear.lunar, "正月初一");
 assert.notEqual(newYear.good, beforeNewYear.good);
 assert.notEqual(newYear.avoid, beforeNewYear.avoid);
+const sameDay = today(Date.parse("2026-02-17T12:00:00Z"));
+assert.equal(sameDay.good, newYear.good);
+assert.equal(sameDay.avoid, newYear.avoid);
+for (let day = 1; day <= 31; day++) {
+  const { good, avoid } = today(Date.UTC(2026, 0, day));
+  for (const row of [good, avoid]) {
+    const entries = row.split(" · ");
+    assert.equal(entries.length, 2);
+    assert.equal(new Set(entries).size, 2);
+    assert(entries.every(Boolean));
+  }
+}
 assert.equal(today(Date.parse("2025-07-25T04:00:00Z")).lunar, "闰六月初一");
 
 const paged = dailyCat(newYear.key);

@@ -44,19 +44,31 @@ const lunarDays = [
   "三十",
 ];
 const suitable = [
-  "安静观察 · 远远拍照",
-  "摸头 · 挠下巴",
-  "按需投喂 · 清理食盆",
-  "换清水 · 轻声招呼",
-  "等猫靠近 · 轻摸头",
+  // 日常互动
+  '适量投喂', '喂水', '摸摸', '陪伴',
+  '玩耍', '拍照', '探望', '偶遇',
+  // 日常照料
+  '添粮', '换水', '清洁食盆', '整理猫窝',
+  '搭建猫窝',
+  // 互动
+  '观察猫猫', '记录猫猫', '与猫对视',
+  '欣赏猫猫', '夸夸猫猫', '寻找猫猫',
+  '给猫画像', '分享猫片', '静静陪伴',
+  '远远观望', '收获猫缘', '随缘遇猫',
 ];
+
 const unsuitable = [
-  "摸尾巴 · 强抱",
-  "喂猫条 · 扰睡",
-  "追赶 · 堵路",
-  "喂人食 · 开闪光",
-  "掀猫窝 · 强摸",
-  "摸肚皮 · 拉猫出窝",
+  // 不当互动
+  '追逐猫猫', '惊吓猫猫', '强行抚摸',
+  '强行抱猫', '拉拽尾巴', '闪光拍照',
+  // 不当投喂
+  '过度投喂', '投喂剩饭', '过量喂零食',
+  '随意投喂', '投喂猫条', '投喂人食',
+  // 趣味提醒
+  '叫醒猫猫', '打扰猫梦', '打扰进食',
+  '打扰哺乳', '围观猫猫', '强行贴贴',
+  '打扰午睡', '强求猫缘', '打扰梳毛',
+  '强行合照', '擅闯猫窝', '打扰独处',
 ];
 
 let lunarCalendar: Intl.DateTimeFormat | undefined;
@@ -69,6 +81,13 @@ try {
   if (format.resolvedOptions().calendar === "chinese") lunarCalendar = format;
 } catch {}
 
+function dailyPair(entries: readonly string[], day: string, group: string) {
+  const first = dailyRank(day, group + ":first") % entries.length;
+  const slot = dailyRank(day, group + ":second") % (entries.length - 1);
+  const second = slot < first ? slot : slot + 1;
+  return entries[first] + " · " + entries[second];
+}
+
 export function today(now = Date.now()) {
   const local = now + chinaOffset;
   const date = new Date(local);
@@ -77,19 +96,15 @@ export function today(now = Date.now()) {
   const month = parts?.find((part) => part.type === "month")?.value;
   const lunarDay =
     lunarDays[Number(parts?.find((part) => part.type === "day")?.value) - 1];
+  const key = date.toISOString().slice(0, 10);
   return {
-    key: date.toISOString().slice(0, 10),
+    key,
     year: date.getUTCFullYear(),
     solar: date.getUTCMonth() + 1 + "月" + date.getUTCDate() + "日",
     weekday: weekdays[date.getUTCDay()],
     lunar: month && lunarDay ? month + lunarDay : "",
-    good: suitable[
-      ((dayIndex % suitable.length) + suitable.length) % suitable.length
-    ],
-    avoid:
-      unsuitable[
-        ((dayIndex % unsuitable.length) + unsuitable.length) % unsuitable.length
-      ],
+    good: dailyPair(suitable, key, "suitable"),
+    avoid: dailyPair(unsuitable, key, "unsuitable"),
     untilMidnight: (dayIndex + 1) * dayMs - local,
   };
 }
