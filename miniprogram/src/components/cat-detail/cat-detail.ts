@@ -13,7 +13,7 @@ import {
   type Detail,
 } from "../../api";
 import type { CatPreview } from "../../cat-route";
-import { lifeStatuses } from "../../cat-status";
+import { lifeStatuses, neuterStatuses } from "../../cat-status";
 
 type Photo = {
   id: string;
@@ -47,6 +47,7 @@ Component({
     coat: "",
     lifeStatusLabel: "",
     lifeStatusIcon: "",
+    neuterStatusLabel: "",
     statusDateLabel: "",
     statusNoteLabel: "",
     thumbnail: "",
@@ -246,6 +247,7 @@ Component({
         slide,
         photos,
         aliases: cat.aliases.join("、"),
+        neuterStatusLabel: neuterStatuses[cat.neuterStatus] ?? neuterStatuses.unknown,
         thumbnail: sameCover ? thumbnail : "",
         cover: hasPhotos ? "" : placeholderCover(cat.coatColor),
         state: "ready",

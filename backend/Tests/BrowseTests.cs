@@ -159,14 +159,17 @@ public partial class Flow
         var draft = new Draft("团子", campus, "black", [], [], "", "")
         {
             LifeStatus = CatLifeStatus.Deceased,
+            NeuterStatus = CatNeuterStatus.Neutered,
             StatusDate = new DateOnly(2026, 12, 1),
             StatusNote = " 病逝 ",
             CustomFields = [new("性格", " 亲人 "), new("生日", " "), new("体重", "5 kg")]
         };
         Assert.Equal(HttpStatusCode.BadRequest, (await Save(healthy, draft with { CustomFields = [new("Ａ", "一"), new("a", "二")] })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Save(healthy, draft with { NeuterStatus = "invalid" })).StatusCode);
         healthy = await Result(Save(healthy, draft));
         var before = await DetailOf(healthy.Id);
         Assert.Equal(CatLifeStatus.Healthy, before.LifeStatus);
+        Assert.Equal(CatNeuterStatus.Unknown, before.NeuterStatus);
         Assert.Null(before.StatusDate);
         Assert.Null(before.StatusNote);
         Assert.Null(before.CustomFields);
@@ -175,6 +178,7 @@ public partial class Flow
         Assert.Equal(3, healthy.Published!.CustomFields!.Length);
         var published = await DetailOf(healthy.Id);
         Assert.Equal(CatLifeStatus.Deceased, published.LifeStatus);
+        Assert.Equal(CatNeuterStatus.Neutered, published.NeuterStatus);
         Assert.Equal(draft.StatusDate, published.StatusDate);
         Assert.Equal("病逝", published.StatusNote);
         Assert.Equal(new CustomField[] { new("性格", "亲人"), new("体重", "5 kg") }, published.CustomFields);
@@ -182,9 +186,11 @@ public partial class Flow
 
         healthy = await Result(Change(healthy, "unpublish"));
         Assert.Equal(healthy.Draft!.StatusDate, published.StatusDate);
+        Assert.Equal(CatNeuterStatus.Neutered, healthy.Draft.NeuterStatus);
         Assert.Equal(3, healthy.Draft.CustomFields.Length);
-        healthy = await Result(Save(healthy, draft with { LifeStatus = CatLifeStatus.Healthy }));
+        healthy = await Result(Save(healthy, draft with { LifeStatus = CatLifeStatus.Healthy, NeuterStatus = CatNeuterStatus.Unneutered }));
         Assert.Null(healthy.Draft!.StatusDate);
         Assert.Null(healthy.Draft.StatusNote);
+        Assert.Equal(CatNeuterStatus.Unneutered, (await Result(Change(healthy))).Published!.NeuterStatus);
     }
 }

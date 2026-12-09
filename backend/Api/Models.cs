@@ -42,6 +42,7 @@ public sealed class Revision
     public string Marks { get; set; } = "";
     public string Bio { get; set; } = "";
     public string? Location { get; set; }
+    public string NeuterStatus { get; set; } = CatNeuterStatus.Unknown;
     public string LifeStatus { get; set; } = CatLifeStatus.Healthy;
     public DateOnly? StatusDate { get; set; }
     public string? StatusNote { get; set; }
@@ -105,6 +106,8 @@ public sealed partial class Store
         revision.HasIndex(r => r.CatId, "one_draft").IsUnique().HasFilter("\"PublishedAt\" IS NULL");
         revision.Property(r => r.LifeStatus).HasMaxLength(12).HasDefaultValue(CatLifeStatus.Healthy);
         revision.Property(r => r.Location).HasMaxLength(200);
+        revision.Property(r => r.NeuterStatus).HasMaxLength(10).HasDefaultValue(CatNeuterStatus.Unknown);
+        revision.ToTable(t => t.HasCheckConstraint("valid_neuter_status", CatNeuterStatus.CheckConstraint));
         revision.Property(r => r.StatusNote).HasMaxLength(200);
         revision.Property(r => r.CustomFieldsJson).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb");
         revision.HasIndex(r => r.LifeStatus).HasFilter("\"Live\"");

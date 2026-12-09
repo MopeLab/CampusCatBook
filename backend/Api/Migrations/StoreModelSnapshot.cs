@@ -521,6 +521,13 @@ namespace Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("NeuterStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("unknown");
+
                     b.Property<DateTime?>("PublishedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -561,6 +568,8 @@ namespace Api.Migrations
                             t.HasCheckConstraint("live_is_published", "NOT \"Live\" OR (\"PublishedAt\" IS NOT NULL AND \"CampusId\" IS NOT NULL AND \"CoatColor\" IS NOT NULL AND length(\"Name\") > 0)");
 
                             t.HasCheckConstraint("valid_life_status", "\"LifeStatus\" IN ('healthy', 'hospitalized', 'missing', 'adopted', 'deceased')");
+
+                            t.HasCheckConstraint("valid_neuter_status", "\"NeuterStatus\" IN ('neutered', 'unneutered', 'unknown')");
                         });
                 });
 

@@ -619,6 +619,11 @@
         "enum": ["on-campus", "graduated", "on-leave", "memorial"],
         "description": "在校为健康，毕业为送养，休学为送医或失踪，喵星为离世。"
       },
+      "CatNeuterStatus": {
+        "type": "string",
+        "enum": ["neutered", "unneutered", "unknown"],
+        "description": "依次为已绝育、未绝育、未知。"
+      },
       "CatCustomField": {
         "type": "object",
         "additionalProperties": false,
@@ -733,7 +738,8 @@
           "photoIds",
           "firstPublishedAt",
           "publishedAt",
-          "lifeStatus"
+          "lifeStatus",
+          "neuterStatus"
         ],
         "if": { "properties": { "coverId": { "type": "null" } } },
         "then": {
@@ -815,6 +821,7 @@
           "lifeStatus": { "$ref": "#/components/schemas/CatLifeStatus" },
           "statusDate": { "type": "string", "format": "date" },
           "statusNote": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "neuterStatus": { "$ref": "#/components/schemas/CatNeuterStatus" },
           "location": {
             "type": "string",
             "minLength": 1,
@@ -889,6 +896,10 @@
           "lifeStatus": { "$ref": "#/components/schemas/CatLifeStatus" },
           "statusDate": { "type": ["string", "null"], "format": "date" },
           "statusNote": { "type": ["string", "null"], "maxLength": 200 },
+          "neuterStatus": {
+            "$ref": "#/components/schemas/CatNeuterStatus",
+            "default": "unknown"
+          },
           "location": {
             "type": ["string", "null"],
             "maxLength": 200,

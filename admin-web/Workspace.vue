@@ -6,6 +6,7 @@ type S = components["schemas"];
 type Cat = S["AdminCat"];
 type Form = S["Draft"] & {
   lifeStatus: S["CatLifeStatus"];
+  neuterStatus: S["CatNeuterStatus"];
   customFields: S["CatCustomField"][];
 };
 const props = defineProps<{ initialCampus: string }>();
@@ -29,6 +30,11 @@ type Page = {
 };
 const base = "/admin/cats";
 const labels = { draft: "未发布", published: "已发布", unpublished: "已下架" };
+const neuterStatuses = {
+  neutered: "已绝育",
+  unneutered: "未绝育",
+  unknown: "未知",
+} satisfies Record<S["CatNeuterStatus"], string>;
 const lifeStatuses = {
   healthy: { label: "健康", date: "", note: "" },
   hospitalized: { label: "送医", date: "送医日期", note: "送医原因" },
@@ -102,6 +108,7 @@ function show(c: Cat) {
     marks: d.marks,
     bio: d.bio,
     location: d.location ?? "",
+    neuterStatus: d.neuterStatus ?? "unknown",
     photoIds: d.photoIds.filter((id) => id !== defaultCoverId),
     lifeStatus: d.lifeStatus ?? "healthy",
     statusDate: d.statusDate ?? "",
@@ -392,6 +399,14 @@ function change(action: "draft" | "publish" | "unpublish") {
           </label>
           <label>辨认特征<input v-model="form.marks" /></label>
           <label>出没地点（选填）<input v-model="form.location" maxlength="200" /></label>
+          <label>
+            绝育情况
+            <select v-model="form.neuterStatus">
+              <option v-for="(label, code) in neuterStatuses" :key="code" :value="code">
+                {{ label }}
+              </option>
+            </select>
+          </label>
           <label
             >简介<textarea
               rows="4"
@@ -475,6 +490,7 @@ function change(action: "draft" | "publish" | "unpublish") {
           <p>{{ form.aliases.join("、") }}</p>
           <p>{{ form.marks }}</p>
           <p v-if="form.location">出没地点　{{ form.location }}</p>
+          <p>绝育情况　{{ neuterStatuses[form.neuterStatus] }}</p>
           <p>{{ form.bio }}</p>
           <template v-for="field in form.customFields" :key="field.label">
             <p v-if="field.value">
