@@ -13,12 +13,20 @@ const project = JSON.parse(
 assert.equal(project.setting.compileWorklet, true);
 assert.deepEqual(project.packOptions.include, [
   { type: "folder", value: "assets/covers" },
+  { type: "folder", value: "assets/status" },
 ]);
 for (const { code } of f.config.coatColors) {
   const jpg = readFileSync(
     new URL(`../miniprogram/dist/assets/covers/${code}.jpg`, import.meta.url),
   );
   assert.deepEqual([...jpg.subarray(0, 2)], [0xff, 0xd8]);
+}
+const { lifeStatuses } = await import("../miniprogram/dist/cat-status.js");
+for (const { icon } of Object.values(lifeStatuses)) {
+  const png = readFileSync(
+    new URL(`../miniprogram/dist${icon}`, import.meta.url),
+  );
+  assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
 }
 
 const requests = [];
@@ -83,6 +91,7 @@ mountDetail(page.data);
 assert.equal(page.data.thumbnail, src);
 assert.equal(page.data.preview.name, "团子");
 assert.equal(page.data.lifeStatusLabel, "健康");
+assert.equal(page.data.lifeStatusIcon, lifeStatuses.healthy.icon);
 const edgeEvents = [];
 page.triggerEvent = (name) => edgeEvents.push(name);
 const touchAt = (clientX, clientY, identifier = 1) => ({
@@ -159,6 +168,7 @@ await tick();
 assert.equal(page.data.state, "hidden");
 assert.equal(page.data.cat, null);
 assert.equal(page.data.lifeStatusLabel, "");
+assert.equal(page.data.lifeStatusIcon, "");
 assert.equal(page.data.preview, null);
 assert.equal(page.data.thumbnail, "");
 page.load();
@@ -187,6 +197,7 @@ ok(adoptedConfig, null, 304);
 ok(adoptedDetail, f.details[1]);
 await tick();
 assert.equal(page.data.lifeStatusLabel, "送养");
+assert.equal(page.data.lifeStatusIcon, lifeStatuses.adopted.icon);
 assert.equal(page.data.statusDateLabel, "送养日期");
 assert.equal(page.data.cat.statusDate, "2026-11-20");
 assert.equal(page.data.cat.statusNote, undefined);

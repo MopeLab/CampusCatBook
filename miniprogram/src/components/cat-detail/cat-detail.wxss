@@ -1,3 +1,16 @@
+.detail-life-status {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.life-status-icon {
+  flex: none;
+  width: 19px;
+  height: 19px;
+}
+
 .detail-transition {
   position: relative;
 }

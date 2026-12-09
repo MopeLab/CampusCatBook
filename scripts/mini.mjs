@@ -30,7 +30,7 @@ if (
   );
 const dir = "miniprogram/dist/";
 const source = "miniprogram/src/";
-const covers = "assets/covers";
+const assetFolders = ["assets/covers", "assets/status"];
 const tabIcons = app.tabBar.list
   .flatMap(({ iconPath, selectedIconPath }) => [iconPath, selectedIconPath])
   .filter(Boolean);
@@ -39,9 +39,11 @@ for (const path of [
   "app.wxss",
   "archive-transition.wxml",
   "assets/coats/unknown.png",
-  ...readdirSync(source + covers)
-    .filter((name) => name.endsWith(".jpg"))
-    .map((name) => covers + "/" + name),
+  ...assetFolders.flatMap((folder) =>
+    readdirSync(source + folder)
+      .filter((name) => /\.(jpg|png)$/.test(name))
+      .map((name) => folder + "/" + name),
+  ),
   ...[...app.pages, "components/cat-detail/cat-detail"].flatMap((page) => {
     const styles = page + ".wxss";
     return [
@@ -90,7 +92,9 @@ writeFileSync(
       appid,
       projectname: "CampusCatBook",
       compileType: "miniprogram",
-      packOptions: { include: [{ type: "folder", value: covers }] },
+      packOptions: {
+        include: assetFolders.map((value) => ({ type: "folder", value })),
+      },
       setting: {
         urlCheck: !dev,
         es6: true,

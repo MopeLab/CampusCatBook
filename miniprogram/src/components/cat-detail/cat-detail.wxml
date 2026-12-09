@@ -28,7 +28,11 @@
           <view wx:if="{{cat || preview}}" class="title">{{cat ? cat.name : preview.name}}</view>
           <view wx:if="{{aliases}}" class="muted">又名 {{aliases}}</view>
           <view wx:if="{{campus || coat}}" class="meta">{{campus}}{{campus && coat ? ' · ' : ''}}{{coat}}</view>
-          <view wx:if="{{lifeStatusLabel}}" class="meta detail-life-status">当前状态 · {{lifeStatusLabel}}</view>
+          <view wx:if="{{lifeStatusLabel}}" class="meta detail-life-status">
+            <view>当前状态</view>
+            <image class="life-status-icon" src="{{lifeStatusIcon}}" mode="aspectFit" aria-hidden="true"/>
+            <view>{{lifeStatusLabel}}</view>
+          </view>
           <button class="button-plain detail-button" size="mini" plain wx:if="{{configError}}" bindtap="config">重试学校配置</button>
           <view wx:if="{{state === 'error'}}" class="detail-status" aria-role="status">
             {{errorMessage}}<button class="button-plain detail-button" size="mini" plain bindtap="load">重试</button>

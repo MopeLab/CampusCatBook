@@ -44,6 +44,7 @@ Component({
     campus: "",
     coat: "",
     lifeStatusLabel: "",
+    lifeStatusIcon: "",
     statusDateLabel: "",
     statusNoteLabel: "",
     thumbnail: "",
@@ -154,6 +155,7 @@ Component({
         ...appearance(),
         ...(cat ? cardLabels(cat) : {}),
         lifeStatusLabel: status?.label || "",
+        lifeStatusIcon: status?.icon || "",
         statusDateLabel: status?.date || "",
         statusNoteLabel: status?.note || "",
       });
@@ -255,6 +257,7 @@ Component({
         campus: "",
         coat: "",
         lifeStatusLabel: "",
+        lifeStatusIcon: "",
       });
     },
     changePhoto(e: WechatMiniprogram.CustomEvent<{ current: number }>) {
