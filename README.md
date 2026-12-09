@@ -68,6 +68,4 @@ npm run build:mini
 
 [学校接入、备份恢复与升级](docs/operations.md)
 
-[使用与接口约定](docs/contract.md) · [公开 OpenAPI](docs/openapi.json) · [虚构样例](docs/examples.json) · [页面线框](docs/screens.svg)
-
-[两端视觉语言](docs/visual-language.md)
+[使用与接口约定](docs/contract.md) · [公开 OpenAPI](docs/openapi.json) · [虚构样例](docs/examples.json)

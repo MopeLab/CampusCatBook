@@ -1,6 +1,6 @@
 # 校猫志 v1 使用与接口约定
 
-[页面线框](screens.svg) · [OpenAPI](openapi.json) · [虚构样例](examples.json)
+[OpenAPI](openapi.json) · [虚构样例](examples.json)
 
 一校独立部署，访客无需登录、手机号或定位。首版只公开校区，不做地图、实时踪迹、投稿或评论。图片编号仅作占位。发布者须确认照片授权，检查文字和背景是否暴露投喂点。
 
