@@ -348,9 +348,7 @@ onUnmounted(() => window.removeEventListener("beforeunload", guard));
             />{{ settings.schoolName }}
           </div>
         </div>
-        <small
-          >预览仅影响图鉴展示。微信登记名称和合法域名在微信平台管理。</small
-        >
+        <small>本页面设置仅影响小程序内展示。小程序登记名称、Logo 请前往微信小程序平台管理。</small>
         <h2>校区</h2>
         <p>停用前，先打开该校区的公开档案，切换到其他校区并逐一确认发布。</p>
         <div v-for="(c, i) in settings.campuses" class="entry">
@@ -444,7 +442,7 @@ onUnmounted(() => window.removeEventListener("beforeunload", guard));
           </select>
         </label>
         <small v-if="!images.ossConfigured"
-          >请在服务端配置 OSS Bucket、地域和访问凭据。</small
+          >请参阅文档在服务端配置 OSS Bucket、地域和访问凭据。</small
         >
         <small>切换前请手动复制已有图片至目标存储，并保留目录和文件名。</small>
         <label class="row">

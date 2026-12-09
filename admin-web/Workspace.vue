@@ -341,7 +341,7 @@ function change(action: "draft" | "publish" | "unpublish") {
             >
           </div>
           <small id="coat-guide">
-            {{ coat?.guide || "按远看最容易辨认的特征来选。优先看重点色、三花或玳瑁，再看主体颜色和明显条纹。" }}
+            {{ coat?.guide || "请按远看最容易辨认的特征来选。优先看重点色、三花或玳瑁，再看主体颜色和明显条纹。" }}
           </small>
           <label
             >猫咪当前状态
@@ -411,11 +411,11 @@ function change(action: "draft" | "publish" | "unpublish") {
               accept="image/jpeg,image/png,image/webp"
               @change="upload"
             /><small
-              >首张照片为封面，每张最多 10 MiB。未上传时使用默认封面。</small
+              >首张照片默认为封面，每张最多 10 MiB。未上传时使用默认封面。</small
             ></label
           >
           <label
-            >别名<textarea
+            >别名 (一行一个)<textarea
               rows="2"
               placeholder="每行一个，最多 12 个"
               v-model="aliases"
@@ -483,7 +483,7 @@ function change(action: "draft" | "publish" | "unpublish") {
               </button>
             </div>
           </section>
-          <small>发布前请填好主名、校区和花色，再保存草稿。</small>
+          <small>请先保存草稿，再预览发布。</small>
           <div class="actions">
             <button
               v-if="cat.published"
