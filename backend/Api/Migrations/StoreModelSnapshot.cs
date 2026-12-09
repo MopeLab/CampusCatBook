@@ -509,6 +509,10 @@ namespace Api.Migrations
                     b.Property<bool>("Live")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("Location")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<string>("Marks")
                         .IsRequired()
                         .HasColumnType("text");

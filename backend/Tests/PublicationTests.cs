@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Xunit;
 
 public partial class Flow
@@ -31,7 +32,8 @@ public partial class Flow
         var a = await Photo();
         var b = await Photo();
         var campus = await db.Campuses.SingleAsync();
-        var d = cat.Draft! with { Name = "团子", CampusId = campus.Id, CoatColor = "unknown" };
+        var d = cat.Draft! with { Name = "团子", CampusId = campus.Id, CoatColor = "unknown", Location = " 图书馆南侧 " };
+        Assert.Equal(HttpStatusCode.BadRequest, (await Save(cat, d with { Location = "<地点>" })).StatusCode);
         cat = await Result(Save(cat, d with { CoatColor = null }));
         Assert.Equal(HttpStatusCode.BadRequest, (await Change(cat)).StatusCode);
         cat = await Result(Save(cat, d with { PhotoIds = [a] }));
@@ -40,12 +42,15 @@ public partial class Flow
         Assert.Equal(HttpStatusCode.Conflict, (await Change(preview)).StatusCode);
         var first = (await guest.GetFromJsonAsync<Detail>(path))!;
         Assert.Equal(a, first.CoverId);
+        Assert.Equal("图书馆南侧", first.Location);
         var west = new Campus(Guid.NewGuid(), "西", "西", true, 1);
         db.Add(west);
         await db.SaveChangesAsync();
-        cat = await Result(Save(cat, d with { Name = "豆包", CampusId = west.Id, PhotoIds = [b] }));
+        cat = await Result(Save(cat, d with { Name = "豆包", CampusId = west.Id, PhotoIds = [b], Location = "西门花坛" }));
         await Hidden(Image(b));
-        Assert.Equal("团子", (await guest.GetFromJsonAsync<Detail>(path))!.Name);
+        var stillPublished = (await guest.GetFromJsonAsync<Detail>(path))!;
+        Assert.Equal("团子", stillPublished.Name);
+        Assert.Equal("图书馆南侧", stillPublished.Location);
         // Force the final audit insert to fail after the previous revision was deactivated.
         var conflict = new Audit(Guid.NewGuid(), cat.Id, Guid.NewGuid(), "test", cat.Version + 1, DateTime.UtcNow);
         db.Add(conflict);
@@ -60,10 +65,12 @@ public partial class Flow
         Assert.Equal(west.Id, (await guest.GetFromJsonAsync<Detail>(path))!.CampusId);
         cat = await Result(Change(cat, "unpublish"));
         Assert.Equal("豆包", cat.Draft!.Name);
+        Assert.Equal("西门花坛", cat.Draft.Location);
         await Hidden(path);
         await Hidden(Image(b));
         cat = await Result(Change(cat));
         Assert.Equal(first.FirstPublishedAt, cat.Published!.FirstPublishedAt);
+        Assert.Equal("西门花坛", (await guest.GetFromJsonAsync<Detail>("/api/v1/cats/random"))!.Location);
         (await guest.GetAsync(Image(b))).EnsureSuccessStatusCode();
         Assert.Equal(4, await db.Set<Audit>().CountAsync());
     }
@@ -78,10 +85,10 @@ public partial class Flow
         var campus = await db.Campuses.SingleAsync();
         var photo = await Photo();
         var cat = await NewCat();
-        var draft = cat.Draft! with { Name = "留白", CampusId = campus.Id, CoatColor = "unknown", PhotoIds = [photo] };
+        var draft = cat.Draft! with { Name = "留白", CampusId = campus.Id, CoatColor = "unknown", PhotoIds = [photo], Location = "图书馆" };
         cat = await Result(Save(cat, draft));
         cat = await Result(Change(cat));
-        cat = await Result(Save(cat, draft with { PhotoIds = [] }));
+        cat = await Result(Save(cat, draft with { PhotoIds = [], Location = "　 " }));
         Assert.Equal(photo, cat.Published!.CoverId);
         // A photo-less record needs neither local nor OSS media, even during an outage.
         await db.Set<Settings>().ExecuteUpdateAsync(s => s.SetProperty(x => x.ImageProvider, "oss"));
@@ -92,6 +99,7 @@ public partial class Flow
         Assert.Null(detail.CoverId);
         Assert.Empty(detail.PhotoIds);
         Assert.Null(detail.PhotoUrls);
+        Assert.False((await guest.GetFromJsonAsync<JsonElement>("/api/v1/cats/" + cat.Id)).TryGetProperty("location", out _));
         var card = Assert.Single(list.Items);
         Assert.Null(card.CoverId);
         Assert.Null(card.CoverUrl);

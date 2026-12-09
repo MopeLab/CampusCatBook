@@ -101,6 +101,7 @@ function show(c: Cat) {
     coatColor: d.coatColor,
     marks: d.marks,
     bio: d.bio,
+    location: d.location ?? "",
     photoIds: d.photoIds.filter((id) => id !== defaultCoverId),
     lifeStatus: d.lifeStatus ?? "healthy",
     statusDate: d.statusDate ?? "",
@@ -390,10 +391,11 @@ function change(action: "draft" | "publish" | "unpublish") {
             />
           </label>
           <label>辨认特征<input v-model="form.marks" /></label>
+          <label>出没地点（选填）<input v-model="form.location" maxlength="200" /></label>
           <label
             >简介<textarea
               rows="4"
-              placeholder="最多 2000 字，请勿填写具体位置"
+              placeholder="最多 2000 字"
               v-model="form.bio"
             />
           </label>
@@ -472,6 +474,7 @@ function change(action: "draft" | "publish" | "unpublish") {
           </p>
           <p>{{ form.aliases.join("、") }}</p>
           <p>{{ form.marks }}</p>
+          <p v-if="form.location">出没地点　{{ form.location }}</p>
           <p>{{ form.bio }}</p>
           <template v-for="field in form.customFields" :key="field.label">
             <p v-if="field.value">
@@ -479,8 +482,8 @@ function change(action: "draft" | "publish" | "unpublish") {
               ><br />{{ field.value }}
             </p>
           </template>
-          <p v-if="form.photoIds.length">请确认照片已获授权，文字和照片未暴露具体位置。</p>
-          <p v-else>该档案将使用默认封面。请确认文字未暴露具体位置。</p>
+          <p v-if="form.photoIds.length">请确认照片已获授权。</p>
+          <p v-else>该档案将使用默认封面。</p>
           <div class="actions">
             <button @click="preview?.close()">返回编辑</button
             ><button class="primary" @click="change('publish')">

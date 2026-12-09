@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 public record CustomField(string Label, string Value);
 public record Draft(string Name, Guid? CampusId, string? CoatColor, string[] Aliases, Guid[] PhotoIds, string Marks, string Bio)
 {
+    public string? Location { get; init; }
     public string LifeStatus { get; init; } = CatLifeStatus.Healthy;
     public DateOnly? StatusDate { get; init; }
     public string? StatusNote { get; init; }
@@ -15,6 +16,8 @@ public record Draft(string Name, Guid? CampusId, string? CoatColor, string[] Ali
 public record Detail(Guid Id, string Name, Guid CampusId, string CoatColor, Guid? CoverId, string[] Aliases,
     Guid[] PhotoIds, string Marks, string Bio, DateTime FirstPublishedAt, DateTime PublishedAt)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Location { get; init; }
     public string LifeStatus { get; init; } = CatLifeStatus.Healthy;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public DateOnly? StatusDate { get; init; }
@@ -47,7 +50,8 @@ public static partial class Catalog
     static CustomField[] Fields(Revision r) => JsonSerializer.Deserialize<CustomField[]>(r.CustomFieldsJson)!;
     static Draft Editable(Revision r) => new(r.Name, r.CampusId, r.CoatColor, r.Aliases, Photos(r), r.Marks, r.Bio)
     {
-        LifeStatus = r.LifeStatus, StatusDate = r.StatusDate, StatusNote = r.StatusNote, CustomFields = Fields(r)
+        Location = r.Location, LifeStatus = r.LifeStatus, StatusDate = r.StatusDate, StatusNote = r.StatusNote,
+        CustomFields = Fields(r)
     };
     static Detail Published(Cat cat, Revision r, bool includeEmptyFields = false)
     {
@@ -57,7 +61,7 @@ public static partial class Catalog
         return new(cat.Id, r.Name, r.CampusId!.Value, r.CoatColor!, photos.Length > 0 ? photos[0] : null, r.Aliases, photos, r.Marks, r.Bio,
             cat.FirstPublishedAt!.Value, r.PublishedAt!.Value)
         {
-            LifeStatus = r.LifeStatus, StatusDate = r.StatusDate, StatusNote = r.StatusNote,
+            Location = r.Location, LifeStatus = r.LifeStatus, StatusDate = r.StatusDate, StatusNote = r.StatusNote,
             CustomFields = fields.Length == 0 ? null : fields
         };
     }
@@ -165,6 +169,7 @@ public static partial class Catalog
         if (d == null || !TextOk(d.Name, 40)) return Bad("name", "主名需为 40 字以内的纯文本");
         if (!TextOk(d.Bio, 2000)) return Bad("bio", "简介需为 2000 字以内的纯文本");
         if (!TextOk(d.Marks, 200)) return Bad("marks", "辨认特征需为 200 字以内的纯文本");
+        if (!TextOk(d.Location ?? "", 200)) return Bad("location", "出没地点需为 200 字以内的纯文本");
         if (!CatLifeStatus.IsValid(d.LifeStatus)) return Bad("lifeStatus", "猫咪状态无效");
         if (!TextOk(d.StatusNote ?? "", 200)) return Bad("statusNote", "状态补充说明需为 200 字以内的纯文本");
         if (d.CustomFields == null || d.CustomFields.Length > 12 ||
@@ -196,6 +201,7 @@ public static partial class Catalog
             SearchAliases = d.Aliases.Select(Search).ToArray(),
             Marks = d.Marks,
             Bio = d.Bio,
+            Location = string.IsNullOrWhiteSpace(d.Location) ? null : d.Location.Trim(),
             LifeStatus = d.LifeStatus,
             StatusDate = d.LifeStatus == CatLifeStatus.Healthy ? null : d.StatusDate,
             StatusNote = d.LifeStatus == CatLifeStatus.Healthy || string.IsNullOrWhiteSpace(d.StatusNote) ? null : d.StatusNote.Trim(),
