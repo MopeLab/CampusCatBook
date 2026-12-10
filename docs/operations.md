@@ -4,7 +4,7 @@
 
 每所学校使用独立的 Compose 项目、域名、数据卷、密码和微信 AppID。服务器需要 Docker 和 Compose v2。以下命令在 Linux 服务器的部署包根目录执行。
 
-1. 从 [GitHub Releases](https://github.com/MopeLab/CampusCatBook/releases) 下载同一版本的 `campuscatbook-deploy.tar.gz` 和 `SHA256SUMS`。运行 `sha256sum -c SHA256SUMS` 后解包。
+1. 从 [GitHub Releases](https://github.com/MopeLab/CampusCatBook/releases) 下载同一版本的 `campuscatbook-deploy.tar.gz` 和 `SHA256SUMS`。运行 `sha256sum -c --ignore-missing SHA256SUMS`，确认部署包校验通过后解包。
 2. 让域名指向服务器，开放 Caddy 使用的 TCP 80 和 443。复制 `deploy/.env.example` 为 `deploy/.env` 并设为仅自己可读。分别用 `openssl rand -hex 32` 生成 `DB_PASSWORD` 和 `POSTGRES_PASSWORD`。将 `DOMAIN` 设为目标域名，`BIND` 设为 `0.0.0.0`，`HTTP_PORT`、`HTTPS_PORT` 设为 `80`、`443`。同一主机部署多个实例时，为每个实例分配不同的 Compose 项目名、监听地址或入口端口和 `NETWORK_PREFIX`。
 3. 在 `deploy/.env` 设置 `API_IMAGE=ghcr.io/mopelab/campuscatbook-api:<版本>` 和 `WEB_IMAGE=ghcr.io/mopelab/campuscatbook-web:<版本>`，两处均使用该发布的标签。若镜像需要登录，由部署账号先登录 GHCR。部署后记录两份镜像的摘要。
 
@@ -40,7 +40,9 @@ dc exec -T api dotnet Api.dll init-admin
 
 ## 微信小程序与日常编辑
 
-小程序从同一标签的源码构建。使用仓库规定的 Node.js 和 npm 版本运行 `npm ci --ignore-scripts`，再以学校自己的 `WX_APPID` 和 `API_BASE=https://<学校域名>/api/v1` 运行 `npm run build:mini`。将 `miniprogram/dist` 导入微信开发者工具，在学校账号后台登记实际使用的 HTTPS 请求和下载域名。用 iOS 和 Android 手机启用域名校验，分别检查首页检索、随机猫猫、组合筛选、图片放大、弱网重试、群聊分享冷启动及已下架链接，再提交平台审核。记录手机系统、微信和基础库版本。
+从 GitHub Release 下载 `campuscatbook-mini-vX.Y.Z.zip` 和 `SHA256SUMS`，校验后解压。将 `project.config.json` 的 `appid` 改为学校的小程序 AppID，将 `school.config.js` 的 `apiBase` 改为学校的 HTTPS API 地址（如 `https://cats.example.edu/api/v1`）。保存后，将包含这两个文件的目录直接导入微信开发者工具。
+
+在学校账号后台登记实际使用的 HTTPS 请求和下载域名。用 iOS 和 Android 手机启用域名校验，分别检查首页检索、随机猫猫、组合筛选、图片放大、弱网重试、群聊分享冷启动及已下架链接，再上传代码并提交平台审核。记录手机系统、微信和基础库版本。
 
 发布带「随机猫猫」入口的小程序前，先部署支持 `GET /api/v1/cats/random` 的 API，确认有公开档案时返回 200，空图鉴返回 204。使用局域网 HTTP 调试入口时同步更新 LAN 代理配置。此功能无需数据库迁移。
 
@@ -133,4 +135,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' "$origin/api/v1/admin/auth/me"
 
 新实例的公开列表应为空，今日猫猫应返回当天日期和 `cat: null`，后台页面应返回 200，未登录会话应返回 401。
 
-验收通过后由维护者签名并推送 `vX.Y.Z` 标签，交付镜像、部署包和版本说明。需要特别处理的数据迁移、停机窗口和回退限制写入当期发布说明。
+## 正式发布
+
+1. 在 `dev` 的 `VERSION` 中填写本次版本号，例如 `1.0.0`。用候选镜像完成上述验收，再从 `dev` 向 `main` 提 PR。通过检查后创建合并提交，保留两个长期分支的共同历史。需要特别处理的数据迁移、停机窗口和回退限制应写入发版说明。
+2. GitHub Actions 给合入 `main` 的提交创建未签名的附注标签 `vX.Y.Z`，推送同标签的 API 和 Web 镜像，并发布 GitHub Release。Release 包含通用小程序包 `campuscatbook-mini-vX.Y.Z.zip`、`campuscatbook-deploy.tar.gz` 和 `SHA256SUMS`。各学校按[小程序接入步骤](#微信小程序与日常编辑)配置自己的 AppID 和 API 地址。发布失败可在 Actions 重跑同一次运行。下个版本须使用新的版本号。

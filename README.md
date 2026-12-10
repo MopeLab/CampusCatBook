@@ -75,6 +75,7 @@ npm run build:mini
 ## 开发检查
 
 - 推送到 `dev` 或向 `dev` 发起 PR 会构建 API、管理后台和小程序，并运行标记为 `Category=Core` 的 PostgreSQL 集成测试。
+- 正式版本由 `dev` 向 `main` 的 PR 合并触发。版本号取自 `VERSION`，GitHub Actions 发布同版本的 GHCR 镜像、通用小程序 ZIP 与部署包。各学校下载小程序包后可自行配置 AppID 和 API 地址。[正式发布](docs/operations.md#正式发布)
 - `npm run check` 检查格式、OpenAPI 与匿名样例。`npm run build:admin` 构建 Vue 后台，`npm run test:mini` 检查详情、缓存和请求失败时的表现。
 - 后端使用 .NET SDK 10.0.404。设置环境变量 `DB_PASSWORD` 为独立开发库密码，然后运行 `docker compose -f deploy/dev.yaml up -d --wait`、`dotnet restore backend --locked-mode` 和 `dotnet test backend --no-restore`。集成测试在本机 55432 端口上创建并清理随机命名的 PostgreSQL 测试库。
 - 发版前运行独立 Compose 环境的 HTTPS 验收。[发版验收](docs/operations.md#发版验收)
