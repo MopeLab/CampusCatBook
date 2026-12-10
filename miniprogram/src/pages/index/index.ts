@@ -1,20 +1,23 @@
 import {
   appearance,
+  cachedToday,
   cardImage,
   cardLabels,
-  image,
   imageLink,
   lanCover,
   navigationMetrics,
   photoCoverId,
   refresh,
   request,
+  saveToday,
   school,
   validDetail,
+  validToday,
   type CatCard,
   type Detail,
+  type TodayCat,
 } from "../../api";
-import { dailyCat, today } from "../../daily";
+import { today } from "../../daily";
 import { renderSchoolCard } from "../../school-cards";
 import { cachedLogo, loadLogo } from "../../school-logo";
 import { openCatalogSearch } from "../../catalog-search";
@@ -46,6 +49,7 @@ Page({
   midnight: 0,
   alive: true,
   retried: false,
+  featuredRequest: undefined as ReturnType<typeof request<TodayCat>> | undefined,
   randomRequest: undefined as ReturnType<typeof request<Detail>> | undefined,
   ...archiveMethods,
   onLoad() {
@@ -62,6 +66,7 @@ Page({
     this.updateToday();
   },
   onHide() {
+    this.cancelFeatured();
     this.cancelRandom();
     suspendArchive(this);
     clearTimeout(this.midnight);
@@ -70,11 +75,11 @@ Page({
     this.dismissArchive();
   },
   onUnload() {
+    this.cancelFeatured();
     this.cancelRandom();
     suspendArchive(this);
     this.alive = false;
     clearTimeout(this.midnight);
-    ++this.sequence;
   },
   applyConfig() {
     const config = school();
@@ -103,8 +108,10 @@ Page({
   updateToday() {
     clearTimeout(this.midnight);
     const calendar = today();
-    if (calendar.key !== this.data.calendar.key)
+    if (calendar.key !== this.data.calendar.key) {
+      this.cancelFeatured();
       this.setData({ featured: null, state: "loading" });
+    }
     this.setData({ calendar });
     this.loadFeatured();
     this.midnight = setTimeout(
@@ -113,27 +120,24 @@ Page({
     );
   },
   async loadFeatured() {
+    if (this.featuredRequest) return;
     const seq = ++this.sequence;
-    const day = this.data.calendar.key;
-    if (!this.data.featured) this.setData({ state: "loading" });
+    if (this.data.state === "error") this.setData({ state: "loading" });
+    if (this.data.state === "loading") {
+      const saved = cachedToday(this.data.calendar.key);
+      if (saved) this.showFeatured(saved.cat);
+    }
+    const pending = request<TodayCat>("/cats/today");
+    this.featuredRequest = pending;
     try {
-      const cat = await dailyCat(day);
-      if (seq !== this.sequence) return;
-      if (!cat) {
-        this.setData({ featured: null, state: "empty" });
-        return;
-      }
-      this.retried = false;
-      const previous = this.data.featured;
-      const src =
-        cardImage(cat) ||
-        (previous?.coverId === cat.coverId ? previous.src : "");
-      this.setData({
-        featured: { ...cat, ...cardLabels(cat), src },
-        state: "ready",
-      });
-      const coverId = photoCoverId(cat.coverId);
-      if (!src && coverId) {
+      const { status, data } = await pending.response;
+      if (this.featuredRequest !== pending) return;
+      if (status !== 200 || !validToday(data)) throw Error();
+      saveToday(data);
+      this.showFeatured(data.cat);
+      const cat = this.data.featured;
+      const coverId = cat && photoCoverId(cat.coverId);
+      if (cat && !cat.src && coverId) {
         void lanCover(coverId).then(
           (cover) => {
             if (seq === this.sequence) this.setData({ "featured.src": cover });
@@ -142,9 +146,29 @@ Page({
         );
       }
     } catch {
-      if (seq === this.sequence && !this.data.featured)
+      if (this.featuredRequest === pending && this.data.state === "loading")
         this.setData({ state: "error" });
+    } finally {
+      if (this.featuredRequest === pending) this.featuredRequest = undefined;
     }
+  },
+  showFeatured(cat: CatCard | null) {
+    if (!cat) {
+      this.setData({ featured: null, state: "empty" });
+      return;
+    }
+    this.retried = false;
+    const previous = this.data.featured;
+    const src =
+      cardImage(cat) ||
+      (previous?.coverId === cat.coverId ? previous.src : "");
+    this.setData({ featured: { ...cat, ...cardLabels(cat), src }, state: "ready" });
+  },
+  cancelFeatured() {
+    const pending = this.featuredRequest;
+    this.featuredRequest = undefined;
+    pending?.abort();
+    ++this.sequence;
   },
   coverError(e: WechatMiniprogram.CustomEvent) {
     const cat = this.data.featured;

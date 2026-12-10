@@ -434,7 +434,7 @@ assert.equal(takeCatalogSearchFocus(), false);
 page.onUnload();
 console.log("分类筛选、续页失败、返回位置、首页搜索聚焦和分享路径检查通过");
 
-const { today, dailyCat } = await import("../miniprogram/dist/daily.js");
+const { today } = await import("../miniprogram/dist/daily.js");
 const beforeNewYear = today(Date.parse("2026-02-16T15:59:59Z"));
 const newYear = today(Date.parse("2026-02-16T16:00:00Z"));
 assert.equal(beforeNewYear.untilMidnight, 1000);
@@ -457,16 +457,10 @@ for (let day = 1; day <= 31; day++) {
 }
 assert.equal(today(Date.parse("2025-07-25T04:00:00Z")).lunar, "闰六月初一");
 
-const paged = dailyCat(newYear.key);
-ok(requests.shift(), { items: [f.page.items[0]], nextCursor: "a+b" });
-await tick();
-const secondPage = requests.shift();
-assert.equal(new URL(secondPage.url).searchParams.get("cursor"), "a+b");
-ok(secondPage, { items: [f.page.items[1]], nextCursor: null });
-const selected = await paged;
-const reversed = dailyCat(newYear.key);
-ok(requests.shift(), { items: f.page.items.toReversed(), nextCursor: null });
-assert.equal((await reversed)?.id, selected?.id);
+const homeStorage = new Map();
+wx.getStorageSync = (key) => homeStorage.get(key);
+wx.setStorageSync = (key, value) =>
+  homeStorage.set(key, structuredClone(value));
 
 await import("../miniprogram/dist/pages/index/index.js");
 page.onLoad();
@@ -476,6 +470,7 @@ assert.equal(tabSwitches[2].url, "/pages/categories/categories");
 assert.equal(takeCatalogSearchFocus(), true);
 tabSwitches[2].complete();
 const [homeConfig, homeCats] = requests.splice(0);
+assert.match(homeCats.url, /\/cats\/today$/);
 const notice = {
   title: "请保持安静",
   body: [
@@ -496,7 +491,8 @@ wx.arrayBufferToBase64 = (bytes) => Buffer.from(bytes).toString("base64");
 assert.equal(page.data.notice, null);
 assert.equal(page.data.logo, "");
 ok(homeConfig, { ...f.config, notice, logoId, imageProvider: "oss" });
-ok(homeCats, { items: [f.page.items[0]], nextCursor: null });
+const feature = (cat) => ({ date: page.data.calendar.key, cat });
+ok(homeCats, feature(f.page.items[0]));
 await tick();
 const logoRequest = requests.shift();
 assert.match(logoRequest.url, new RegExp(`/media/${logoId}/logo$`));
@@ -562,13 +558,55 @@ assert.equal(
   new URL(navigation.url, "https://example.test").searchParams.get("id"),
   f.page.items[0].id,
 );
+const signedFeatured = page.loadFeatured();
+const coverUrl = "https://oss.example.test/cover.jpg?signature=temporary";
+ok(requests.shift(), feature({ ...f.page.items[0], coverUrl }));
+await signedFeatured;
+assert.equal(page.data.featured.src, coverUrl);
+
+// A fresh page can render today's card before the first request returns.
+page.setData({ featured: null, state: "loading" });
+const offlineFeatured = page.loadFeatured();
+await page.loadFeatured();
+assert.equal(requests.length, 1);
+assert.equal(page.data.featured.id, f.page.items[0].id);
+assert.match(page.data.featured.src, /\/card$/);
+ok(requests.shift(), {}, 503);
+await offlineFeatured;
+assert.equal(page.data.state, "ready");
+assert.equal(page.data.featured.id, f.page.items[0].id);
+
+const emptyFeatured = page.loadFeatured();
+ok(requests.shift(), feature(null));
+await emptyFeatured;
+assert.equal(page.data.featured, null);
+assert.equal(page.data.state, "empty");
+
 const featuredWithoutPhoto = page.loadFeatured();
-ok(requests.shift(), {
-  items: [{ ...f.page.items[0], coverId: null }],
-  nextCursor: null,
-});
+ok(requests.shift(), feature({ ...f.page.items[0], coverId: null }));
 await featuredWithoutPhoto;
 assert.equal(page.data.featured.src, "/assets/covers/orange.jpg");
+
+// Even with a saved card, a different date starts empty and can be retried.
+const calendar = page.data.calendar;
+page.setData({ calendar: beforeNewYear, featured: null, state: "loading" });
+const nextDay = page.loadFeatured();
+const lateFeatured = requests.shift();
+assert.equal(page.data.featured, null);
+page.cancelFeatured();
+ok(lateFeatured, { date: calendar.key, cat: f.page.items[0] });
+await nextDay;
+assert(lateFeatured.aborted);
+assert.equal(page.data.featured, null);
+const noCache = page.loadFeatured();
+requests.shift().fail({ errMsg: "request:fail timeout" });
+await noCache;
+assert.equal(page.data.state, "error");
+page.setData({ calendar });
+const retryFeatured = page.loadFeatured();
+ok(requests.shift(), feature(f.page.items[1]));
+await retryFeatured;
+assert.equal(page.data.featured.id, f.page.items[1].id);
 assert.equal(requests.length, 0);
 
 page.openCategories();

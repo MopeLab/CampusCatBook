@@ -1,5 +1,3 @@
-import { get, type CatCard, type CatPage } from "./api";
-
 const dayMs = 24 * 60 * 60 * 1000;
 const chinaOffset = 8 * 60 * 60 * 1000;
 const weekdays = [
@@ -114,29 +112,4 @@ function dailyRank(day: string, id: string) {
   for (const char of day + ":" + id)
     hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
   return hash >>> 0;
-}
-
-export async function dailyCat(day: string) {
-  // Rank every published candidate so both the first and later pages have a chance.
-  let selected: CatCard | undefined;
-  let lowest = Infinity;
-  let cursor = "";
-  const visited = new Set<string>();
-  do {
-    const suffix = cursor ? "&cursor=" + encodeURIComponent(cursor) : "";
-    const response = await get<CatPage>("/cats?limit=50" + suffix);
-    if (response.status !== 200 || !Array.isArray(response.data?.items))
-      throw Error("无法读取公开档案");
-    for (const cat of response.data.items) {
-      const rank = dailyRank(day, cat.id);
-      if (rank < lowest || (rank === lowest && cat.id < selected!.id)) {
-        selected = cat;
-        lowest = rank;
-      }
-    }
-    cursor = response.data.nextCursor || "";
-    if (visited.has(cursor)) throw Error("分页游标重复");
-    visited.add(cursor);
-  } while (cursor);
-  return selected;
 }

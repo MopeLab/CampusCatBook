@@ -14,6 +14,8 @@ export const validId = (id: string) =>
   /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
 export type CatPage = components["schemas"]["CatPage"];
 export type CatCard = CatPage["items"][number];
+export type TodayCat = components["schemas"]["TodayCat"];
+const todayKey = "today-cat-v1:" + base;
 const legacyCoverId = "00000000-0000-4000-8000-000000000000";
 const coverCoats = new Set<components["schemas"]["CoatCode"]>([
   "orange", "tabby", "calico", "black", "black-white", "white", "gray", "colorpoint", "other", "unknown",
@@ -24,6 +26,43 @@ export function validDetail(cat: Detail | null | undefined): cat is Detail {
     !Array.isArray(cat.photoIds)) return false;
   const coverId = photoCoverId(cat.coverId);
   return coverId === null || (validId(coverId) && cat.photoIds[0] === coverId);
+}
+export function validToday(value: TodayCat | undefined): value is TodayCat {
+  if (
+    !value ||
+    typeof value.date !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(value.date)
+  )
+    return false;
+  const cat = value.cat;
+  return (
+    cat === null ||
+    Boolean(
+      cat &&
+      validId(cat.id) &&
+      validId(cat.campusId) &&
+      typeof cat.name === "string" &&
+      typeof cat.coatColor === "string" &&
+      typeof cat.lifeStatus === "string" &&
+      (cat.coverId === null || validId(cat.coverId)),
+    )
+  );
+}
+export function cachedToday(day: string) {
+  try {
+    const saved = wx.getStorageSync(todayKey);
+    if (validToday(saved) && saved.date === day) return saved;
+  } catch {}
+}
+export function saveToday({ date, cat }: TodayCat) {
+  try {
+    if (!cat) {
+      wx.setStorageSync(todayKey, { date, cat: null });
+      return;
+    }
+    const { coverUrl, ...card } = cat;
+    wx.setStorageSync(todayKey, { date, cat: card });
+  } catch {}
 }
 export const placeholderCover = (coat: CatCard["coatColor"]) =>
   "/assets/covers/" + (coverCoats.has(coat) ? coat : "unknown") + ".jpg";
