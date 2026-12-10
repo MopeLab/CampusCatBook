@@ -30,10 +30,20 @@ page {
 }
 
 .school-card-body {
+  position: relative;
   margin-top: 16rpx;
   color: var(--muted, #705e4f);
   font-size: 28rpx;
   line-height: 1.65;
+}
+
+.school-card-decoration {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  color: transparent;
+  pointer-events: none;
 }
 
 .brand,

@@ -1,3 +1,4 @@
+<import src="../../school-card-body.wxml"/>
 <view class="page-shell" style="{{style}}">
   <view style="height:{{navTop + navHeight}}px" aria-hidden="true"/>
   <scroll-view id="archive-list" scroll-y type="list" class="page-scroll {{archiveLeaving ? 'archive-list-returning' : flightStyle ? 'archive-list-opening' : ''}}">
@@ -72,7 +73,7 @@
       </view>
       <view wx:if="{{notice}}" class="panel school-card">
         <view class="school-card-title" aria-role="heading">{{notice.title}}</view>
-        <rich-text class="school-card-body" nodes="{{notice.nodes}}" mode="compat" space="nbsp"/>
+        <template is="school-card-body" data="{{card: notice}}"/>
       </view>
     </view>
   </scroll-view>

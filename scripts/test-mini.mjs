@@ -497,10 +497,16 @@ const [homeConfig, homeCats] = requests.splice(0);
 const notice = {
   title: "请保持安静",
   body: [
+    { text: "这是" },
+    { text: "粗体，", marks: ["bold"] },
+    { text: "斜体，", marks: ["italic"] },
+    { text: "下划线，", marks: ["underline"] },
+    { text: "删除线\n", marks: ["strike"] },
     {
-      text: "不追逐\nA < B & C",
+      text: "这是大杂烩",
       marks: ["bold", "italic", "underline", "strike"],
     },
+    { text: "\n\nA < B & C" },
   ],
 };
 const logoId = "4a5bf129-5e62-4cd3-b8cf-89f6f77f548c";
@@ -522,12 +528,40 @@ assert.equal(await loadLogo(logoId), cachedLogo(logoId));
 assert.equal(requests.length, 0);
 assert.equal(page.data.state, "ready");
 assert.equal(page.data.notice.title, notice.title);
-assert.equal(
-  page.data.notice.nodes[0].attrs.style,
-  "font-weight:700;font-style:italic;text-decoration:underline line-through",
+const noticeLines = page.data.notice.nodes.map(
+  (node) => node.children[0].children,
 );
-assert.deepEqual(page.data.notice.nodes[1], { name: "br" });
-assert.equal(page.data.notice.nodes[2].children[0].text, "A &lt; B &amp; C");
+assert.deepEqual(
+  noticeLines.map((line) =>
+    line.map((run) => run.text ?? run.children[0].text).join(""),
+  ),
+  [
+    "这是粗体，斜体，下划线，删除线",
+    "这是大杂烩",
+    "&nbsp;",
+    "A &lt; B &amp; C",
+  ],
+);
+assert.deepEqual(
+  noticeLines[0].map((run) => run.attrs?.style),
+  [
+    undefined,
+    "font-weight:700",
+    "font-style:italic",
+    "text-decoration:underline",
+    "text-decoration:line-through",
+  ],
+);
+assert.equal(
+  noticeLines[1][0].attrs.style,
+  "font-weight:700;font-style:italic;text-decoration:line-through",
+);
+const extraUnderlines = page.data.notice.underlines;
+assert.equal(extraUnderlines.length, noticeLines.length);
+assert.equal(
+  extraUnderlines[1].children[0].children[0].attrs.style,
+  "font-weight:700;font-style:italic;text-decoration:underline solid #705E4F",
+);
 assert.equal(page.data.featured.campus, f.config.campuses[0].name);
 assert.match(page.data.featured.src, /\/card$/);
 page.selectComponent = () => ({ coverRects: async () => null });
@@ -618,7 +652,11 @@ await import("../miniprogram/dist/pages/about/about.js");
 page.onLoad();
 page.onShow();
 assert.equal(page.data.about.title, f.config.about.title);
-assert.equal(page.data.about.nodes[0].children[0].text, "校猫志");
+assert.equal(
+  page.data.about.nodes[0].children[0].children[0].children[0].text,
+  "校猫志",
+);
+assert.deepEqual(page.data.about.underlines, []);
 requests.shift().fail({ errMsg: "request:fail timeout" });
 await tick();
 assert.equal(page.data.about.title, f.config.about.title);
@@ -629,7 +667,11 @@ ok(requests.shift(), {
   about: { title: "关于猫协", body: [] },
 });
 await tick();
-assert.deepEqual(page.data.about, { title: "关于猫协", nodes: [] });
+assert.deepEqual(page.data.about, {
+  title: "关于猫协",
+  nodes: [],
+  underlines: [],
+});
 assert.equal(page.data.logo, cachedLogo(logoId));
 assert.equal(requests.length, 0);
 page.onShow();

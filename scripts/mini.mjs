@@ -38,6 +38,7 @@ for (const path of [
   "app.json",
   "app.wxss",
   "archive-transition.wxml",
+  "school-card-body.wxml",
   "assets/coats/unknown.png",
   "assets/home/categories.png",
   "assets/home/random.png",

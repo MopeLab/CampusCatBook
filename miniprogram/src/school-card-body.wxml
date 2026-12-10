@@ -1,0 +1,8 @@
+<template name="school-card-body">
+  <view wx:if="{{card.nodes.length}}" class="school-card-body">
+    <rich-text nodes="{{card.nodes}}" mode="compat" space="nbsp"/>
+    <view wx:if="{{card.underlines.length}}" class="school-card-decoration" aria-hidden="true">
+      <rich-text nodes="{{card.underlines}}" mode="compat" space="nbsp"/>
+    </view>
+  </view>
+</template>
