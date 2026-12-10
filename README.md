@@ -2,7 +2,77 @@
 
 高校猫协可以独立部署校猫志，在 Web 后台建档、保存草稿、上传照片和发布。小程序首页展示小黄历和今日猫猫，可以直接进入分类或随机打开一份公开档案。分类页支持按名字或别名搜索、按花色和校区筛选。访客可以查看相册并分享固定 ID 的详情页。后台编辑已发布档案时，访客继续看到上一次发布的版本。下架后，API 停止公开详情及该档案独占的照片。
 
-## 本机快速上手 | 直接构建容器
+## 本机快速部署 | 下载 Release 构建
+
+### 下载构建产物
+
+打开 [Latest GitHub Release](https://github.com/MopeLab/CampusCatBook/releases/latest) ，下载 `campuscatbook-deploy-vx.x.x.tar.gz` 和 `campuscatbook-mini-vx.x.x.zip` 。
+
+其中 `campuscatbook-deploy-vx.x.x.tar.gz` 包含了 ASP.NET 后端以及管理面板的 Docker Compose 文件。
+
+> 请将 `vx.x.x` 替换为您看到的实际 Release 版本号，下同。
+> `v1.0.0` 的部署包使用文件名 `campuscatbook-deploy.tar.gz`，解包时请使用该文件名。
+
+### 解包并准备配置文件
+
+在构建产物下载目标目录内执行
+
+```sh
+mkdir -p campuscatbook-deploy
+tar -xzf campuscatbook-deploy-vx.x.x.tar.gz -C campuscatbook-deploy
+cd campuscatbook-deploy
+cp deploy/.env.example deploy/.env
+chmod 600 deploy/.env
+```
+
+编辑 deploy/.env。用 `openssl rand -hex 32` 分别生成 DB_PASSWORD 和 POSTGRES_PASSWORD。将 DOMAIN 填为目标域名 (例如 `cats.example.edu` )，如在本地调试则使用 `localhost` 。
+
+下面提供了一个示例。
+
+```env
+DB_PASSWORD=b656c087e61b201d03527ea7fbfdcf330fc47336145157d35a2b4de4335fc1d4
+POSTGRES_PASSWORD=0b4579ad9bf8c114a597b0b0f53a270ef3b2e5c9ab291aa42dc7797314d803d2
+DOMAIN=localhost
+BIND=127.0.0.1
+HTTP_PORT=8088
+HTTPS_PORT=8443
+NETWORK_PREFIX=172.29.87
+API_IMAGE=ghcr.io/mopelab/campuscatbook-api:v1.0.0
+WEB_IMAGE=ghcr.io/mopelab/campuscatbook-web:v1.0.0
+OSS_BUCKET=
+OSS_REGION=
+OSS_CUSTOM_DOMAIN=
+OSS_ACCESS_KEY_ID=
+OSS_ACCESS_KEY_SECRET=
+```
+
+若暂无意向使用阿里云 OSS 作为图片存储方式，可将 `OSS_` 开头的环境变量留空。
+
+### 启动 Compose
+
+确保您的本机已安装带 Compose v2 的 Docker 。
+
+在解包目录拉取镜像并启动。Compose 会初始化 PostgreSQL、执行数据库迁移，再启动 API 和管理后台：
+
+```sh
+dc() { docker compose -p campuscat-school --env-file deploy/.env -f deploy/compose.yaml -f deploy/release.yaml "$@"; }
+dc pull
+dc up -d --wait
+dc exec -T api dotnet Api.dll probe
+dc logs api
+```
+
+首次启动时，从 `dc logs api` 读取 `admin` 的一次性初始密码。打开 https://localhost:8443/admin/ ，登录后请立即修改密码。
+
+### 配置并发布小程序
+
+解压 `campuscatbook-mini-vx.x.x.zip` 。
+
+打开 `project.config.json` ，将 `appid` 改为测试 AppId 或您正式申请的 AppId。
+
+再打开 `school.config.js` , 将 `apiBase` 改为您后端 API 所在的 Endponint 。例如 `https://cats.example.edu/api/v1` 。
+
+## 开发与贡献 | 直接构建容器
 
 运行以下命令克隆本仓库。
 
