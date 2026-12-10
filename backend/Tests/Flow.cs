@@ -11,6 +11,14 @@ public partial class Flow : IAsyncLifetime
     private readonly string root = Path.Combine(Path.GetTempPath(), "cat-" + Guid.NewGuid());
     private readonly WebApplicationFactory<Program> factory;
     private readonly HttpClient client;
+    private readonly TestClock clock = new();
+
+    sealed class TestClock : TimeProvider
+    {
+        public DateTimeOffset? Now { get; set; }
+        public override DateTimeOffset GetUtcNow() => Now ?? base.GetUtcNow();
+    }
+
     public Flow()
     {
         var database = "test_" + Guid.NewGuid().ToString("N");
@@ -18,6 +26,7 @@ public partial class Flow : IAsyncLifetime
         factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b
             .UseSetting("ConnectionStrings:Db", $"Host=127.0.0.1;Port=55432;Username=cats;Password={password};Database={database};Ssl Mode=Disable;GSS Encryption Mode=Disable;Timeout=5")
             .UseSetting("MediaRoot", root)
+            .ConfigureServices(services => services.AddSingleton<TimeProvider>(clock))
             .ConfigureLogging(logging => logging.ClearProviders().AddProvider(adminCredentials)));
         client = Client();
     }

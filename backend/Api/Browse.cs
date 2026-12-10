@@ -66,10 +66,11 @@ public static partial class Catalog
         if (settings?.ImageProvider == ImageStorage.Oss && images.Select(settings.ImageProvider) is { } provider)
         {
             var cache = ImageStorage.CacheControl(settings);
-            cards = cards.Select(c => c.CoverId is Guid cover
-                ? c with { CoverUrl = Media.SignedUrl(provider, cover, "card", cache) }
-                : c).ToArray();
+            cards = cards.Select(c => SignCover(c, provider, cache)).ToArray();
         }
         return Results.Ok(new CatPage(cards, next) { AvailableCoats = coats });
     }
+
+    static CatCard SignCover(CatCard card, IImageProvider provider, string cache) =>
+        card.CoverId is Guid cover ? card with { CoverUrl = Media.SignedUrl(provider, cover, "card", cache) } : card;
 }

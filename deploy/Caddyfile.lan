@@ -1,7 +1,7 @@
 :8090 {
     @catalog {
         method GET HEAD
-        path_regexp ^/api/v1/(config|cats|cats/(random|[0-9a-fA-F-]{36})|media/default-cover|media/[0-9a-fA-F-]{36}/(card|detail|share|logo)(/link)?)$
+        path_regexp ^/api/v1/(config|cats|cats/(today|random|[0-9a-fA-F-]{36})|media/default-cover|media/[0-9a-fA-F-]{36}/(card|detail|share|logo)(/link)?)$
     }
     handle @catalog {
         reverse_proxy api:8080

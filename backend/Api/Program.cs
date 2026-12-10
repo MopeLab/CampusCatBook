@@ -22,6 +22,8 @@ builder.Services.AddDbContext<Store>((services, options) =>
 });
 builder.Services.AddSingleton<Storage>();
 builder.Services.AddSingleton<ImageStorage>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<Catalog.TodaySelection>();
 builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 11 * 1024 * 1024);
 if (builder.Configuration["KeyRoot"] is string keys)
     builder.Services.AddDataProtection().SetApplicationName("CampusCatBook").PersistKeysToFileSystem(new DirectoryInfo(keys));

@@ -255,6 +255,29 @@
         }
       }
     },
+    "/cats/today": {
+      "get": {
+        "summary": "返回北京时间当天选中的全校公开猫咪卡片",
+        "responses": {
+          "200": {
+            "description": "当天日期与当前公开卡片。空图鉴的 cat 为 null。响应禁止 HTTP 缓存。",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TodayCat" }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/cats/random": {
       "get": {
         "summary": "从全校公开档案中随机抽选一只猫，返回完整详情",
@@ -700,6 +723,24 @@
             "description": "OSS 模式下的短时签名封面链接。"
           },
           "lifeStatus": { "$ref": "#/components/schemas/CatLifeStatus" }
+        }
+      },
+      "TodayCat": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["date", "cat"],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "北京时间日期，格式为 YYYY-MM-DD。"
+          },
+          "cat": {
+            "oneOf": [
+              { "$ref": "#/components/schemas/CatCard" },
+              { "type": "null" }
+            ]
+          }
         }
       },
       "CoatOption": {

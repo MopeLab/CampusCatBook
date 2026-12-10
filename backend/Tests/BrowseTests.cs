@@ -7,6 +7,55 @@ using Xunit;
 public partial class Flow
 {
     [Fact]
+    [Trait("Category", "Core")]
+    public async Task TodayCatKeepsTheDailyPickAndReadsTheLiveCard()
+    {
+        clock.Now = new DateTimeOffset(2026, 12, 10, 15, 59, 59, TimeSpan.Zero);
+        var date = new DateOnly(2026, 12, 10);
+        using var visitor = Client();
+        await SignIn();
+        using var scope = factory.Services.CreateScope();
+        var campus = (await scope.ServiceProvider.GetRequiredService<Store>().Campuses.SingleAsync()).Id;
+        var draft = new Draft("团子", campus, "black", [], [], "", "");
+        var cat = await Result(Save(await NewCat(), draft));
+        Assert.Equal(new TodayCat(date, null), await Read());
+
+        cat = await Result(Change(cat));
+        var selected = Assert.IsType<CatCard>((await Read()).Cat);
+        Assert.Equal(cat.Id, selected.Id);
+        Assert.Null(selected.CoverId);
+
+        var other = await Result(Save(await NewCat(), draft with { Name = "豆包" }));
+        other = await Result(Change(other));
+        var image = await Photo();
+        cat = await Result(Save(cat, draft with { Name = "小团", PhotoIds = [image] }));
+        Assert.Equal(selected, (await Read()).Cat);
+
+        cat = await Result(Change(cat));
+        var sameDay = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Read()));
+        Assert.All(sameDay, result => Assert.Equal(new TodayCat(date, selected with
+        {
+            Name = "小团",
+            CoverId = image
+        }), result));
+
+        await Result(Change(cat, "unpublish"));
+        Assert.Equal(other.Id, (await Read()).Cat?.Id);
+        clock.Now = clock.GetUtcNow().AddSeconds(1);
+        Assert.Equal(date.AddDays(1), (await Read()).Date);
+        await Result(Change(other, "unpublish"));
+        Assert.Equal(new TodayCat(date.AddDays(1), null), await Read());
+
+        async Task<TodayCat> Read()
+        {
+            using var response = await visitor.GetAsync("/api/v1/cats/today");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.True(response.Headers.CacheControl?.NoStore);
+            return (await response.Content.ReadFromJsonAsync<TodayCat>())!;
+        }
+    }
+
+    [Fact]
     public async Task RandomCatReturnsPublicDetailWithoutCaching()
     {
         await SignIn();

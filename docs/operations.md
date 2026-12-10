@@ -44,6 +44,8 @@ dc exec -T api dotnet Api.dll init-admin
 
 发布带「随机猫猫」入口的小程序前，先部署支持 `GET /api/v1/cats/random` 的 API，确认有公开档案时返回 200，空图鉴返回 204。使用局域网 HTTP 调试入口时同步更新 LAN 代理配置。此功能无需数据库迁移。
 
+发布使用新「今日猫猫」接口的小程序前，先部署支持 `GET /api/v1/cats/today` 的 API，并更新用于局域网调试的 LAN 代理。此功能无需数据库迁移。
+
 编辑员先保存草稿，核对封面顺序、公开文字和校区，再确认发布。编辑已发布档案期间，访客仍读取上一公开版本。下架后旧分享链接会显示档案不可见，群聊里的旧卡片标题和缩略图可能留存。换届时先用新管理员账号完成登录和发布权限验证，再停用离任账号，交接微信主体、域名、GHCR、备份和恢复材料。已初始化的 PostgreSQL 要通过数据库角色和部署配置一起轮换密码，直接修改环境文件会使 API 和数据库凭证不一致。
 
 ## 图片存储与缓存
@@ -124,10 +126,11 @@ dc exec -T api dotnet Api.dll probe
 ```sh
 curl -fsS "$origin/api/v1/config"
 curl -fsS "$origin/api/v1/cats"
+curl -fsS "$origin/api/v1/cats/today"
 curl -fsSI "$origin/admin/"
 curl -sS -o /dev/null -w '%{http_code}\n' "$origin/api/v1/admin/auth/me"
 ```
 
-新实例的公开列表应为空，后台页面应返回 200，未登录会话应返回 401。
+新实例的公开列表应为空，今日猫猫应返回当天日期和 `cat: null`，后台页面应返回 200，未登录会话应返回 401。
 
 验收通过后由维护者签名并推送 `vX.Y.Z` 标签，交付镜像、部署包和版本说明。需要特别处理的数据迁移、停机窗口和回退限制写入当期发布说明。

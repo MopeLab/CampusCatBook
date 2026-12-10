@@ -87,6 +87,7 @@ public static partial class Catalog
         SchoolCards.Map(admin);
         app.MapGet("/api/v1/config", Config);
         app.MapGet("/api/v1/cats", ListPublic);
+        app.MapGet("/api/v1/cats/today", TodayPublic);
         admin.MapPost("/cats", async (Store db, HttpContext ctx) =>
         {
             var cat = new Cat { Revisions = [new Revision { Author = Actor(ctx) }] };
