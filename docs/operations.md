@@ -40,7 +40,7 @@ dc exec -T api dotnet Api.dll init-admin
 
 ## 微信小程序与日常编辑
 
-从 GitHub Release 下载 `campuscatbook-mini-vX.Y.Z.zip`，校验后解压，将包含 `project.config.json` 的目录导入微信开发者工具。使用其他学校的 AppID 或 API 域名时，从同版本 Git 标签检出源码，使用仓库规定的 Node.js 和 npm 运行 `npm ci --ignore-scripts`，设置学校自己的 `WX_APPID` 和 `API_BASE=https://<学校域名>/api/v1` 后运行 `npm run build:mini`，导入 `miniprogram/dist`。
+从 GitHub Release 下载 `campuscatbook-mini-vX.Y.Z.zip` 和 `SHA256SUMS`，校验后解压。将 `project.config.json` 的 `appid` 改为学校的小程序 AppID，将 `school.config.js` 的 `apiBase` 改为学校的 HTTPS API 地址（如 `https://cats.example.edu/api/v1`）。保存后，将包含这两个文件的目录直接导入微信开发者工具。
 
 在学校账号后台登记实际使用的 HTTPS 请求和下载域名。用 iOS 和 Android 手机启用域名校验，分别检查首页检索、随机猫猫、组合筛选、图片放大、弱网重试、群聊分享冷启动及已下架链接，再上传代码并提交平台审核。记录手机系统、微信和基础库版本。
 
@@ -137,6 +137,5 @@ curl -sS -o /dev/null -w '%{http_code}\n' "$origin/api/v1/admin/auth/me"
 
 ## 正式发布
 
-1. 在 GitHub 仓库的「Settings → Secrets and variables → Actions → Variables」设置正式 `WX_APPID` 和 `API_BASE=https://<学校域名>/api/v1`。这两个值会写入小程序产物。
-2. 在 `dev` 的 `VERSION` 中填写本次版本号，例如 `1.0.0`。用候选镜像完成上述验收，再从 `dev` 向 `main` 提 PR。通过检查后创建合并提交，保留两个长期分支的共同历史。需要特别处理的数据迁移、停机窗口和回退限制应写入发版说明。
-3. GitHub Actions 给合入 `main` 的提交创建未签名的附注标签 `vX.Y.Z`，推送同标签的 API 和 Web 镜像，并发布 GitHub Release。Release 包含可直接导入微信开发者工具的 `campuscatbook-mini-vX.Y.Z.zip`、`campuscatbook-deploy.tar.gz` 和 `SHA256SUMS`。发布失败可在 Actions 重跑同一次运行。下个版本须使用新的版本号。
+1. 在 `dev` 的 `VERSION` 中填写本次版本号，例如 `1.0.0`。用候选镜像完成上述验收，再从 `dev` 向 `main` 提 PR。通过检查后创建合并提交，保留两个长期分支的共同历史。需要特别处理的数据迁移、停机窗口和回退限制应写入发版说明。
+2. GitHub Actions 给合入 `main` 的提交创建未签名的附注标签 `vX.Y.Z`，推送同标签的 API 和 Web 镜像，并发布 GitHub Release。Release 包含通用小程序包 `campuscatbook-mini-vX.Y.Z.zip`、`campuscatbook-deploy.tar.gz` 和 `SHA256SUMS`。各学校按[小程序接入步骤](#微信小程序与日常编辑)配置自己的 AppID 和 API 地址。发布失败可在 Actions 重跑同一次运行。下个版本须使用新的版本号。

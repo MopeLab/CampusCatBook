@@ -23,8 +23,6 @@ jobs:
         env:
           HEAD_BRANCH: ${{ github.head_ref }}
           HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
-          WX_APPID: ${{ vars.WX_APPID }}
-          API_BASE: ${{ vars.API_BASE }}
         run: |
           if [[ "$HEAD_BRANCH" != dev || "$HEAD_REPOSITORY" != "$GITHUB_REPOSITORY" ]]; then
             echo '发版 PR 必须来自本仓库的 dev 分支。' >&2
@@ -39,10 +37,6 @@ jobs:
             echo "v$version 已存在，请在发版 PR 中更新 VERSION。" >&2
             exit 1
           fi
-          if ! [[ "$WX_APPID" =~ ^wx[0-9a-f]{16}$ ]] || [[ -z "$API_BASE" ]]; then
-            echo '请设置正式 WX_APPID 和 API_BASE 仓库 Actions 变量。' >&2
-            exit 1
-          fi
       - uses: actions/setup-node@v6
         with:
           node-version-file: .node-version
@@ -53,9 +47,6 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run build:admin
       - run: npm run build:mini
-        env:
-          WX_APPID: ${{ github.base_ref == 'main' && vars.WX_APPID || '' }}
-          API_BASE: ${{ github.base_ref == 'main' && vars.API_BASE || '' }}
       - run: dotnet restore backend --locked-mode
       - run: dotnet build backend --no-restore
       - name: PostgreSQL 关键集成测试

@@ -53,17 +53,10 @@ jobs:
         with:
           node-version-file: .node-version
           cache: npm
-      - name: 构建正式小程序
-        env:
-          WX_APPID: ${{ vars.WX_APPID }}
-          API_BASE: ${{ vars.API_BASE }}
+      - name: 构建通用小程序
         run: |
-          if ! [[ "$WX_APPID" =~ ^wx[0-9a-f]{16}$ ]] || [[ -z "$API_BASE" ]]; then
-            echo '请设置正式 WX_APPID 和 API_BASE 仓库 Actions 变量。' >&2
-            exit 1
-          fi
           npm ci --ignore-scripts
-          GITHUB_HEAD_REF=main npm run build:mini
+          GITHUB_HEAD_REF=main npm run build:mini -- --distribution
           node -e 'if (require("./miniprogram/dist/env.js").build.version !== process.env.RELEASE_TAG) throw Error("小程序版本与标签不一致")'
           (cd miniprogram/dist && zip -qr "../../campuscatbook-mini-$RELEASE_TAG.zip" .)
       - name: 构建 API 和管理后台镜像及部署包

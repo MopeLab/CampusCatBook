@@ -9,9 +9,15 @@ import {
 import { isIPv4 } from "node:net";
 import { dirname } from "node:path";
 import app from "../miniprogram/src/app.json" with { type: "json" };
-const dev = process.argv.includes("--dev");
-const appid = process.env.WX_APPID || "touristappid";
-const url = new URL(process.env.API_BASE || "https://localhost:8443/api/v1");
+const distribution = process.argv.includes("--distribution");
+const dev = !distribution && process.argv.includes("--dev");
+const appid =
+  (distribution ? undefined : process.env.WX_APPID) || "touristappid";
+const url = new URL(
+  distribution
+    ? "https://example.invalid/api/v1"
+    : process.env.API_BASE || "https://localhost:8443/api/v1",
+);
 const local =
   url.hostname === "localhost" ||
   (isIPv4(url.hostname) &&
@@ -84,8 +90,12 @@ const build = {
     (commit ? "分离 HEAD" : "未知"),
 };
 writeFileSync(
+  dir + "school.config.js",
+  `// 改为本校的 HTTPS API 地址，保留 /api/v1。AppID 填在 project.config.json 的 appid 字段。\nmodule.exports = { apiBase: ${JSON.stringify(url.origin + "/api/v1")} };\n`,
+);
+writeFileSync(
   dir + "env.js",
-  `exports.base=${JSON.stringify(url.origin + "/api/v1")};\n` +
+  `exports.base=require("./school.config.js").apiBase.trim().replace(/\\/+$/, "");\n` +
     `exports.build=${JSON.stringify(build)};\n`,
 );
 writeFileSync(
