@@ -670,7 +670,7 @@ button::after,
   flex: none;
   padding: 18rpx 28rpx 28rpx;
   color: var(--muted, #705e4f);
-  font-size: 24rpx;
+  font-size: 22rpx;
   line-height: 1.5;
   text-align: center;
   word-break: break-word;
