@@ -1,0 +1,45 @@
+---
+title: 配置并导入小程序
+description: 修改两个配置文件，在微信后台登记 HTTPS 合法域名，然后用微信开发者工具导入项目。
+---
+
+## 解压发布包
+
+使用与服务器同一版本的 `campuscatbook-mini-vX.Y.Z.zip`。将它解压到自己的电脑，例如文档目录下的 `campuscatbook-mini`。直接进入包含 `app.json`、`project.config.json` 和 `school.config.js` 的那层目录。Release 已包含编译结果，导入这个目录即可使用。
+
+## 编辑 AppID 和 API 地址
+
+用记事本或其他纯文本编辑器打开 `project.config.json`，找到 `"appid"`，将其值换成刚在公众平台取得的小程序 AppID，保留引号和已有的逗号。下面只显示需要改的一行，请在原文件里修改。
+
+```json
+{ "appid": "wx0123456789abcdef" }
+```
+
+打开同一目录下的 `school.config.js`。把地址里的域名换成你们为图鉴设置的域名，并保留 `https://` 和 `/api/v1`。保存文件时保持原扩展名。
+
+```js
+module.exports = { apiBase: "https://cats.example.com/api/v1" };
+```
+
+如果 Windows 文件资源管理器隐藏文件后缀，可以开启「查看 → 显示 → 文件扩展名」，确认保存后没有多出 `.txt`。把 `https://cats.example.com/api/v1/config` 中的域名换成你的域名，在浏览器打开并确认能看到图鉴配置。
+
+## 在微信后台设置服务器域名
+
+登录[微信公众平台](https://mp.weixin.qq.com/)并切换到目标小程序。进入「开发 → 开发设置 → 服务器域名」，按页面提示验证身份后填写。
+
+| 微信设置项              | 应填写的值                                                                  |
+| ----------------------- | --------------------------------------------------------------------------- |
+| `request` 合法域名      | 图鉴 API 的 HTTPS 地址，例如 `https://cats.example.com`                     |
+| `downloadFile` 合法域名 | 同一个 HTTPS 地址。启用 OSS 时，还要添加小程序实际下载照片所用的 HTTPS 域名 |
+
+微信这里只接受源地址。去掉 `/api/v1`、`/admin/` 等路径。使用默认 HTTPS 端口时省略 `:443`。正式版请使用向公网提供有效证书的域名。管理后台里的照片上传由浏览器完成，校猫志的小程序只读取公开资料，不需要为它开通上传域名。 [微信小程序网络配置](https://developers.weixin.qq.com/miniprogram/dev/framework/ability/network.html)
+
+## 安装开发者工具并导入
+
+1. 从官方页面下载适合当前电脑系统的版本，安装后打开。用已获开发权限的微信扫码登录。 [微信开发者工具下载](https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html)
+2. 在项目列表选择「导入项目」，选择刚才含 `project.config.json` 的目录。
+3. 确认导入类型为「小程序」，显示的 AppID 与公众平台一致，然后导入。
+4. 点击工具栏「编译」。首页应显示学校名、图鉴名和今日猫猫，打开分类可看见刚发布的档案。
+5. 在项目详情核对合法域名和 HTTPS 校验已启用。如果之前调试时勾选过「不校验合法域名、web-view（业务域名）、TLS 版本以及 HTTPS 证书」，在预览和上传前取消勾选。
+
+出现首页能开却没有图、手机与模拟器结果不同等情况，按[小程序排障](/docs/maintain/troubleshooting/#模拟器能打开手机上失败)检查。正常后继续[真机、提审和发布](/docs/wechat/publish/)。

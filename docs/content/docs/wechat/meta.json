@@ -1,0 +1,4 @@
+{
+  "title": "上线微信小程序",
+  "pages": ["account", "connect", "publish"]
+}

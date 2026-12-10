@@ -1,0 +1,46 @@
+---
+title: 文档站与 EdgeOne Pages
+description: 在本地预览 Fumadocs，或者将独立的 docs 应用静态部署到腾讯云 EdgeOne Pages。
+---
+
+校猫志文档站在仓库的 `docs/` 下。EdgeOne Pages 托管由 Next.js 生成的 HTML、图片和搜索数据。图鉴的 API、管理后台和数据库在猫协自行管理的服务器上运行。 [服务器部署指南](/docs/deploy/prepare/)
+
+## 本地运行
+
+安装 Node.js 24 LTS 后，从仓库根目录打开终端，运行：
+
+```sh
+cd docs
+npm ci
+npm run dev
+```
+
+在浏览器打开 `http://localhost:3000/`。按 **Ctrl+C** 停止开发服务。教程在 `docs/content/docs/`，目录顺序由各级 `meta.json` 控制。`docs/openapi.json` 保持作为 API 参考页的来源。
+
+验证静态导出：
+
+```sh
+npm run check
+npm run build
+```
+
+输出在当前目录的 `out/`，包含首页、文档、接口参考与搜索索引。如果安装了 Python，也可以运行 `python -m http.server 8080 --directory out`，打开 `http://localhost:8080/` 检查静态部署结果。
+
+## 在 EdgeOne Pages 导入 GitHub 仓库
+
+1. 打开 EdgeOne Pages，创建项目并选择导入 Git 仓库。连接有权限的 GitHub 账号，选择包含本站源码的仓库及生产分支。
+2. 在「构建部署配置」中把**根目录设为 `docs`**。使用下面的设置。仓库内的 `docs/edgeone.json` 也记录了安装、构建、输出和 Node 版本。
+3. 部署后打开预览网址，从首页进入教程和 API 接口，刷新一条深层文档链接，再搜索一次「小程序」。
+4. 如要使用自己的文档域名，在 Pages 项目中添加自定义域名，按腾讯云提供的记录值配置 DNS，确认 HTTPS 生效。
+
+| 字段         | 值                 |
+| ------------ | ------------------ |
+| 框架         | Next.js 静态导出   |
+| 根目录       | `docs`             |
+| 依赖安装命令 | `npm ci`           |
+| 构建命令     | `npm run build`    |
+| 输出目录     | `out`，相对 `docs` |
+| Node.js      | `24.11.0`          |
+| 环境变量     | 文档站无需配置     |
+
+如果使用静态文件上传方式，在本地构建后上传 `docs/out/`，让 `index.html` 位于所上传内容的根层。访问 `/openapi.json` 应返回规范文件。 [EdgeOne Pages 框架指南](https://edgeone.cloud.tencent.com/pages/document/162936698973245440) · [EdgeOne 构建配置](https://cloud.tencent.com/document/product/1552/127389)

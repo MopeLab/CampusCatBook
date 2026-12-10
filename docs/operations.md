@@ -2,7 +2,7 @@
 
 ## 首次部署
 
-每所学校使用独立的 Compose 项目、域名、数据卷、密码和微信 AppID。服务器需要安装带 Compose v2 的 Docker。
+由猫协负责人自行准备服务器、域名和小程序账号。每套图鉴使用独立的 Compose 项目、数据卷和密码。小规模部署使用 Release 镜像时，服务器建议最低配置为 2 vCPU、4 GB 内存、30 GB SSD，运行 Ubuntu Server 24.04 LTS（x86-64 / amd64），配公网 IPv4，并安装带 Compose v2 的 Docker。
 
 ### 下载并解包
 
@@ -24,7 +24,7 @@ chmod 600 deploy/.env
 
 | 配置项       | 公网部署                           | 本机试用    |
 | ------------ | ---------------------------------- | ----------- |
-| `DOMAIN`     | `cats.example.edu`（换成学校域名） | `localhost` |
+| `DOMAIN`     | `cats.example.com`（换成图鉴域名） | `localhost` |
 | `BIND`       | `0.0.0.0`                          | `127.0.0.1` |
 | `HTTP_PORT`  | `80`                               | `8088`      |
 | `HTTPS_PORT` | `443`                              | `8443`      |
@@ -33,7 +33,7 @@ chmod 600 deploy/.env
 
 ### 启动并初始化学校后台
 
-在解包目录拉取镜像并启动。Compose 会初始化 PostgreSQL、执行数据库迁移，再启动 API 和管理后台。将 `campuscat-school` 换成本校固定的 Compose 项目名。
+在解包目录拉取镜像并启动。Compose 会初始化 PostgreSQL、执行数据库迁移，再启动 API 和管理后台。将 `campuscat-school` 换成这套图鉴固定的 Compose 项目名。
 
 ```sh
 dc() { docker compose -p campuscat-school --env-file deploy/.env -f deploy/compose.yaml -f deploy/release.yaml "$@"; }
@@ -45,7 +45,7 @@ dc logs api
 
 本文后续命令沿用上面的 `dc` 函数。打开新终端时，先进入相同的部署目录并重新定义该函数。
 
-数据库没有管理员账号时，API 会创建 `admin`，并在日志中输出一次 12 位随机密码。打开 `https://cats.example.edu/admin/`，本机试用则打开 `https://localhost:8443/admin/`。登录后修改初始密码，并限制 API 日志的读取权限。
+数据库没有管理员账号时，API 会创建 `admin`，并在日志中输出一次 12 位随机密码。打开 `https://cats.example.com/admin/`，本机试用则打开 `https://localhost:8443/admin/`。登录后修改初始密码，并限制 API 日志的读取权限。
 
 在后台填写学校名称、标识、主题和校区，并创建人员账号。使用已获授权的照片发布一只测试猫，检查 `/api/v1/config`、首页列表、档案和图片，再进入[小程序接入步骤](#微信小程序与日常编辑)。
 
@@ -62,8 +62,8 @@ dc exec -T api dotnet Api.dll init-admin
 ## 微信小程序与日常编辑
 
 1. 解压与服务器同版本的 `campuscatbook-mini-vX.Y.Z.zip`。
-2. 在 `project.config.json` 中将 `appid` 改为学校的小程序 AppID。在 `school.config.js` 中将 `apiBase` 改为学校的 HTTPS API 地址，例如 `https://cats.example.edu/api/v1`。
-3. 将包含这两个文件的目录导入微信开发者工具。在学校账号后台登记实际使用的 HTTPS 请求和下载域名。
+2. 在 `project.config.json` 中将 `appid` 改为负责人注册的小程序 AppID。在 `school.config.js` 中将 `apiBase` 改为图鉴的 HTTPS API 地址，例如 `https://cats.example.com/api/v1`。
+3. 将包含这两个文件的目录导入微信开发者工具。在微信公众平台登记实际使用的 HTTPS 请求和下载域名。
 
 用 iOS 和 Android 手机启用域名校验，分别检查首页检索、随机猫猫、组合筛选、图片放大、弱网重试、群聊分享冷启动及已下架链接。记录手机系统、微信和基础库版本。真机测试通过后上传代码，提交审核，通过后在微信公众平台发布。
 
@@ -132,7 +132,7 @@ dc exec -T api dotnet Api.dll probe
 
 正式升级前重新备份一次，保留旧部署包与旧镜像摘要。迁移失败时保持入口关闭，查看 `dc ps -a` 与 `dc logs --tail 100 migrate`。数据库结构仍与旧版兼容时可恢复旧镜像。需要恢复数据库时，在空白项目中恢复升级前备份，再切换流量。
 
-图片或详情故障时先用公开 API 检查档案当前的发布状态，再查看 `dc logs --tail 100 api web` 和磁盘余量。访问后台失败时核查 DNS、HTTPS 和 Caddy 日志。小程序开发版能访问而真机失败时检查学校平台的合法域名、证书链和实际请求端口。对外分享日志前移除 Cookie、令牌、密码及个人数据。
+图片或详情故障时先用公开 API 检查档案当前的发布状态，再查看 `dc logs --tail 100 api web` 和磁盘余量。访问后台失败时核查 DNS、HTTPS 和 Caddy 日志。小程序开发版能访问而真机失败时检查微信公众平台的合法域名、证书链和实际请求端口。对外分享日志前移除 Cookie、令牌、密码及个人数据。
 
 花色归并迁移 `CoatGroups` 会更新所有档案版本的花色代码。升级前保留数据库备份。若需回到旧版并恢复原始花色，请使用升级前的备份。
 
@@ -161,4 +161,4 @@ curl -sS -o /dev/null -w '%{http_code}\n' "$origin/api/v1/admin/auth/me"
 ## 正式发布
 
 1. 在 `dev` 的 `VERSION` 中填写本次版本号，例如 `1.0.0`。用候选镜像完成上述验收，再从 `dev` 向 `main` 提 PR。通过检查后创建合并提交，保留两个长期分支的共同历史。需要特别处理的数据迁移、停机窗口和回退限制应写入发版说明。
-2. GitHub Actions 给合入 `main` 的提交创建未签名的附注标签 `vX.Y.Z`，推送同标签的 API 和 Web 镜像，并上传 `campuscatbook-deploy-vX.Y.Z.tar.gz` 和 `campuscatbook-mini-vX.Y.Z.zip`。部署包里的 `VERSION`、镜像配置和文件名对应同一次发布。各学校按[首次部署](#首次部署)步骤接入。发布失败可在 Actions 重跑同一次运行。下个版本须使用新的版本号。
+2. GitHub Actions 给合入 `main` 的提交创建未签名的附注标签 `vX.Y.Z`，推送同标签的 API 和 Web 镜像，并上传 `campuscatbook-deploy-vX.Y.Z.tar.gz` 和 `campuscatbook-mini-vX.Y.Z.zip`。部署包里的 `VERSION`、镜像配置和文件名对应同一次发布。各猫协按[首次部署](#首次部署)步骤接入。发布失败可在 Actions 重跑同一次运行。下个版本须使用新的版本号。

@@ -1,8 +1,17 @@
 # 校猫志 | CampusCatBook
 
+校猫志是由 MopeLab 开发、供高校猫协自行部署的通用、易配置、快部署的校园猫猫图鉴小程序及其后端。
+
 高校猫协可以独立部署校猫志，在 Web 后台建档、保存草稿、上传照片和发布。小程序首页展示小黄历和今日猫猫，可以直接进入分类或随机打开一份公开档案。分类页支持按名字或别名搜索、按花色和校区筛选。访客可以查看相册并分享固定 ID 的详情页。后台编辑已发布档案时，访客继续看到上一次发布的版本。下架后，API 停止公开详情及该档案独占的照片。
 
+[前往阅读文档](https://ccb.mopelab.com/)
+
+
 ## 本机快速部署 | 下载 Release 构建
+
+> [!IMPORTANT]
+> 请阅读[完整部署文档](https://ccb.mopelab.com/docs/deploy/prepare/)以获得最佳体验。下述内容仅面向有经验开发者。
+
 
 ### 下载构建产物
 
@@ -25,7 +34,7 @@ cp deploy/.env.example deploy/.env
 chmod 600 deploy/.env
 ```
 
-编辑 deploy/.env。用 `openssl rand -hex 32` 分别生成 DB_PASSWORD 和 POSTGRES_PASSWORD。将 DOMAIN 填为目标域名 (例如 `cats.example.edu` )，如在本地调试则使用 `localhost` 。
+编辑 deploy/.env。用 `openssl rand -hex 32` 分别生成 DB_PASSWORD 和 POSTGRES_PASSWORD。将 DOMAIN 填为目标域名 (例如 `cats.example.com` )，如在本地调试则使用 `localhost` 。
 
 下面提供了一个示例。
 
@@ -70,7 +79,7 @@ dc logs api
 
 打开 `project.config.json` ，将 `appid` 改为测试 AppId 或您正式申请的 AppId。
 
-再打开 `school.config.js` , 将 `apiBase` 改为您后端 API 所在的 Endponint 。例如 `https://cats.example.edu/api/v1` 。
+再打开 `school.config.js` , 将 `apiBase` 改为您后端 API 所在的 Endponint 。例如 `https://cats.example.com/api/v1` 。
 
 ## 开发与贡献 | 直接构建容器
 
@@ -136,20 +145,20 @@ npm ci --ignore-scripts
 npm run build:mini
 ```
 
-微信开发者工具导入 `miniprogram/dist`。默认构建使用本机 HTTPS 地址。若开发者工具拒绝占位值 `touristappid`，请设置 `WX_APPID` 为有权限的测试号或学校 AppID，再重新构建。模拟器本地联调时可在该测试项目的详情设置中临时关闭合法域名和证书校验。可从首页打开今日猫猫，或到「分类」浏览、搜索和使用「按 ID 查看」。在编译模式中也可设置页面 `pages/cat/detail` 和参数 `id=<档案 ID>`。
+微信开发者工具导入 `miniprogram/dist`。默认构建使用本机 HTTPS 地址。若开发者工具拒绝占位值 `touristappid`，请设置 `WX_APPID` 为有权限的测试号或正式注册的小程序 AppID，再重新构建。模拟器本地联调时可在该测试项目的详情设置中临时关闭合法域名和证书校验。可从首页打开今日猫猫，或到「分类」浏览、搜索和使用「按 ID 查看」。在编译模式中也可设置页面 `pages/cat/detail` 和参数 `id=<档案 ID>`。
 
-真机联调前，在构建环境设置 `WX_APPID` 和 `API_BASE`（如 `https://cats.example.edu/api/v1`），重新构建。手机需能访问这个域名，微信侧需配置合法域名和可信 HTTPS 证书。本机默认地址仅用于桌面调试。
+真机联调前，在构建环境设置 `WX_APPID` 和 `API_BASE`（如 `https://cats.example.com/api/v1`），重新构建。手机需能访问这个域名，微信侧需配置合法域名和可信 HTTPS 证书。本机默认地址仅用于桌面调试。
 
 首页、分类和详情均使用 Skyline。构建会开启 Skyline 渲染调试和 Worklet 编译，供封面转场使用。`project.private.config.json` 的同名设置优先于构建生成的 `project.config.json`。
 
 ## 开发检查
 
 - 推送到 `dev` 或向 `dev` 发起 PR 会构建 API、管理后台和小程序，并运行标记为 `Category=Core` 的 PostgreSQL 集成测试。
-- 正式版本由 `dev` 向 `main` 的 PR 合并触发。版本号取自 `VERSION`，GitHub Actions 发布同版本的 GHCR 镜像、通用小程序 ZIP 与部署包。各学校下载小程序包后可自行配置 AppID 和 API 地址。[正式发布](docs/operations.md#正式发布)
+- 正式版本由 `dev` 向 `main` 的 PR 合并触发。版本号取自 `VERSION`，GitHub Actions 发布同版本的 GHCR 镜像、通用小程序 ZIP 与部署包。各猫协下载小程序包后可自行配置 AppID 和 API 地址。[正式发布](docs/operations.md#正式发布)
 - `npm run check` 检查格式、OpenAPI 与匿名样例。`npm run build:admin` 构建 Vue 后台，`npm run test:mini` 检查详情、缓存和请求失败时的表现。
 - 后端使用 .NET SDK 10.0.404。设置环境变量 `DB_PASSWORD` 为独立开发库密码，然后运行 `docker compose -f deploy/dev.yaml up -d --wait`、`dotnet restore backend --locked-mode` 和 `dotnet test backend --no-restore`。集成测试在本机 55432 端口上创建并清理随机命名的 PostgreSQL 测试库。
 - 发版前运行独立 Compose 环境的 HTTPS 验收。[发版验收](docs/operations.md#发版验收)
 
 [学校接入、备份恢复与升级](docs/operations.md)
 
-[使用与接口约定](docs/contract.md) · [公开 OpenAPI](docs/openapi.json) · [虚构样例](docs/examples.json)
+[文档站源码与部署](docs/README.md) · [使用与接口约定](docs/contract.md) · [OpenAPI](docs/openapi.json) · [虚构样例](docs/examples.json)
