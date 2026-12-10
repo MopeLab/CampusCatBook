@@ -12,18 +12,11 @@
       </view>
     </view>
   </scroll-view>
-  <view class="about-build">
-    <view class="build-row">
-      <view>版本</view>
-      <view class="build-value">{{build.version}}</view>
-    </view>
-    <view class="build-row">
-      <view>构建提交</view>
-      <view class="build-value">{{build.commit}}</view>
-    </view>
-    <view class="build-row">
-      <view>分支</view>
-      <view class="build-value">{{build.branch}}</view>
-    </view>
+  <view class="about-footer">
+    <view>Version {{build.version}}</view>
+    <view>Commit {{build.commit}} · {{build.branch}}</view>
+    <view aria-hidden="true">-</view>
+    <view>Licensed under the MIT License</view>
+    <view>Copyright © 2026 MopeLab</view>
   </view>
 </view>

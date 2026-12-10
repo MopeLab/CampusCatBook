@@ -71,7 +71,7 @@ function git(...args) {
     return "";
   }
 }
-const commit = git("rev-parse", "--short=12", "HEAD");
+const commit = git("rev-parse", "--short=7", "HEAD");
 const build = {
   version:
     git("describe", "--tags", "--exact-match", "--match", "v[0-9]*", "HEAD") ||

@@ -666,29 +666,14 @@ button::after,
   to { opacity: 0; }
 }
 
-.about-build {
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  gap: 6rpx;
-  margin: 0 28rpx;
-  padding: 18rpx 0 28rpx;
-  border-top: 1rpx solid var(--line, #e4d7c6);
+.about-footer {
+  flex: none;
+  padding: 18rpx 28rpx 28rpx;
   color: var(--muted, #705e4f);
   font-size: 24rpx;
-}
-
-.build-row {
-  display: flex;
-  flex-direction: row;
-  gap: 20rpx;
-}
-
-.build-value {
-  flex: 1;
-  min-width: 0;
-  text-align: right;
-  word-break: break-all;
+  line-height: 1.5;
+  text-align: center;
+  word-break: break-word;
 }
 
 .detail-nav {
