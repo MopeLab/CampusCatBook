@@ -6,7 +6,7 @@
 
 ## 两端如何读取
 
-OpenAPI 路径相对 `/api/v1`。样例外层仅用于分组，每条接口直接返回对应对象。后台预览公开版与小程序使用同一套类型。必填键都返回，空文本为 `""`，空集合为 `[]`，可空引用为 `null`。日期为 UTC，ID 为 UUID。客户端忽略未来新增字段，服务端按白名单输出。
+公开和后台接口的 OpenAPI 路径相对 `/api/v1`。健康探针直接访问 API 服务根路径。样例外层仅用于分组，每条接口直接返回对应对象。后台预览公开版与小程序使用同一套类型。必填键都返回，空文本为 `""`，空集合为 `[]`，可空引用为 `null`。时间戳使用 UTC，日历日期按各字段的定义处理，ID 为 UUID。客户端忽略未来新增字段，服务端按白名单输出。
 
 | 样例             | 含义与显示规则                                                                                                    |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -14,9 +14,9 @@ OpenAPI 路径相对 `/api/v1`。样例外层仅用于分组，每条接口直�
 | page             | 按 id 渲染卡片，coverId 请求 card 图。两只团子分别显示东、西校区。nextCursor 为 null 时停止翻页。                 |
 | details 中每一项 | 一个详情响应。有照片时，photoIds 按相册顺序，首项等于 coverId。空别名、特征、简介隐藏，长简介保留换行并滚动阅读。 |
 | draft            | 仅后台可读的 AdminCat。米粒尚无校区和花色，可保存，不能发布。published 与 draft 同时存在表示有未发布改动。        |
+| problem          | 两端按 HTTP 状态与 code 处理，title 用于展示，traceId 用于排障。                                                  |
 
-无照片时，卡片和详情的 `coverId` 为 `null`，详情的 `photoIds` 为空数组，响应省略图片签名链接。小程序在首页、分类、详情和分享卡片中按 `coatColor` 使用代码包内的占位图，未知花色使用通用剪影。后台预览可从 `/api/v1/media/default-cover` 获取通用占位图，旧版分享中的固定封面 URL 仍由 API 直接提供。
-| problem | 两端按 HTTP 状态与 code 处理，title 用于展示，traceId 用于排障。 |
+无照片时，卡片和详情的 `coverId` 为 `null`，详情的 `photoIds` 为空数组，响应省略图片签名链接。小程序在首页、分类、详情和分享卡片中按 `coatColor` 使用代码包内的占位图，未知花色使用通用剪影。`GET /media/default-cover` 提供后台预览用的通用占位图，旧版分享中的固定封面 URL 仍由 API 直接提供。
 
 搜索主名和任一别名，先 NFKC、Trim、再转不依赖区域的大写，显示原文。按字面子串匹配，参数化并转义 LIKE 的 %、_ 和转义符。搜“团”得两只，搜 `tuan_100%` 只得东校区一只。空关键词不限，校区和花色单选取交集，“全部”省略参数。按首次发布时间、UUID 均降序，按猫去重后分页。游标不透明，绑定规范化条件及页大小。无效游标、非法参数返回 400，合法但无匹配返回空页。
 
@@ -68,8 +68,7 @@ OpenAPI 路径相对 `/api/v1`。样例外层仅用于分组，每条接口直�
 - `temperament` 最多 200 个 Unicode 码点，按纯文本保存并去除首尾空白。草稿提交时省略、传 `null` 或留空均清除档案中的性格。成功保存的非空值自动加入本校快捷选项，按去除首尾空白后的文字去重。修改或清空某份档案时，已收录的快捷选项仍可供其他档案使用。
 - 每份档案可添加至多 12 项纯文本 `customFields`。字段名最多 40 字，去空白、全半角和大小写规范化后须非空且互异。内容最多 500 字，可留空供后续编辑。公开版只显示已填写的项目。字段属于草稿或公开版本，随档案保存、发布和下架复制。旧草稿请求省略 `lifeStatus` 或 `customFields` 时分别按健康和空数组处理。
 - 发布需去空白后非空的主名、启用校区及有效花色。照片可选，所有关联图片都须就绪。主名、别名各最多 40 个 Unicode 码点，别名最多 12 个，非空且规范化后互异。照片最多 12 张，不重复，设封面即移到首位。特征最多 200 字，简介最多 2000 字，按码点计数。草稿也执行长度、数量、纯文本和引用检查。
-- 后台路径相对 `/api/v1/admin`。POST /cats 新建空草稿返回 201，GET /cats/{id} 返回 AdminCat。PUT /cats/{id}/draft 提交 `{expectedVersion, draft}` 完整替换。POST /cats/{id}/publish 和 /unpublish 提交 `{expectedVersion}`。成功更新返回 200 和新 AdminCat。离开未保存表单前提示，先保存再预览，确认发布绑定预览版本，下架另行确认。
-- `GET /cats/temperaments` 供管理员和编辑员读取本校的性格快捷选项，直接返回字符串数组，如 `["亲人不可抱"]`。初始返回 `[]`。存入草稿即可成为快捷项，小程序公开详情随档案发布更新。
+- 离开未保存表单前提示，先保存再预览，确认发布绑定预览版本，下架另行确认。
 - 每次写入原子比较版本号并递增。发布冻结草稿、切换公开指针、清空草稿并写审计。版本必须属于该猫，任何失败均回滚。与校区停用协调加锁，仍有公开档案不得停用。停用校区保留旧草稿引用，只有从未被引用的校区可删除。校区改名按 ID 即时反映。
 - 无草稿不能发布，无公开版不能下架。重复提交旧版本返回 409，保留本地输入供刷新比较。无永久删除入口。
 
@@ -107,41 +106,88 @@ OpenAPI 路径相对 `/api/v1`。样例外层仅用于分组，每条接口直�
 
 ## 媒体与错误
 
-公开媒体按 ID 和尺寸读取。card、detail、share 仅供当前公开版本引用的猫照，logo 供当前学校或关于卡片的标识。档案下架后，API 停止为独占图片返回新链接。后台预览用 `/admin/media/{id}/{size}`，需登录并检查用途权限。共享猫照只要仍有公开引用就可读。私有卷不静态映射，清理须检查历史与草稿引用。
+`GET /media/{id}/{size}` 按 ID 和尺寸读取公开媒体。`card`、`detail`、`share` 用于当前公开版本引用的猫照，`logo` 用于当前学校或关于卡片的标识。档案下架后，API 停止为独占图片返回新链接。共享猫照只要仍有公开引用就可读。私有卷不静态映射，清理须检查历史与草稿引用。
 
 两种标识始终保存在后端持久化媒体卷，`/media/{id}/logo` 同源返回 PNG。公开响应带 ETag 和 `Cache-Control: private, max-age=86400, immutable`，图片 ID 随上传变化。小程序按 ID 缓存 24 小时，弱网可继续显示同一 ID 的已缓存图片。配置中 `logoId` 为 `null` 时，首页隐藏标识。标识撤下后，API 对旧 ID 返回 404，包括条件请求。
 
-本地存储直接返回图片。OSS 存储返回 HTTP 307，客户端跟随签名链接向 OSS 下载。列表的可选 `coverUrl` 和详情的可选 `photoUrls` 可直接使用，签名过期时可请求 `/media/{id}/{size}/link` 获取新链接。详情图片链接与 `photoIds` 一一对应。档案响应、签名链接响应和后台预览使用 `no-store`。公开图片默认允许客户端私有缓存 300 秒。已签发的公开链接最长有效 10 分钟，关闭图片缓存时为 2 分钟。已下载的副本和仍有效的旧签名可能在下架后继续使用。
+本地存储直接返回图片。OSS 存储返回 HTTP 307，客户端跟随签名链接向 OSS 下载。列表的可选 `coverUrl` 和详情的可选 `photoUrls` 可直接使用。`GET /media/{id}/{size}/link` 返回 `{url}`，即当前可见媒体的同源路径或 OSS 签名链接，签名过期时可重新请求。详情图片链接与 `photoIds` 一一对应。档案响应、签名链接响应、OSS 重定向和后台预览使用 `no-store`。公开猫照的本地或 OSS 文件响应默认允许客户端私有缓存 300 秒。已签发的公开链接最长有效 10 分钟，关闭图片缓存时为 2 分钟。已下载的副本和仍有效的旧签名可能在下架后继续使用。
 
 单张上传限 10 MiB、2400 万像素，实际解码验证单帧 JPEG、PNG 或 WebP。校正方向后重新编码为 JPEG 或 PNG，去除 EXIF 和 GPS。上传返回媒体 ID，保存时绑定，原图不公开。
 
-错误统一 application/problem+json，status 与 HTTP 一致，errors 用字段路径映射消息数组，无字段错误时为 {}。不得返回堆栈或内部路径。
+API 服务返回的应用错误使用 `application/problem+json`。其中 `status` 与 HTTP 状态一致，`errors` 用字段路径映射消息数组，无字段错误时为 `{}`。反向代理和 OSS 可以返回自己的错误格式。
 
-| HTTP      | code                                             | 处理                                     |
-| --------- | ------------------------------------------------ | ---------------------------------------- |
-| 400       | validation_failed / invalid_cursor               | 显示字段错误或从第一页重新分页           |
-| 401       | unauthenticated                                  | 重新登录                                 |
-| 403       | forbidden / invalid_csrf                         | 拒绝操作或刷新防伪令牌                   |
-| 404       | not_found                                        | 不存在、未发布、下架及不可见媒体统一处理 |
-| 409       | version_conflict / invalid_state / campus_in_use | 比较版本或处理状态冲突                   |
-| 413       | file_too_large                                   | 压缩或更换文件                           |
-| 429       | rate_limited                                     | 稍后重试                                 |
-| 500 / 503 | internal_error / unavailable                     | 保留输入，提示重试并提供 traceId         |
+| HTTP | code                                             | 处理                                     |
+| ---- | ------------------------------------------------ | ---------------------------------------- |
+| 400  | validation_failed / invalid_cursor               | 显示字段错误或从第一页重新分页           |
+| 401  | unauthenticated                                  | 重新登录                                 |
+| 403  | forbidden / invalid_csrf                         | 拒绝操作或刷新防伪令牌                   |
+| 404  | not_found                                        | 不存在、未发布、下架及不可见媒体统一处理 |
+| 409  | version_conflict / invalid_state / campus_in_use | 比较版本或处理状态冲突                   |
+| 415  | validation_failed                                | 检查请求体的 Content-Type                |
+| 413  | file_too_large                                   | 压缩或更换文件                           |
+| 429  | rate_limited                                     | 稍后重试                                 |
+| 500  | internal_error                                   | 保留输入，提示重试并提供 traceId         |
+| 503  | unavailable / image_provider_unavailable         | 服务或图片存储暂不可用，稍后重试         |
 
 ## 后台管理接口
 
-以下路径相对 `/api/v1/admin`。写操作要求会话和 `X-CSRF`。编辑员可读 `GET /campuses`（含停用项），可调用 `POST /auth/change-password` 提交 currentPassword 和 newPassword。下表仅供管理员使用。
+以下路径相对 `/api/v1/admin`。后台会话 Cookie 为 `__Host-session`，防伪 Cookie 为 `__Host-csrf`。两者均为 Secure、HttpOnly、SameSite=Strict。后台写请求携带防伪 Cookie，并将接口返回的令牌设为 `X-CSRF`。登录和获取防伪令牌可在未登录时调用，其余接口需要后台会话。登录、退出或切换会话后，在下一次写请求前重新获取防伪令牌。
+
+### 登录与会话
+
+| 接口                         | 约定                                                                                                                |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `GET /auth/csrf`             | 返回 200 和 `{token}`，并在需要时设置防伪 Cookie。                                                                  |
+| `POST /auth/login`           | 提交 `{username, password}` 及防伪凭据。成功返回 204 并设置会话 Cookie。账号、密码不匹配或账号暂时锁定时返回 401。  |
+| `GET /auth/me`               | 返回 200 和 `{username, isAdmin}`。                                                                                 |
+| `POST /auth/logout`          | 清除会话 Cookie，返回 204。                                                                                         |
+| `POST /auth/change-password` | 提交 `{currentPassword, newPassword}`。成功返回 204，撤销旧会话并要求重新登录。原密码错误或新密码不合规时返回 400。 |
 
 创建账号和修改密码时，新密码长度为 8 至 256 位，须含大小写字母和数字，符号可选。
 
-| 接口                     | 约定                                                                                                                                                                                                                                                                                                                          |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET、PUT /settings       | 读取学校设置，或提交 expectedVersion、schoolName、displayName、logoId、theme、primaryColor 和完整有序 campuses。校区含 id、name、enabled，新增项的 id 为 null，省略已有项表示删除。所有变更原子保存，返回新版本。                                                                                                             |
-| GET、PUT /school-cards   | 管理员和编辑员可读写。读取返回 version、notice、about、schoolLogoId 和 aboutLogo。保存提交 expectedVersion、两张卡片和可选 aboutLogo，成功后立即公开并返回新版本。aboutLogo 的 mode 为 school、custom 或 none，custom 提交 about-logo 媒体 ID，其余提交 null。省略 aboutLogo 沿用现有选择。共用学校配置版本号，冲突返回 409。 |
-| GET、PUT /image-settings | 读取图片存储和缓存设置，或提交 expectedVersion、provider（local 或 oss）、cacheEnabled 和 cacheSeconds（1 至 3600）。与学校设置共用版本号。                                                                                                                                                                                   |
-| POST /media              | 管理员上传学校标识使用 purpose=logo。管理员和编辑员上传关于标识使用 purpose=about-logo。文件字段为 file，接收已裁切的正方形单帧图片并输出最长边 256 像素的 PNG。上传后先用于后台预览，保存相应设置后才公开。猫照 purpose 为 cat，省略时默认为 cat。                                                                           |
-| GET、POST /users         | 列出账号状态与版本，或提交 username、password、role 创建账号。角色取 Admin 或 Editor。                                                                                                                                                                                                                                        |
-| PUT /users/{id}          | 提交 expectedVersion、enabled、role。变更撤销旧会话，至少保留一位启用的管理员。                                                                                                                                                                                                                                               |
-| GET /audit-events        | 可选 objectId、from（含）、until（不含）和 offset。时间带时区，按时间倒序每页最多 50 条，返回 items 和 hasMore。学校设置对象 ID 为全零 UUID。                                                                                                                                                                                 |
+### 档案与媒体
 
-校区迁出通过 `GET /cats?status=published&campusId=<UUID>` 找到当前公开档案，再按正常编辑和发布流程迁出。只保存草稿时原校区仍不可停用。学校全称最多 100 字，图鉴名和校区名最多 40 字，最多 100 个校区。校区名称按搜索规则规范化后唯一。
+管理员和编辑员均可调用下列接口。学校标识的上传和后台预览限管理员。
+
+| 接口                        | 约定                                                                                                                                                                                                                                                                           |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /cats`                 | 接受 `offset`、`status`（`draft`、`published`、`unpublished`）、`campusId` 和 `q`。按更新时间降序、ID 升序，每页最多 20 条，返回 `{items, hasMore}`。每项包含 `id`、`status`、`editor`、`liveCampusId`、`name` 和 `hasDraft`。名字和编辑者优先取草稿。                         |
+| `POST /cats`                | 无请求体。新建空草稿，返回 201、`Location` 和 `AdminCat`。                                                                                                                                                                                                                     |
+| `GET /cats/{id}`            | 返回 200 和 `AdminCat`，包含当前版本号、发布状态以及可为空的 `published` 和 `draft`。后台公开版保留自定义字段的空值条目，图片通过后台媒体接口预览。                                                                                                                            |
+| `PUT /cats/{id}/draft`      | 提交 `{expectedVersion, draft}` 完整替换草稿。成功返回 200 和新版本的 `AdminCat`。                                                                                                                                                                                             |
+| `POST /cats/{id}/publish`   | 提交 `{expectedVersion}`，发布该版本的草稿。成功返回 200 和新版本的 `AdminCat`，其中 `draft` 为 `null`。                                                                                                                                                                       |
+| `POST /cats/{id}/unpublish` | 提交 `{expectedVersion}`，下架当前公开版。成功返回 200 和新版本的 `AdminCat`，其中 `published` 为 `null`。已有草稿保留，无草稿时复制刚下架的公开版。                                                                                                                           |
+| `GET /cats/temperaments`    | 返回本校的性格快捷选项，直接返回字符串数组，如 `["亲人不可抱"]`。初始返回 `[]`。                                                                                                                                                                                               |
+| `GET /campuses`             | 按设置顺序返回全部校区，包含停用项。每项包含 `id`、`name` 和 `enabled`。                                                                                                                                                                                                       |
+| `POST /media`               | 通过 `multipart/form-data` 的 `file` 字段上传一张图片。猫照用 `purpose=cat`，省略时默认猫照。管理员用 `logo` 上传学校标识，管理员和编辑员用 `about-logo` 上传独立关于标识。标识须先裁切为正方形，输出最长边 256 像素的 PNG。成功返回 201、`{id}` 和指向后台预览的 `Location`。 |
+| `GET /media/{id}/{size}`    | 支持 `card`、`detail`、`share` 和 `logo`。本地猫照返回 JPEG，标识返回 PNG，OSS 猫照返回 307。后台可预览未发布的猫照。编辑员可预览自己上传的关于标识或当前启用的独立关于标识。                                                                                                  |
+
+列表以 `status=published` 查询时，校区和关键词按公开版匹配。其他情况下可匹配草稿或公开版。校区迁出可用 `GET /cats?status=published&campusId=<UUID>` 查到该校区的当前公开档案，再编辑并重新发布。
+
+### 学校设置、账号与审计
+
+管理员和编辑员均可读写展示卡片。其余接口仅管理员可用。学校设置、展示卡片与图片存储共用配置版本号。
+
+| 接口                  | 约定                                                                                                                                                                                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /settings`       | 返回 `version`、`schoolName`、`displayName`、`logoId`、`theme`、`primaryColor` 和有序校区清单。校区含 `id`、`name`、`enabled`、`used` 和当前公开档案数 `published`。                                                                                          |
+| `PUT /settings`       | 提交 `expectedVersion`、学校字段和完整有序 `campuses`。校区提交 `id`、`name`、`enabled`，新增项的 `id` 为 `null`，省略已有项表示删除。原子保存并返回与读取接口相同的结构和新版本。                                                                            |
+| `GET /school-cards`   | 返回 `version`、`notice`、`about`、`schoolLogoId` 和 `aboutLogo`。                                                                                                                                                                                            |
+| `PUT /school-cards`   | 提交 `expectedVersion`、两张卡片和可选的 `aboutLogo`。其 `mode` 为 `school`、`custom` 或 `none`。独立标识提交对应媒体 ID，其余模式的 `id` 为 `null`。省略 `aboutLogo` 沿用现有选择。保存后立即公开并返回与读取接口相同的结构和新版本。                        |
+| `GET /image-settings` | 返回 `version`、`provider`、`cacheEnabled`、`cacheSeconds` 和 `ossConfigured`。                                                                                                                                                                               |
+| `PUT /image-settings` | 提交 `expectedVersion`、`provider`（`local` 或 `oss`）、`cacheEnabled` 和 `cacheSeconds`（1 至 3600）。启用 OSS 前须在服务端配置，成功返回与读取接口相同的结构和新版本。                                                                                      |
+| `GET /users`          | 按用户名列出账号。每项包含 `id`、`username`、`role`、`enabled` 和 `version`。                                                                                                                                                                                 |
+| `POST /users`         | 提交 `{username, password, role}`，其中角色为 `Admin` 或 `Editor`。创建成功返回 201 和 `{id}`。                                                                                                                                                               |
+| `PUT /users/{id}`     | 提交 `{expectedVersion, enabled, role}`。至少保留一位启用的管理员。成功返回 204 并撤销目标账号的旧会话。                                                                                                                                                      |
+| `GET /audit-events`   | 可按 `objectId`、`from`（含）、`until`（不含）和 `offset` 查询。时间带时区，按时间和事件 ID 降序，每页最多 50 条，返回 `{items, hasMore}`。每项包含 `objectId`、`time`、`action`、`version`、`actor` 和可为空的 `username`。实例级设置的对象 ID 为全零 UUID。 |
+
+学校全称最多 100 字，图鉴名和校区名最多 40 字，最多 100 个校区。校区名称按搜索规则规范化后唯一。停用校区前须迁出该校区的公开档案并重新发布。曾被引用的校区可在迁出后停用。
+
+## 服务健康探针
+
+直接访问 API 服务根路径。默认 Caddy 入口不转发以下路径。
+
+| 接口                | 约定                                                                                         |
+| ------------------- | -------------------------------------------------------------------------------------------- |
+| `GET /health/live`  | API 进程能响应时返回 200，响应体为空。                                                       |
+| `GET /health/ready` | 数据库可连接、没有待应用迁移且本地媒体目录可写时返回 200，响应体为空。条件未满足时返回 503。 |
