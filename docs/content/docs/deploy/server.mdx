@@ -1,0 +1,97 @@
+---
+title: 安装 Docker 并启动
+description: 在 Ubuntu 安装 Docker Compose，填写配置，启动校猫志并确认 HTTPS。
+---
+
+以下命令在[已登录的 Ubuntu 服务器](/docs/deploy/prepare/)中运行。已有 Docker 的服务器可先运行版本检查，再决定是否跳到解包步骤。
+
+## 安装 Docker 和 Compose
+
+在新的 Ubuntu 服务器上，先安装下载软件和验证 HTTPS 所需的工具。
+
+```sh
+sudo apt update
+sudo apt install -y ca-certificates curl openssl nano
+sudo install -d -m 0755 /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+```
+
+接下来把 Docker 的 Ubuntu 仓库加入软件源。把整个代码块复制到终端执行。
+
+```sh
+ubuntu_codename="$(. /etc/os-release && printf '%s' "${UBUNTU_CODENAME:-$VERSION_CODENAME}")"
+printf 'deb [arch=%s signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu %s stable\n' \
+  "$(dpkg --print-architecture)" "$ubuntu_codename" \
+  | sudo tee /etc/apt/sources.list.d/docker.list >/dev/null
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo systemctl enable --now docker
+```
+
+逐条验证，`hello-world` 会下载并运行一个测试容器。若镜像下载失败，先检查服务器能否访问 Docker Hub。已有系统出现软件包冲突时，先与管理员确认，再按官方安装文档处理。 [Docker 官方 Ubuntu 安装文档](https://docs.docker.com/engine/install/ubuntu/)
+
+```sh
+sudo docker version
+sudo docker compose version
+sudo docker run --rm hello-world
+```
+
+## 解包并创建配置
+
+以下以 `v1.0.0` 的部署包为例。如果文件名有版本号，把 `tar` 命令中的文件名换成实际文件名。进入解包目录后，`ls -a deploy` 应能看到 `.env.example`。
+
+```sh
+cd ~
+mkdir -p campuscatbook-deploy
+tar -xzf campuscatbook-deploy.tar.gz -C campuscatbook-deploy
+cd campuscatbook-deploy
+cp deploy/.env.example deploy/.env
+chmod 600 deploy/.env
+```
+
+运行两次 `openssl rand -hex 32`，分别记下结果。输入 `nano deploy/.env` 打开文件，按下面的表逐项填写。
+
+| 变量                     | 公网安装时怎么填                                                        |
+| ------------------------ | ----------------------------------------------------------------------- |
+| `DB_PASSWORD`            | 第一串随机值，供 API 连接数据库                                         |
+| `POSTGRES_PASSWORD`      | 第二串随机值，供 PostgreSQL 初始化                                      |
+| `DOMAIN`                 | 自己的域名，例如 `cats.example.com`，不加协议和路径                     |
+| `BIND`                   | `0.0.0.0`                                                               |
+| `HTTP_PORT`              | `80`                                                                    |
+| `HTTPS_PORT`             | `443`                                                                   |
+| `NETWORK_PREFIX`         | 独占服务器可沿用预填值。与其他 Compose 项目冲突时请管理员分配未占用网段 |
+| `API_IMAGE`、`WEB_IMAGE` | 保留部署包预填的两个镜像及版本                                          |
+| `OSS_…`                  | 使用本地图片存储时全部留空                                              |
+
+若部署的是旧版 `v1.0.0` 且模板缺少镜像字段，在文件末尾补上两行：
+
+```dotenv
+API_IMAGE=ghcr.io/mopelab/campuscatbook-api:v1.0.0
+WEB_IMAGE=ghcr.io/mopelab/campuscatbook-web:v1.0.0
+```
+
+在 nano 中按 **Ctrl+O**，按 **Enter** 保存，再按 **Ctrl+X** 退出。把配置文件留在服务器和受保护的备份中。
+
+## 启动并检查容器
+
+下面的第一行把较长的 Compose 命令简写为 `dc`。请把 `campuscat-school` 换成你们决定长期使用的项目名，例如 `campuscat-example`。以后打开新终端时，先进入部署目录，并用同一个项目名重新定义 `dc`。数据库和照片卷会按项目名关联。
+
+```sh
+dc() { sudo docker compose -p campuscat-school --env-file deploy/.env -f deploy/compose.yaml -f deploy/release.yaml "$@"; }
+dc pull
+dc up -d --wait
+dc ps -a
+dc exec -T api dotnet Api.dll probe
+```
+
+`pull` 下载镜像。 `up` 初始化数据库、执行迁移并启动服务。正常情况下，`db` 和 `api` 通过健康检查，`web` 正在运行，`migrate` 执行完毕并以 0 退出。若状态不符，参照[启动和访问故障](/docs/maintain/troubleshooting/)里的检查顺序。
+
+## 在本机浏览器验证 HTTPS
+
+将示例域名换成自己的域名，在自己的电脑打开以下两个地址。
+
+1. `https://cats.example.com/api/v1/config` 正常显示包含 `displayName`、`campuses` 等字段的 JSON。
+2. `https://cats.example.com/admin/` 正常显示登录表单，浏览器证书有效。
+
+也可以在服务器上执行 `curl -fsS https://cats.example.com/api/v1/config`。若没有输出，先确认 DNS 和端口。证书出现警告时按[证书排查](/docs/maintain/troubleshooting/)处理。通过后继续[初始化后台和发布第一只猫](/docs/deploy/first-cat/)。

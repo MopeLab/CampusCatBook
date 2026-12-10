@@ -1,0 +1,27 @@
+---
+title: OpenAPI 接口总览
+description: 查阅公开图鉴、管理后台和健康探针的请求、响应与权限。
+---
+
+左侧接口目录由仓库中的 OpenAPI 文件生成。可以<a href="/openapi.json" download>下载当前 OpenAPI JSON</a>，导入支持 OpenAPI 3.1 的客户端或接口工具。需要查看完整的示例对象时，可打开[虚构样例](https://github.com/MopeLab/CampusCatBook/blob/HEAD/docs/examples.json)。
+
+## 接口地址如何拼接
+
+实际请求需要使用你们部署的图鉴地址。下例使用示例域名。
+
+| 目录     | 地址示例                                        | 访问要求                                       |
+| -------- | ----------------------------------------------- | ---------------------------------------------- |
+| 公开图鉴 | `https://cats.example.com/api/v1/config`        | 读公开配置、档案和媒体                         |
+| 后台管理 | `https://cats.example.com/api/v1/admin/auth/me` | 后台会话，写请求另需 CSRF 令牌                 |
+| 健康检查 | `http://127.0.0.1:8080/health/ready`            | 从 API 服务所在环境直连。默认 Caddy 入口不转发 |
+
+## 第一次验证公开 API
+
+将域名换成你们的图鉴域名，然后在浏览器打开地址，或在终端运行：
+
+```sh
+curl -fsS https://cats.example.com/api/v1/config
+curl -fsS https://cats.example.com/api/v1/cats
+```
+
+调试需要登录和写权限的接口时，使用你有权限的实例和测试档案。先读「后台管理」中的防伪令牌、登录和会话接口。文档站提供请求示例与响应结构供查阅。

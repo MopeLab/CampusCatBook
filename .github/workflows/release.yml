@@ -4,6 +4,7 @@ on:
   pull_request:
     branches: [main]
     types: [closed]
+    paths: [VERSION]
 
 concurrency:
   group: release-pr-${{ github.event.pull_request.number }}
@@ -69,10 +70,15 @@ jobs:
               --label "org.opencontainers.image.version=$RELEASE_TAG" \
               -t "$IMAGE_REPOSITORY-$service:$RELEASE_TAG" .
           done
-          git archive --format=tar.gz --output=campuscatbook-deploy.tar.gz HEAD -- \
-            LICENSE README.md docs/operations.md deploy/compose.yaml \
-            deploy/release.yaml deploy/.env.example deploy/init.sh
-          sha256sum campuscatbook-deploy.tar.gz "campuscatbook-mini-$RELEASE_TAG.zip" > SHA256SUMS
+          deployment_dir=$(mktemp -d)
+          git archive --format=tar HEAD -- \
+            LICENSE README.md VERSION docs/operations.md deploy/compose.yaml \
+            deploy/release.yaml deploy/.env.example deploy/init.sh | tar -xf - -C "$deployment_dir"
+          sed -i \
+            -e "s|^API_IMAGE=.*|API_IMAGE=$IMAGE_REPOSITORY-api:$RELEASE_TAG|" \
+            -e "s|^WEB_IMAGE=.*|WEB_IMAGE=$IMAGE_REPOSITORY-web:$RELEASE_TAG|" \
+            "$deployment_dir/deploy/.env.example"
+          tar -czf "campuscatbook-deploy-$RELEASE_TAG.tar.gz" -C "$deployment_dir" .
       - name: 发布标签、镜像和 GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -92,6 +98,6 @@ jobs:
           if [[ -z "$state" ]]; then
             gh release create "$RELEASE_TAG" --verify-tag --draft --generate-notes --title "$RELEASE_TAG"
           fi
-          gh release upload "$RELEASE_TAG" campuscatbook-deploy.tar.gz \
-            "campuscatbook-mini-$RELEASE_TAG.zip" SHA256SUMS --clobber
+          gh release upload "$RELEASE_TAG" "campuscatbook-deploy-$RELEASE_TAG.tar.gz" \
+            "campuscatbook-mini-$RELEASE_TAG.zip" --clobber
           gh release edit "$RELEASE_TAG" --draft=false

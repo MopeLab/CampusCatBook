@@ -2,11 +2,38 @@
 
 ## 首次部署
 
-每所学校使用独立的 Compose 项目、域名、数据卷、密码和微信 AppID。服务器需要 Docker 和 Compose v2。以下命令在 Linux 服务器的部署包根目录执行。
+由猫协负责人自行准备服务器、域名和小程序账号。每套图鉴使用独立的 Compose 项目、数据卷和密码。小规模部署使用 Release 镜像时，服务器建议最低配置为 2 vCPU、4 GB 内存、30 GB SSD，运行 Ubuntu Server 24.04 LTS（x86-64 / amd64），配公网 IPv4，并安装带 Compose v2 的 Docker。
 
-1. 从 [GitHub Releases](https://github.com/MopeLab/CampusCatBook/releases) 下载同一版本的 `campuscatbook-deploy.tar.gz` 和 `SHA256SUMS`。运行 `sha256sum -c --ignore-missing SHA256SUMS`，确认部署包校验通过后解包。
-2. 让域名指向服务器，开放 Caddy 使用的 TCP 80 和 443。复制 `deploy/.env.example` 为 `deploy/.env` 并设为仅自己可读。分别用 `openssl rand -hex 32` 生成 `DB_PASSWORD` 和 `POSTGRES_PASSWORD`。将 `DOMAIN` 设为目标域名，`BIND` 设为 `0.0.0.0`，`HTTP_PORT`、`HTTPS_PORT` 设为 `80`、`443`。同一主机部署多个实例时，为每个实例分配不同的 Compose 项目名、监听地址或入口端口和 `NETWORK_PREFIX`。
-3. 在 `deploy/.env` 设置 `API_IMAGE=ghcr.io/mopelab/campuscatbook-api:<版本>` 和 `WEB_IMAGE=ghcr.io/mopelab/campuscatbook-web:<版本>`，两处均使用该发布的标签。若镜像需要登录，由部署账号先登录 GHCR。部署后记录两份镜像的摘要。
+### 下载并解包
+
+从 [GitHub Releases](https://github.com/MopeLab/CampusCatBook/releases/latest) 下载同一个版本的 `campuscatbook-deploy-vX.Y.Z.tar.gz` 和 `campuscatbook-mini-vX.Y.Z.zip`。部署包包含 API 和管理后台的 Compose 配置，解包后可查看 `VERSION`。将命令中的 `vX.Y.Z` 替换为实际标签，并在下载目录执行。
+
+```sh
+mkdir -p campuscatbook-deploy
+tar -xzf campuscatbook-deploy-vX.Y.Z.tar.gz -C campuscatbook-deploy
+cd campuscatbook-deploy
+cp deploy/.env.example deploy/.env
+chmod 600 deploy/.env
+```
+
+已发布的 `v1.0.0` 使用文件名 `campuscatbook-deploy.tar.gz`。部署这个版本时，解包后在 `deploy/.env` 追加 `API_IMAGE=ghcr.io/mopelab/campuscatbook-api:v1.0.0` 和 `WEB_IMAGE=ghcr.io/mopelab/campuscatbook-web:v1.0.0`。
+
+### 填写部署配置
+
+编辑 `deploy/.env`。运行两次 `openssl rand -hex 32`，把生成的两个随机值分别填入 `DB_PASSWORD` 和 `POSTGRES_PASSWORD`。保留部署包预填的 `API_IMAGE` 和 `WEB_IMAGE`。使用本地图片存储时，`OSS_` 开头的变量可留空。
+
+| 配置项       | 公网部署                           | 本机试用    |
+| ------------ | ---------------------------------- | ----------- |
+| `DOMAIN`     | `cats.example.com`（换成图鉴域名） | `localhost` |
+| `BIND`       | `0.0.0.0`                          | `127.0.0.1` |
+| `HTTP_PORT`  | `80`                               | `8088`      |
+| `HTTPS_PORT` | `443`                              | `8443`      |
+
+公网部署时，将域名解析到服务器并开放 TCP 80 和 443。Caddy 会自动申请并续期 TLS 证书。本机试用使用 Caddy 的本地 CA，可按 [README 的本地 HTTPS 步骤](../README.md#开发与贡献--直接构建容器)导出根证书。同一主机部署多个实例时，为每校分配不同的 Compose 项目名、监听地址或入口端口和 `NETWORK_PREFIX`。 [Caddy 自动 HTTPS](https://caddyserver.com/docs/automatic-https)
+
+### 启动并初始化学校后台
+
+在解包目录拉取镜像并启动。Compose 会初始化 PostgreSQL、执行数据库迁移，再启动 API 和管理后台。将 `campuscat-school` 换成这套图鉴固定的 Compose 项目名。
 
 ```sh
 dc() { docker compose -p campuscat-school --env-file deploy/.env -f deploy/compose.yaml -f deploy/release.yaml "$@"; }
@@ -16,17 +43,11 @@ dc exec -T api dotnet Api.dll probe
 dc logs api
 ```
 
-> 下述 sh 指令里若提示未找到 `dc` ，请在项目根目录执行
->
-> ```sh
-> dc() { docker compose -p campuscat-school --env-file deploy/.env -f deploy/compose.yaml -f deploy/release.yaml "$@"; }
-> ```
->
-> 再重新执行目标指令。
+本文后续命令沿用上面的 `dc` 函数。打开新终端时，先进入相同的部署目录并重新定义该函数。
 
-API 启动时应用数据库迁移。数据库没有管理员账号时，API 初始化 `admin`，并在日志中输出一次 12 位随机密码。已有任何管理员账号时沿用现有账号和密码。请限制 API 日志的读取权限，并及时修改密码。
+数据库没有管理员账号时，API 会创建 `admin`，并在日志中输出一次 12 位随机密码。打开 `https://cats.example.com/admin/`，本机试用则打开 `https://localhost:8443/admin/`。登录后修改初始密码，并限制 API 日志的读取权限。
 
-打开 `https://<目标域名>/admin/`，用管理员账号登录并修改初始密码。配置学校名称、标识、主题、校区和人员账号。建档时使用已获授权的照片，可填写出没地点。发布一只测试猫，核对 `/api/v1/config`、首页列表、档案和图片，并在服务重启后复查。同机各实例在 `dc` 中使用自己的项目名和环境文件。
+在后台填写学校名称、标识、主题和校区，并创建人员账号。使用已获授权的照片发布一只测试猫，检查 `/api/v1/config`、首页列表、档案和图片，再进入[小程序接入步骤](#微信小程序与日常编辑)。
 
 ## 重置管理员
 
@@ -40,9 +61,11 @@ dc exec -T api dotnet Api.dll init-admin
 
 ## 微信小程序与日常编辑
 
-从 GitHub Release 下载 `campuscatbook-mini-vX.Y.Z.zip` 和 `SHA256SUMS`，校验后解压。将 `project.config.json` 的 `appid` 改为学校的小程序 AppID，将 `school.config.js` 的 `apiBase` 改为学校的 HTTPS API 地址（如 `https://cats.example.edu/api/v1`）。保存后，将包含这两个文件的目录直接导入微信开发者工具。
+1. 解压与服务器同版本的 `campuscatbook-mini-vX.Y.Z.zip`。
+2. 在 `project.config.json` 中将 `appid` 改为负责人注册的小程序 AppID。在 `school.config.js` 中将 `apiBase` 改为图鉴的 HTTPS API 地址，例如 `https://cats.example.com/api/v1`。
+3. 将包含这两个文件的目录导入微信开发者工具。在微信公众平台登记实际使用的 HTTPS 请求和下载域名。
 
-在学校账号后台登记实际使用的 HTTPS 请求和下载域名。用 iOS 和 Android 手机启用域名校验，分别检查首页检索、随机猫猫、组合筛选、图片放大、弱网重试、群聊分享冷启动及已下架链接，再上传代码并提交平台审核。记录手机系统、微信和基础库版本。
+用 iOS 和 Android 手机启用域名校验，分别检查首页检索、随机猫猫、组合筛选、图片放大、弱网重试、群聊分享冷启动及已下架链接。记录手机系统、微信和基础库版本。真机测试通过后上传代码，提交审核，通过后在微信公众平台发布。
 
 发布带「随机猫猫」入口的小程序前，先部署支持 `GET /api/v1/cats/random` 的 API，确认有公开档案时返回 200，空图鉴返回 204。使用局域网 HTTP 调试入口时同步更新 LAN 代理配置。此功能无需数据库迁移。
 
@@ -82,7 +105,6 @@ dc images > "$backup/images.txt"
 dc exec -T db psql -U cats -d cats -Atc \
   'SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY "MigrationId"' \
   > "$backup/migrations.txt"
-(cd "$backup" && sha256sum cats.dump api.tar.gz caddy.tar.gz images.txt migrations.txt > SHA256SUMS)
 dc up -d --wait
 ```
 
@@ -91,7 +113,6 @@ dc up -d --wait
 恢复演练应使用空白项目和新卷，先使用原发布版本及独立的网络和端口。在隔离主机恢复原域名和 Caddy 卷。若仅用本地域名测试，可以让 Caddy 创建新的证书卷。用恢复目标的 `dc` 执行以下步骤，直到成功启动前保持入口关闭。
 
 ```sh
-(cd "$backup" && sha256sum -c SHA256SUMS)
 dc pull
 dc up -d --wait db
 dc exec -T db pg_restore -U cats -d cats --exit-on-error --single-transaction < "$backup/cats.dump"
@@ -107,9 +128,11 @@ dc exec -T api dotnet Api.dll probe
 
 ## 升级、回退与排障
 
-阅读目标版本的发布说明。在隔离副本先恢复最近一次备份，再拉取目标版本镜像，执行 `dc stop web api`、`dc up -d --wait` 和就绪检查。正式升级前重新备份一次，保留旧部署包与旧镜像摘要。迁移失败时保持入口关闭，查看 `dc ps -a` 与 `dc logs --tail 100 migrate`。数据库结构仍与旧版兼容时可恢复旧镜像；否则在空白项目中恢复升级前备份，再切换流量。
+阅读目标版本的发布说明并解包。沿用现有 `deploy/.env` 和 Compose 项目名，从目标版本的 `deploy/.env.example` 读取新的 `API_IMAGE`、`WEB_IMAGE`，一并更新。先在隔离副本恢复最近一次备份，拉取目标镜像，执行 `dc stop web api`、`dc up -d --wait` 和就绪检查。
 
-图片或详情故障时先用公开 API 检查档案当前的发布状态，再查看 `dc logs --tail 100 api web` 和磁盘余量。访问后台失败时核查 DNS、HTTPS 和 Caddy 日志。小程序开发版能访问而真机失败时检查学校平台的合法域名、证书链和实际请求端口。对外分享日志前移除 Cookie、令牌、密码及个人数据。
+正式升级前重新备份一次，保留旧部署包与旧镜像摘要。迁移失败时保持入口关闭，查看 `dc ps -a` 与 `dc logs --tail 100 migrate`。数据库结构仍与旧版兼容时可恢复旧镜像。需要恢复数据库时，在空白项目中恢复升级前备份，再切换流量。
+
+图片或详情故障时先用公开 API 检查档案当前的发布状态，再查看 `dc logs --tail 100 api web` 和磁盘余量。访问后台失败时核查 DNS、HTTPS 和 Caddy 日志。小程序开发版能访问而真机失败时检查微信公众平台的合法域名、证书链和实际请求端口。对外分享日志前移除 Cookie、令牌、密码及个人数据。
 
 花色归并迁移 `CoatGroups` 会更新所有档案版本的花色代码。升级前保留数据库备份。若需回到旧版并恢复原始花色，请使用升级前的备份。
 
@@ -137,5 +160,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' "$origin/api/v1/admin/auth/me"
 
 ## 正式发布
 
+不需要发版的 `dev` → `main` PR 可以沿用现有 `VERSION`，通过常规检查后直接合并。
+
 1. 在 `dev` 的 `VERSION` 中填写本次版本号，例如 `1.0.0`。用候选镜像完成上述验收，再从 `dev` 向 `main` 提 PR。通过检查后创建合并提交，保留两个长期分支的共同历史。需要特别处理的数据迁移、停机窗口和回退限制应写入发版说明。
-2. GitHub Actions 给合入 `main` 的提交创建未签名的附注标签 `vX.Y.Z`，推送同标签的 API 和 Web 镜像，并发布 GitHub Release。Release 包含通用小程序包 `campuscatbook-mini-vX.Y.Z.zip`、`campuscatbook-deploy.tar.gz` 和 `SHA256SUMS`。各学校按[小程序接入步骤](#微信小程序与日常编辑)配置自己的 AppID 和 API 地址。发布失败可在 Actions 重跑同一次运行。下个版本须使用新的版本号。
+2. GitHub Actions 给合入 `main` 的提交创建未签名的附注标签 `vX.Y.Z`，推送同标签的 API 和 Web 镜像，并上传 `campuscatbook-deploy-vX.Y.Z.tar.gz` 和 `campuscatbook-mini-vX.Y.Z.zip`。部署包里的 `VERSION`、镜像配置和文件名对应同一次发布。各猫协按[首次部署](#首次部署)步骤接入。发布失败可在 Actions 重跑同一次运行。下个版本须使用新的版本号。

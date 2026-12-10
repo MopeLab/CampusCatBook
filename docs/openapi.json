@@ -1,8 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "校猫志公开接口",
-    "version": "1.0.0"
+    "title": "校猫志 API",
+    "version": "1.0.0",
+    "description": "公开图鉴、管理后台与 API 服务健康探针。后台角色为管理员（Admin）和编辑员（Editor）。"
   },
   "servers": [
     {
@@ -56,108 +57,6 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/admin/cats/temperaments": {
-      "get": {
-        "summary": "读取性格快捷填充选项",
-        "description": "管理员或编辑员登录后可读。返回本校曾成功保存到档案草稿的非空性格，去首尾空白后去重。初始为空数组。",
-        "responses": {
-          "200": {
-            "description": "本校的性格选项",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "uniqueItems": true,
-                  "items": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 200
-                  }
-                }
-              }
-            }
-          },
-          "401": { "description": "未登录" },
-          "403": { "description": "无后台权限" }
-        }
-      }
-    },
-    "/admin/school-cards": {
-      "get": {
-        "description": "管理员或编辑员读取首页注意事项和关于卡片。",
-        "responses": {
-          "200": {
-            "description": "当前卡片与学校配置版本",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/SchoolCards" }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "description": "管理员或编辑员保存两张卡片，须提供后台会话及 X-CSRF。",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": { "$ref": "#/components/schemas/SchoolCardsInput" }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "已保存的卡片与新版本",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/SchoolCards" }
-              }
-            }
-          },
-          "409": { "description": "学校配置版本冲突" }
-        }
-      }
-    },
-    "/admin/media": {
-      "post": {
-        "description": "后台上传单帧 JPEG、PNG 或 WebP。上传标识须先裁切为正方形。写入须提供后台会话及 X-CSRF。",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "type": "object",
-                "required": ["file"],
-                "properties": {
-                  "file": { "type": "string", "format": "binary" },
-                  "purpose": {
-                    "type": "string",
-                    "enum": ["cat", "logo", "about-logo"],
-                    "default": "cat",
-                    "description": "cat 为猫照。logo 仅管理员可用于学校标识。about-logo 为管理员和编辑员可上传的关于标识。"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "文件已存储，返回媒体 ID。保存档案或相应设置后才公开。",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": ["id"],
-                  "properties": { "id": { "type": "string", "format": "uuid" } }
                 }
               }
             }
@@ -352,7 +251,9 @@
           "200": {
             "description": "内置默认封面",
             "content": { "image/jpeg": {} }
-          }
+          },
+          "503": { "$ref": "#/components/responses/Unavailable" },
+          "default": { "$ref": "#/components/responses/Problem" }
         }
       }
     },
@@ -398,16 +299,10 @@
             "headers": { "Location": { "schema": { "type": "string" } } }
           },
           "304": { "description": "标识仍公开且 ETag 匹配，无响应体" },
-          "default": {
-            "description": "请求失败",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
+          "default": { "$ref": "#/components/responses/Problem" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/Unavailable" }
         }
       }
     },
@@ -444,14 +339,837 @@
               }
             }
           },
-          "default": {
-            "description": "请求失败",
+          "default": { "$ref": "#/components/responses/Problem" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/admin/audit-events": {
+      "get": {
+        "summary": "查询审计记录",
+        "description": "仅限管理员。起始时间不得晚于结束时间。",
+        "security": [{ "AdminSession": [] }],
+        "parameters": [
+          {
+            "name": "objectId",
+            "in": "query",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": { "type": "string", "format": "date-time" },
+            "description": "起始时间，含该时刻，带时区。"
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "schema": { "type": "string", "format": "date-time" },
+            "description": "结束时间，不含该时刻，带时区。"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 0, "default": 0 },
+            "description": "跳过的条数。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "最多 50 条，按时间和事件 ID 降序，附后续页标志。",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AuditEventPage" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/admin/auth/change-password": {
+      "post": {
+        "summary": "修改当前账号的密码",
+        "security": [{ "AdminSession": [], "CsrfCookie": [], "CsrfToken": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PasswordChangeInput" }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "修改成功，旧会话失效，需重新登录。",
+            "headers": {
+              "Set-Cookie": {
+                "description": "清除 __Host-session 会话 Cookie。",
+                "schema": { "type": "string" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/admin/auth/csrf": {
+      "get": {
+        "summary": "获取防伪令牌",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "防伪令牌。登录、退出或切换会话后应重新获取。",
+            "headers": {
+              "Set-Cookie": {
+                "description": "需要时设置 __Host-csrf 防伪 Cookie。",
+                "schema": { "type": "string" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["token"],
+                  "properties": { "token": { "type": "string" } }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/admin/auth/login": {
+      "post": {
+        "summary": "登录后台",
+        "description": "可在登录前调用。先取得防伪 Cookie 和 X-CSRF 令牌。",
+        "security": [{ "CsrfCookie": [], "CsrfToken": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/LoginInput" }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "登录成功，无响应体。",
+            "headers": {
+              "Set-Cookie": {
+                "description": "设置 __Host-session 会话 Cookie。",
+                "schema": { "type": "string" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": {
+            "description": "账号、密码不匹配或账号暂时锁定。",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/admin/auth/logout": {
+      "post": {
+        "summary": "退出后台",
+        "security": [{ "AdminSession": [], "CsrfCookie": [], "CsrfToken": [] }],
+        "responses": {
+          "204": {
+            "description": "已退出，无响应体。",
+            "headers": {
+              "Set-Cookie": {
+                "description": "清除 __Host-session 会话 Cookie。",
+                "schema": { "type": "string" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/admin/auth/me": {
+      "get": {
+        "summary": "读取当前会话",
+        "security": [{ "AdminSession": [] }],
+        "responses": {
+          "200": {
+            "description": "当前账号和管理员标志。",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Session" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/admin/campuses": {
+      "get": {
+        "summary": "读取全部校区",
+        "security": [{ "AdminSession": [] }],
+        "responses": {
+          "200": {
+            "description": "按设置顺序返回，包括停用项。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/AdminCampus" }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/admin/cats": {
+      "get": {
+        "summary": "查询后台档案列表",
+        "description": "按更新时间降序，时间相同按 ID 升序。status=published 时仅按公开版匹配校区和关键词，其他情况下可匹配草稿或公开版。摘要中的名字和编辑者优先取草稿。",
+        "security": [{ "AdminSession": [] }],
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": { "type": "integer", "default": 0 },
+            "description": "跳过的条数。负数按 0 处理。"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/AdminCatStatus" },
+            "description": "省略时返回所有发布状态。"
+          },
+          {
+            "name": "campusId",
+            "in": "query",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": { "type": "string" },
+            "description": "主名或别名的规范化字面子串。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "最多 20 条及后续页标志。",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AdminCatList" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      },
+      "post": {
+        "summary": "新建空草稿",
+        "security": [{ "AdminSession": [], "CsrfCookie": [], "CsrfToken": [] }],
+        "responses": {
+          "201": {
+            "description": "新建档案。",
+            "headers": {
+              "Location": {
+                "description": "新资源的相对路径。",
+                "schema": { "type": "string" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AdminCat" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/admin/cats/temperaments": {
+      "get": {
+        "summary": "读取性格快捷填充选项",
+        "description": "管理员或编辑员登录后可读。返回本校曾成功保存到档案草稿的非空性格，去首尾空白后去重。初始为空数组。",
+        "responses": {
+          "200": {
+            "description": "本校的性格选项",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        },
+        "security": [{ "AdminSession": [] }]
+      }
+    },
+    "/admin/cats/{id}": {
+      "get": {
+        "summary": "读取档案的公开版和草稿",
+        "security": [{ "AdminSession": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "当前档案及版本。后台的 published 保留自定义字段的空值条目，图片通过后台媒体接口预览。",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AdminCat" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/admin/cats/{id}/draft": {
+      "put": {
+        "summary": "完整替换草稿",
+        "security": [{ "AdminSession": [], "CsrfCookie": [], "CsrfToken": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CatDraftInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "保存成功，返回新档案版本。",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AdminCat" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/admin/cats/{id}/publish": {
+      "post": {
+        "summary": "发布指定版本的草稿",
+        "description": "需有草稿，且主名、启用校区、花色与关联图片通过校验。无草稿时返回 409 和 invalid_state。",
+        "security": [{ "AdminSession": [], "CsrfCookie": [], "CsrfToken": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CatTransitionInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "发布成功，返回新档案版本，draft 为 null。",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AdminCat" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "503": { "$ref": "#/components/responses/Unavailable" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/admin/cats/{id}/unpublish": {
+      "post": {
+        "summary": "下架当前公开版本",
+        "description": "保留现有草稿。没有草稿时从刚下架的公开版复制。未公开的档案返回 409 和 invalid_state。",
+        "security": [{ "AdminSession": [], "CsrfCookie": [], "CsrfToken": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CatTransitionInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "下架成功，返回新档案版本，published 为 null。",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AdminCat" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/admin/image-settings": {
+      "get": {
+        "summary": "读取图片存储和缓存设置",
+        "description": "仅限管理员。",
+        "security": [{ "AdminSession": [] }],
+        "responses": {
+          "200": {
+            "description": "当前设置及服务端是否已配置 OSS。",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ImageSettings" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      },
+      "put": {
+        "summary": "保存图片存储和缓存设置",
+        "description": "仅限管理员。与学校设置和展示卡片共用版本号。启用 OSS 前须配置服务端连接参数。",
+        "security": [{ "AdminSession": [], "CsrfCookie": [], "CsrfToken": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ImageSettingsInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "已保存的设置和新版本。",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ImageSettings" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/admin/media": {
+      "post": {
+        "description": "后台上传单帧 JPEG、PNG 或 WebP。上传标识须先裁切为正方形。写入须提供后台会话及 X-CSRF。 单张最多 10 MiB、2400 万像素。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["file"],
+                "properties": {
+                  "file": { "type": "string", "format": "binary" },
+                  "purpose": {
+                    "type": "string",
+                    "enum": ["cat", "logo", "about-logo"],
+                    "default": "cat",
+                    "description": "cat 为猫照。logo 仅管理员可用于学校标识。about-logo 为管理员和编辑员可上传的关于标识。"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "文件已存储，返回媒体 ID。保存档案或相应设置后才公开。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["id"],
+                  "properties": { "id": { "type": "string", "format": "uuid" } }
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "description": "后台预览的相对路径。",
+                "schema": { "type": "string" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "503": { "$ref": "#/components/responses/Unavailable" },
+          "default": { "$ref": "#/components/responses/Problem" },
+          "413": {
+            "description": "上传文件超过体积限制。",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }
               }
             }
           }
+        },
+        "security": [{ "AdminSession": [], "CsrfCookie": [], "CsrfToken": [] }]
+      }
+    },
+    "/admin/media/{id}/{size}": {
+      "get": {
+        "summary": "预览后台媒体",
+        "description": "后台可预览未发布的猫照。管理员可预览学校与关于标识。编辑员可预览自己上传的关于标识或当前启用的独立关于标识。",
+        "security": [{ "AdminSession": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true
+          },
+          {
+            "name": "size",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "enum": ["card", "detail", "share", "logo"]
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本地猫照为 JPEG，标识为 PNG。响应禁止缓存。",
+            "content": { "image/jpeg": {}, "image/png": {} }
+          },
+          "307": {
+            "description": "重定向到短时签名的 OSS 猫照链接，响应禁止缓存。",
+            "headers": {
+              "Location": {
+                "description": "OSS 签名 HTTPS 链接。",
+                "schema": { "type": "string" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/Unavailable" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/admin/school-cards": {
+      "get": {
+        "description": "管理员或编辑员读取首页注意事项和关于卡片。",
+        "responses": {
+          "200": {
+            "description": "当前卡片与学校配置版本",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SchoolCards" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        },
+        "security": [{ "AdminSession": [] }]
+      },
+      "put": {
+        "description": "管理员或编辑员保存两张卡片，须提供后台会话及 X-CSRF。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SchoolCardsInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "已保存的卡片与新版本",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SchoolCards" }
+              }
+            }
+          },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        },
+        "security": [{ "AdminSession": [], "CsrfCookie": [], "CsrfToken": [] }]
+      }
+    },
+    "/admin/settings": {
+      "get": {
+        "summary": "读取学校与校区设置",
+        "description": "仅限管理员。",
+        "security": [{ "AdminSession": [] }],
+        "responses": {
+          "200": {
+            "description": "学校设置和有序校区清单。",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SchoolSettings" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      },
+      "put": {
+        "summary": "保存学校与校区设置",
+        "description": "仅限管理员。完整保存学校设置和有序校区清单。曾被引用的校区不可删除，仍有公开档案的校区不可停用，违反时返回 409 和 campus_in_use。",
+        "security": [{ "AdminSession": [], "CsrfCookie": [], "CsrfToken": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SchoolSettingsInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "已保存的设置和新版本。",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SchoolSettings" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/admin/users": {
+      "get": {
+        "summary": "列出后台账号",
+        "description": "仅限管理员。",
+        "security": [{ "AdminSession": [] }],
+        "responses": {
+          "200": {
+            "description": "按用户名排序的账号列表。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Account" }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      },
+      "post": {
+        "summary": "创建后台账号",
+        "description": "仅限管理员。允许创建管理员或编辑员。用户名重复、格式无效或密码强度不足时返回 400。",
+        "security": [{ "AdminSession": [], "CsrfCookie": [], "CsrfToken": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AccountCreateInput" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "已创建的账号 ID。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id"],
+                  "properties": { "id": { "type": "string", "format": "uuid" } }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/admin/users/{id}": {
+      "put": {
+        "summary": "调整账号状态和角色",
+        "description": "仅限管理员。至少保留一位启用的管理员，否则返回 409 和 invalid_state。",
+        "security": [{ "AdminSession": [], "CsrfCookie": [], "CsrfToken": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AccountUpdateInput" }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "修改成功，目标账号的旧会话失效，无响应体。"
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/health/live": {
+      "servers": [
+        {
+          "url": "/",
+          "description": "API 服务直连地址。默认 Caddy 入口不转发健康探针。"
+        }
+      ],
+      "get": {
+        "summary": "检查 API 进程存活",
+        "security": [],
+        "responses": {
+          "200": { "description": "进程可响应，无响应体。" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/health/ready": {
+      "servers": [
+        {
+          "url": "/",
+          "description": "API 服务直连地址。默认 Caddy 入口不转发健康探针。"
+        }
+      ],
+      "get": {
+        "summary": "检查 API 就绪",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "数据库可连接、迁移已应用且本地媒体目录可写，无响应体。"
+          },
+          "503": { "$ref": "#/components/responses/Unavailable" },
+          "default": { "$ref": "#/components/responses/Problem" }
         }
       }
     }
@@ -1097,6 +1815,407 @@
                 "minLength": 1
               }
             }
+          }
+        }
+      },
+      "AdminCatStatus": {
+        "type": "string",
+        "enum": ["draft", "published", "unpublished"]
+      },
+      "AdminCatList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "hasMore"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "status",
+                "editor",
+                "liveCampusId",
+                "name",
+                "hasDraft"
+              ],
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "status": { "$ref": "#/components/schemas/AdminCatStatus" },
+                "editor": {
+                  "type": ["string", "null"],
+                  "description": "草稿优先，否则取公开版作者。"
+                },
+                "liveCampusId": {
+                  "type": ["string", "null"],
+                  "format": "uuid",
+                  "description": "当前公开版本的校区 ID。"
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "description": "草稿优先，否则取公开版主名。"
+                },
+                "hasDraft": { "type": "boolean" }
+              }
+            },
+            "maxItems": 20
+          },
+          "hasMore": { "type": "boolean" }
+        }
+      },
+      "CatDraftInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["expectedVersion", "draft"],
+        "properties": {
+          "expectedVersion": { "type": "integer", "minimum": 1 },
+          "draft": { "$ref": "#/components/schemas/Draft" }
+        }
+      },
+      "CatTransitionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["expectedVersion"],
+        "properties": { "expectedVersion": { "type": "integer", "minimum": 1 } }
+      },
+      "LoginInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["username", "password"],
+        "properties": {
+          "username": { "type": "string", "minLength": 1, "maxLength": 256 },
+          "password": { "type": "string", "minLength": 1, "maxLength": 256 }
+        }
+      },
+      "Session": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["username", "isAdmin"],
+        "properties": {
+          "username": { "type": "string" },
+          "isAdmin": { "type": "boolean" }
+        }
+      },
+      "PasswordChangeInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["currentPassword", "newPassword"],
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 256,
+            "description": "至少一个大写字母、一个小写字母和一个数字，符号可选。"
+          }
+        }
+      },
+      "AdminCampus": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "enabled"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "enabled": { "type": "boolean" }
+        }
+      },
+      "SchoolSettings": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "schoolName",
+          "displayName",
+          "logoId",
+          "theme",
+          "primaryColor",
+          "campuses"
+        ],
+        "properties": {
+          "version": { "type": "integer", "minimum": 1 },
+          "schoolName": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "displayName": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "logoId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "学校标识媒体 ID。null 表示清除。"
+          },
+          "theme": { "type": "string", "enum": ["default", "warm"] },
+          "primaryColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+          "campuses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "name", "enabled", "used", "published"],
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+                "enabled": { "type": "boolean" },
+                "used": {
+                  "type": "boolean",
+                  "description": "校区曾被档案引用，不可删除。"
+                },
+                "published": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "该校区当前公开档案数。"
+                }
+              }
+            },
+            "maxItems": 100
+          }
+        }
+      },
+      "SchoolSettingsInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion",
+          "schoolName",
+          "displayName",
+          "logoId",
+          "theme",
+          "primaryColor",
+          "campuses"
+        ],
+        "properties": {
+          "expectedVersion": { "type": "integer", "minimum": 1 },
+          "schoolName": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "displayName": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "logoId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "学校标识媒体 ID。null 表示清除。"
+          },
+          "theme": { "type": "string", "enum": ["default", "warm"] },
+          "primaryColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+          "campuses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "name", "enabled"],
+              "properties": {
+                "id": {
+                  "type": ["string", "null"],
+                  "format": "uuid",
+                  "description": "新增校区使用 null。"
+                },
+                "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+                "enabled": { "type": "boolean" }
+              }
+            },
+            "maxItems": 100,
+            "description": "完整校区清单。数组顺序即显示顺序，移除从未被引用的校区即删除。"
+          }
+        }
+      },
+      "ImageSettings": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "provider",
+          "cacheEnabled",
+          "cacheSeconds",
+          "ossConfigured"
+        ],
+        "properties": {
+          "version": { "type": "integer", "minimum": 1 },
+          "provider": { "type": "string", "enum": ["local", "oss"] },
+          "cacheEnabled": { "type": "boolean" },
+          "cacheSeconds": { "type": "integer", "minimum": 1, "maximum": 3600 },
+          "ossConfigured": { "type": "boolean" }
+        }
+      },
+      "ImageSettingsInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion",
+          "provider",
+          "cacheEnabled",
+          "cacheSeconds"
+        ],
+        "properties": {
+          "expectedVersion": { "type": "integer", "minimum": 1 },
+          "provider": { "type": "string", "enum": ["local", "oss"] },
+          "cacheEnabled": { "type": "boolean" },
+          "cacheSeconds": { "type": "integer", "minimum": 1, "maximum": 3600 }
+        }
+      },
+      "Account": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "username", "role", "enabled", "version"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "username": { "type": "string" },
+          "role": { "type": "string", "enum": ["Admin", "Editor"] },
+          "enabled": { "type": "boolean" },
+          "version": { "type": "integer", "minimum": 1 }
+        }
+      },
+      "AccountCreateInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["username", "password", "role"],
+        "properties": {
+          "username": { "type": "string", "minLength": 1, "maxLength": 256 },
+          "password": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 256,
+            "description": "至少一个大写字母、一个小写字母和一个数字，符号可选。"
+          },
+          "role": { "type": "string", "enum": ["Admin", "Editor"] }
+        }
+      },
+      "AccountUpdateInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["expectedVersion", "role", "enabled"],
+        "properties": {
+          "expectedVersion": { "type": "integer", "minimum": 1 },
+          "role": { "type": "string", "enum": ["Admin", "Editor"] },
+          "enabled": { "type": "boolean" }
+        }
+      },
+      "AuditEventPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "hasMore"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "objectId",
+                "time",
+                "action",
+                "version",
+                "actor",
+                "username"
+              ],
+              "properties": {
+                "objectId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "全零 UUID 表示实例级设置。"
+                },
+                "time": { "type": "string", "format": "date-time" },
+                "action": { "type": "string" },
+                "version": { "type": "integer", "minimum": 1 },
+                "actor": { "type": "string", "format": "uuid" },
+                "username": { "type": ["string", "null"] }
+              }
+            },
+            "maxItems": 50
+          },
+          "hasMore": { "type": "boolean" }
+        }
+      }
+    },
+    "securitySchemes": {
+      "AdminSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-session",
+        "description": "后台会话 Cookie。登录成功后由服务端设置。"
+      },
+      "CsrfCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-csrf",
+        "description": "通过 GET /admin/auth/csrf 获取的防伪 Cookie。"
+      },
+      "CsrfToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-CSRF",
+        "description": "GET /admin/auth/csrf 返回的 token。与同一会话的防伪 Cookie 一起提交。"
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "路径、查询参数或请求体校验失败。",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "需要有效的后台会话。",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "权限不足，或写入请求的防伪校验失败。",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "资源不存在或当前不可见。",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "版本冲突或当前状态不允许此操作。",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" }
+          }
+        }
+      },
+      "UnsupportedMediaType": {
+        "description": "请求体的媒体类型不受支持。",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" }
+          }
+        }
+      },
+      "RateLimited": {
+        "description": "请求过于频繁。",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" }
+          }
+        }
+      },
+      "Unavailable": {
+        "description": "当前无法提供服务。",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" }
+          }
+        }
+      },
+      "Problem": {
+        "description": "其他请求失败。",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" }
           }
         }
       }
