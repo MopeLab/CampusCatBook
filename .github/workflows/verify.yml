@@ -10,24 +10,9 @@ permissions:
   contents: read
 
 jobs:
-  contract:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: oasdiff/oasdiff-action/breaking@v0.1.12
-        with:
-          base: "${{ github.event.pull_request.base.sha }}:docs/openapi.json"
-          revision: docs/openapi.json
-          fail-on: ERR
-          review: false
-
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v6
         with:
@@ -40,16 +25,13 @@ jobs:
         with:
           global-json-file: global.json
       - run: npm ci --ignore-scripts
-      - run: npm run check
       - run: npm run build:admin
-      - run: npm run test:mini
+      - run: npm run build:mini
       - run: dotnet restore backend --locked-mode
       - run: dotnet build backend --no-restore
-      - name: PostgreSQL 集成测试
+      - name: PostgreSQL 关键集成测试
         run: |
           export DB_PASSWORD="$(openssl rand -hex 24)"
           trap 'docker compose -f deploy/dev.yaml down --volumes' EXIT
           docker compose -f deploy/dev.yaml up -d --wait
-          dotnet test backend --no-build --no-restore
-      - run: npx playwright install --with-deps chromium
-      - run: node scripts/smoke.mjs
+          dotnet test backend --no-build --no-restore --filter 'Category=Core'

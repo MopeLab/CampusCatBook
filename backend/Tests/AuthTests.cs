@@ -36,6 +36,7 @@ public partial class Flow
     }
 
     [Fact]
+    [Trait("Category", "Core")]
     public async Task SessionRequiresCsrf()
     {
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(Admin + "/auth/me")).StatusCode);

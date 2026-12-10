@@ -47,6 +47,7 @@ public partial class Flow
     }
 
     [Fact]
+    [Trait("Category", "Core")]
     public async Task StaffBoundariesAndRevocation()
     {
         await SignIn();

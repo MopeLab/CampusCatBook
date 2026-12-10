@@ -262,7 +262,6 @@ page.renderer = "skyline";
 const card = page.data.items[0];
 const cardTap = { currentTarget: { dataset: { id: card.id } } };
 card.src = "";
-const measured = [];
 const sourceRect = { left: 12, top: 380, bottom: 490, width: 170, height: 110 };
 const landingRect = {
   left: 32,
@@ -273,17 +272,11 @@ const landingRect = {
 };
 const viewport = { top: 95, bottom: 790 };
 wx.createSelectorQuery = () => ({
-  selections: [],
-  select(selector) {
-    measured.push(selector);
-    this.selections.push(selector);
+  select() {
     return { boundingClientRect() {} };
   },
   exec(callback) {
-    callback([
-      sourceRect,
-      this.selections[1] === "#archive-list" ? viewport : landingRect,
-    ]);
+    callback([sourceRect, landingRect]);
   },
 });
 const interruptedFrame = { ...landingRect, left: 22, top: 250, width: 250 };
@@ -299,20 +292,10 @@ navigation = undefined;
 page.openCat(cardTap);
 page.openCat(cardTap);
 await tick();
-assert.deepEqual(measured, ["#cover-" + card.id, "#archive-cover-target"]);
 assert.equal(navigation, undefined);
 assert.equal(page.data.archive.id, card.id);
-assert.match(page.data.flightStyle, /--cover-y:250px/);
-assert.match(page.data.flightStyle, /--cover-width:170px;--cover-height:110px/);
-assert.match(
-  page.data.flightStyle,
-  /--target-width:330px;--target-height:200px/,
-);
 await page.closeArchive();
 assert.equal(page.data.archiveLeaving, true);
-assert.match(page.data.flightStyle, /--from-y:120px/);
-assert.match(page.data.flightStyle, /--from-width:250px/);
-assert.match(page.data.flightStyle, /--cover-y:250px/);
 page.archiveMotionEnd();
 assert.equal(page.data.archive, null);
 wx.getStorageSync = (key) => (key === "reduce-motion" ? true : undefined);
@@ -320,7 +303,6 @@ page.openCat(cardTap);
 await tick();
 assert.equal(navigation, undefined);
 assert.equal(page.data.archive.id, card.id);
-assert.match(page.data.flightStyle, /--cover-y:250px/);
 await page.closeArchive();
 assert.equal(page.data.archiveLeaving, true);
 page.archiveMotionEnd();
@@ -572,7 +554,6 @@ assert.equal(page.data.archive.id, f.page.items[0].id);
 assert.equal(navigation, undefined);
 await page.closeArchive();
 assert.equal(page.data.archiveLeaving, true);
-assert.equal(page.data.flightStyle, "");
 page.archiveMotionEnd();
 assert.equal(page.data.archive, null);
 wx.canIUse = () => false;

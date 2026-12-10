@@ -13,6 +13,7 @@ public partial class Flow
         client.PostAsJsonAsync(Admin + "/cats/" + c.Id + "/" + action, new Transition(c.Version));
 
     [Fact]
+    [Trait("Category", "Core")]
     public async Task PublishRollbackWithdrawAndRepublish()
     {
         await SignIn();

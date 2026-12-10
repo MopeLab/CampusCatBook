@@ -117,4 +117,17 @@ dc exec -T api dotnet Api.dll probe
 
 `CatLocation`、`CatNeuterStatus` 和 `CatTemperament` 通过原有迁移流程执行。既有公开版、草稿和历史版本的绝育情况设为「未知」，出没地点和性格留空，新建的性格快捷选项表为空。迁移后部署 API 和管理后台，再更新小程序。回退数据库迁移前备份新录入的档案字段和快捷选项。
 
-维护者只在验收所需的条件齐备后签名并推送 `vX.Y.Z` 标签。标签触发整套检查，通过后生成 Linux amd64 镜像、部署包和版本说明。需要特别处理的数据迁移、停机窗口和回退限制由维护者写入当期发布说明。
+## 发版验收
+
+使用独立的 Compose 项目、环境文件、网络和卷，按首次部署步骤拉取并启动候选镜像。将 `origin` 设为验收实例的 HTTPS 地址，从 Caddy 入口核对学校配置、公开列表、后台页面和会话鉴权。本地证书使用 `curl --cacert` 指定该实例的 Caddy 根证书。
+
+```sh
+curl -fsS "$origin/api/v1/config"
+curl -fsS "$origin/api/v1/cats"
+curl -fsSI "$origin/admin/"
+curl -sS -o /dev/null -w '%{http_code}\n' "$origin/api/v1/admin/auth/me"
+```
+
+新实例的公开列表应为空，后台页面应返回 200，未登录会话应返回 401。
+
+验收通过后由维护者签名并推送 `vX.Y.Z` 标签，交付镜像、部署包和版本说明。需要特别处理的数据迁移、停机窗口和回退限制写入当期发布说明。

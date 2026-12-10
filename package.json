@@ -16,7 +16,6 @@
     "test:mini": "npm run build:mini && node scripts/test-mini.mjs"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.2",
     "@vitejs/plugin-vue": "6.1.1",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",

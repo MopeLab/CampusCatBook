@@ -49,6 +49,7 @@ public partial class Flow
     }
 
     [Fact]
+    [Trait("Category", "Core")]
     public async Task SearchAndCursorUseOnlyLiveVersions()
     {
         await SignIn();

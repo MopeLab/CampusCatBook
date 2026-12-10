@@ -39,6 +39,7 @@ public partial class Flow : IAsyncLifetime
     }
 
     [Fact]
+    [Trait("Category", "Core")]
     public async Task MigrationIsRepeatable()
     {
         using var scope = factory.Services.CreateScope();
