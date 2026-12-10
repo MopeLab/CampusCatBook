@@ -4,7 +4,7 @@
 
 每所学校使用独立的 Compose 项目、域名、数据卷、密码和微信 AppID。服务器需要 Docker 和 Compose v2。以下命令在 Linux 服务器的部署包根目录执行。
 
-1. 从 [GitHub Releases](https://github.com/MopeLab/CampusCatBook/releases) 下载同一版本的 `campuscatbook-deploy.tar.gz` 和 `SHA256SUMS`。运行 `sha256sum -c SHA256SUMS` 后解包。
+1. 从 [GitHub Releases](https://github.com/MopeLab/CampusCatBook/releases) 下载同一版本的 `campuscatbook-deploy.tar.gz` 和 `SHA256SUMS`。运行 `sha256sum -c --ignore-missing SHA256SUMS`，确认部署包校验通过后解包。
 2. 让域名指向服务器，开放 Caddy 使用的 TCP 80 和 443。复制 `deploy/.env.example` 为 `deploy/.env` 并设为仅自己可读。分别用 `openssl rand -hex 32` 生成 `DB_PASSWORD` 和 `POSTGRES_PASSWORD`。将 `DOMAIN` 设为目标域名，`BIND` 设为 `0.0.0.0`，`HTTP_PORT`、`HTTPS_PORT` 设为 `80`、`443`。同一主机部署多个实例时，为每个实例分配不同的 Compose 项目名、监听地址或入口端口和 `NETWORK_PREFIX`。
 3. 在 `deploy/.env` 设置 `API_IMAGE=ghcr.io/mopelab/campuscatbook-api:<版本>` 和 `WEB_IMAGE=ghcr.io/mopelab/campuscatbook-web:<版本>`，两处均使用该发布的标签。若镜像需要登录，由部署账号先登录 GHCR。部署后记录两份镜像的摘要。
 
