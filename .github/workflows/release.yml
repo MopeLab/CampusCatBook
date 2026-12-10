@@ -1,0 +1,104 @@
+name: 正式发布
+
+on:
+  pull_request:
+    branches: [main]
+    types: [closed]
+
+concurrency:
+  group: release-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.ref == 'dev' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-tags: true
+      - name: 准备版本标签
+        run: |
+          version=$(<VERSION)
+          if ! [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo 'VERSION 必须是 X.Y.Z 格式。' >&2
+            exit 1
+          fi
+          tag="v$version"
+          revision=$(git rev-parse HEAD)
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            if [[ "$(git rev-parse "refs/tags/$tag^{commit}")" != "$revision" ]]; then
+              echo "$tag 已指向另一个提交，请更新 VERSION。" >&2
+              exit 1
+            fi
+          else
+            git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              -c tag.gpgSign=false tag -a "$tag" -m "$tag"
+          fi
+          printf 'RELEASE_TAG=%s\nIMAGE_REPOSITORY=ghcr.io/%s\n' \
+            "$tag" "${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: 构建正式小程序
+        env:
+          WX_APPID: ${{ vars.WX_APPID }}
+          API_BASE: ${{ vars.API_BASE }}
+        run: |
+          if ! [[ "$WX_APPID" =~ ^wx[0-9a-f]{16}$ ]] || [[ -z "$API_BASE" ]]; then
+            echo '请设置正式 WX_APPID 和 API_BASE 仓库 Actions 变量。' >&2
+            exit 1
+          fi
+          npm ci --ignore-scripts
+          GITHUB_HEAD_REF=main npm run build:mini
+          node -e 'if (require("./miniprogram/dist/env.js").build.version !== process.env.RELEASE_TAG) throw Error("小程序版本与标签不一致")'
+          (cd miniprogram/dist && zip -qr "../../campuscatbook-mini-$RELEASE_TAG.zip" .)
+      - name: 构建 API 和管理后台镜像及部署包
+        run: |
+          revision=$(git rev-parse HEAD)
+          for service in api web; do
+            docker build -f "deploy/$service.Dockerfile" \
+              --build-arg "REVISION=$revision" \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.version=$RELEASE_TAG" \
+              -t "$IMAGE_REPOSITORY-$service:$RELEASE_TAG" .
+          done
+          git archive --format=tar.gz --output=campuscatbook-deploy.tar.gz HEAD -- \
+            LICENSE README.md docs/operations.md deploy/compose.yaml \
+            deploy/release.yaml deploy/.env.example deploy/init.sh
+          sha256sum campuscatbook-deploy.tar.gz "campuscatbook-mini-$RELEASE_TAG.zip" > SHA256SUMS
+      - name: 发布标签、镜像和 GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if state=$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft); then
+            if [[ "$state" == false ]]; then
+              echo "$RELEASE_TAG 已发布。"
+              exit 0
+            fi
+          fi
+
+          git push origin "refs/tags/$RELEASE_TAG"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE_REPOSITORY-api:$RELEASE_TAG"
+          docker push "$IMAGE_REPOSITORY-web:$RELEASE_TAG"
+
+          if [[ -z "$state" ]]; then
+            gh release create "$RELEASE_TAG" --verify-tag --draft --generate-notes --title "$RELEASE_TAG"
+          fi
+          gh release upload "$RELEASE_TAG" campuscatbook-deploy.tar.gz \
+            "campuscatbook-mini-$RELEASE_TAG.zip" SHA256SUMS --clobber
+          gh release edit "$RELEASE_TAG" --draft=false

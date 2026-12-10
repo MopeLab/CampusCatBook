@@ -40,7 +40,9 @@ dc exec -T api dotnet Api.dll init-admin
 
 ## 微信小程序与日常编辑
 
-小程序从同一标签的源码构建。使用仓库规定的 Node.js 和 npm 版本运行 `npm ci --ignore-scripts`，再以学校自己的 `WX_APPID` 和 `API_BASE=https://<学校域名>/api/v1` 运行 `npm run build:mini`。将 `miniprogram/dist` 导入微信开发者工具，在学校账号后台登记实际使用的 HTTPS 请求和下载域名。用 iOS 和 Android 手机启用域名校验，分别检查首页检索、随机猫猫、组合筛选、图片放大、弱网重试、群聊分享冷启动及已下架链接，再提交平台审核。记录手机系统、微信和基础库版本。
+从 GitHub Release 下载 `campuscatbook-mini-vX.Y.Z.zip`，校验后解压，将包含 `project.config.json` 的目录导入微信开发者工具。使用其他学校的 AppID 或 API 域名时，从同版本 Git 标签检出源码，使用仓库规定的 Node.js 和 npm 运行 `npm ci --ignore-scripts`，设置学校自己的 `WX_APPID` 和 `API_BASE=https://<学校域名>/api/v1` 后运行 `npm run build:mini`，导入 `miniprogram/dist`。
+
+在学校账号后台登记实际使用的 HTTPS 请求和下载域名。用 iOS 和 Android 手机启用域名校验，分别检查首页检索、随机猫猫、组合筛选、图片放大、弱网重试、群聊分享冷启动及已下架链接，再上传代码并提交平台审核。记录手机系统、微信和基础库版本。
 
 发布带「随机猫猫」入口的小程序前，先部署支持 `GET /api/v1/cats/random` 的 API，确认有公开档案时返回 200，空图鉴返回 204。使用局域网 HTTP 调试入口时同步更新 LAN 代理配置。此功能无需数据库迁移。
 
@@ -133,4 +135,8 @@ curl -sS -o /dev/null -w '%{http_code}\n' "$origin/api/v1/admin/auth/me"
 
 新实例的公开列表应为空，今日猫猫应返回当天日期和 `cat: null`，后台页面应返回 200，未登录会话应返回 401。
 
-验收通过后由维护者签名并推送 `vX.Y.Z` 标签，交付镜像、部署包和版本说明。需要特别处理的数据迁移、停机窗口和回退限制写入当期发布说明。
+## 正式发布
+
+1. 在 GitHub 仓库的「Settings → Secrets and variables → Actions → Variables」设置正式 `WX_APPID` 和 `API_BASE=https://<学校域名>/api/v1`。这两个值会写入小程序产物。
+2. 在 `dev` 的 `VERSION` 中填写本次版本号，例如 `1.0.0`。用候选镜像完成上述验收，再从 `dev` 向 `main` 提 PR。通过检查后创建合并提交，保留两个长期分支的共同历史。需要特别处理的数据迁移、停机窗口和回退限制应写入发版说明。
+3. GitHub Actions 给合入 `main` 的提交创建未签名的附注标签 `vX.Y.Z`，推送同标签的 API 和 Web 镜像，并发布 GitHub Release。Release 包含可直接导入微信开发者工具的 `campuscatbook-mini-vX.Y.Z.zip`、`campuscatbook-deploy.tar.gz` 和 `SHA256SUMS`。发布失败可在 Actions 重跑同一次运行。下个版本须使用新的版本号。
