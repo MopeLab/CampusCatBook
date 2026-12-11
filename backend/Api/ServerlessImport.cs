@@ -12,14 +12,16 @@ public static partial class Catalog
 {
     const string ServerlessUsage = """
         用法：dotnet Api.dll import-serverless <导出文件|-> [--apply] [--actor 用户名]
-            [--default-campus 目标校区名] [--campus 源校区=目标校区名]...
+            [--default-campus 目标校区名] [--campus 源校区=目标校区名]... [--backfill-relations]
         默认预览。--apply 将全部新档案写为草稿。- 表示从标准输入读取 UTF-8 JSON。
         默认操作人为 admin。目标校区须已启用，缺少校区可以留待后台补填。
+        --backfill-relations 为此前导入且尚未编辑的草稿补录缺失关系。
         """;
 
-    sealed record ServerlessOptions(string Source, bool Apply, string Actor, string? DefaultCampus,
+    sealed record ServerlessOptions(string Source, bool Apply, bool BackfillRelations, string Actor, string? DefaultCampus,
         Dictionary<string, string> CampusMap);
-    sealed record ServerlessRow(int Number, string SourceId, string SourceName, Guid CatId, JsonElement Data);
+    sealed record ServerlessRow(int Number, string SourceId, string SourceName, Guid CatId, JsonElement Data,
+        string[] Aliases, string RelatedCats);
 
     internal static async Task<int> ImportServerless(IServiceProvider services, string[] args)
     {
@@ -71,7 +73,7 @@ public static partial class Catalog
 
                 try
                 {
-                    var (draft, campus, sourceCampus, unhandledFields) = ConvertServerlessRow(row.Data,
+                    var (draft, campus, sourceCampus, unhandledFields) = ConvertServerlessRow(row,
                         campuses, campusMap, defaultCampus);
                     if (await ValidateDraft(db, draft) is { } error)
                         throw new InvalidDataException($"{error.Field} · {error.Title}");
@@ -90,7 +92,8 @@ public static partial class Catalog
                 }
             }
 
-            if (options.Apply && newCats.Count > 0)
+            var relations = await PlanServerlessRelations(db, rows, newCats, existing, options);
+            if (options.Apply && (newCats.Count > 0 || relations.BackfilledDrafts.Length > 0))
             {
                 var revisions = newCats.SelectMany(cat => cat.Revisions).ToArray();
                 foreach (var id in revisions.Select(rev => rev.CampusId).OfType<Guid>().Distinct().Order())
@@ -102,6 +105,12 @@ public static partial class Catalog
                 }
                 foreach (var value in revisions.Select(rev => rev.Temperament).OfType<string>().Distinct().Order(StringComparer.Ordinal))
                     await RememberTemperament(db, value);
+                foreach (var cat in relations.BackfilledDrafts)
+                {
+                    cat.Version++;
+                    cat.UpdatedAt = DateTime.UtcNow;
+                    cat.Revisions.Single().Author = actor.Id;
+                }
                 db.Cats.AddRange(newCats);
                 await db.SaveChangesAsync();
                 await tx.CommitAsync();
@@ -110,7 +119,9 @@ public static partial class Catalog
             Console.WriteLine(JsonSerializer.Serialize(new
             {
                 Mode = options.Apply ? "apply" : "preview", Total = rows.Count, NewDrafts = newCats.Count,
-                Skipped = existing.Count, MissingCampus = missingCampus, Cats = report
+                Skipped = existing.Count, MissingCampus = missingCampus, Cats = report,
+                NewRelations = relations.Links.Count, BackfilledDrafts = relations.BackfilledDrafts.Length,
+                relations.SkippedExistingRelations, Relations = relations.Links, UnresolvedRelations = relations.Unresolved
             }, new JsonSerializerOptions(JsonSerializerDefaults.Web)
             {
                 Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, WriteIndented = true
@@ -144,6 +155,7 @@ public static partial class Catalog
         if (args.Length == 0 || args[0].StartsWith("--", StringComparison.Ordinal))
             throw new InvalidDataException(ServerlessUsage);
         var apply = false;
+        var backfillRelations = false;
         var actor = "admin";
         string? defaultCampus = null;
         var campuses = new Dictionary<string, string>();
@@ -161,6 +173,7 @@ public static partial class Catalog
             switch (option)
             {
                 case "--apply": apply = true; break;
+                case "--backfill-relations": backfillRelations = true; break;
                 case "--actor": actor = Value(); break;
                 case "--default-campus": defaultCampus = Value(); break;
                 case "--campus":
@@ -173,7 +186,7 @@ public static partial class Catalog
                 default: throw new InvalidDataException($"无法识别选项 {option}。");
             }
         }
-        return new(args[0], apply, actor, defaultCampus, campuses);
+        return new(args[0], apply, backfillRelations, actor, defaultCampus, campuses);
     }
 
     static List<ServerlessRow> ReadServerlessRows(string source)
@@ -200,7 +213,20 @@ public static partial class Catalog
             var hash = SHA256.HashData(Encoding.UTF8.GetBytes("CampusCatBook:EMAS:SCCAPKU:" + value));
             hash[6] = (byte)((hash[6] & 0x0f) | 0x80);
             hash[8] = (byte)((hash[8] & 0x3f) | 0x80);
-            rows.Add(new(number, value, name.GetString()!, new Guid(hash.AsSpan(0, 16), bigEndian: true), data.Clone()));
+            try
+            {
+                var sourceName = name.GetString()!;
+                var aliases = new[] { ReadServerlessText(data, "nickName"), ReadServerlessText(data, "nickname") }
+                    .SelectMany(alias => alias.Split(['、', '，', ',', '；', ';', '\r', '\n'],
+                        StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                    .Where(alias => Search(alias) != Search(sourceName)).DistinctBy(Search).ToArray();
+                rows.Add(new(number, value, sourceName, new Guid(hash.AsSpan(0, 16), bigEndian: true),
+                    data.Clone(), aliases, ReadServerlessText(data, "relatedCats")));
+            }
+            catch (InvalidDataException ex)
+            {
+                throw new InvalidDataException($"第 {number} 条（{value}）{ex.Message}", ex);
+            }
         }
 
         var number = 0;
@@ -228,19 +254,25 @@ public static partial class Catalog
         return rows;
     }
 
+    static string ReadServerlessText(JsonElement data, string key)
+    {
+        if (!data.TryGetProperty(key, out var value) || value.ValueKind == JsonValueKind.Null) return "";
+        if (value.ValueKind != JsonValueKind.String) throw new InvalidDataException($"字段 {key} 需要文本值。");
+        return value.GetString()!.Trim();
+    }
+
     static (Draft Draft, Campus? Campus, string? SourceCampus, string[] UnhandledFields) ConvertServerlessRow(
-        JsonElement data, Dictionary<string, Campus> campuses, Dictionary<string, Campus> campusMap, Campus? defaultCampus)
+        ServerlessRow row, Dictionary<string, Campus> campuses, Dictionary<string, Campus> campusMap, Campus? defaultCampus)
     {
         var handled = new HashSet<string>
         {
-            "_id", "addPhotoNumber", "audioNumber", "addAudioNumber", "lastEditAdministrator", "lastEditTime"
+            "_id", "addPhotoNumber", "audioNumber", "addAudioNumber", "lastEditAdministrator", "lastEditTime",
+            "name", "nickName", "nickname", "relatedCats"
         };
         string Read(string key)
         {
             handled.Add(key);
-            if (!data.TryGetProperty(key, out var value) || value.ValueKind == JsonValueKind.Null) return "";
-            if (value.ValueKind != JsonValueKind.String) throw new InvalidDataException($"字段 {key} 需要文本值。");
-            return value.GetString()!.Trim();
+            return ReadServerlessText(row.Data, key);
         }
 
         var fields = new List<CustomField>();
@@ -257,10 +289,6 @@ public static partial class Catalog
                 ?? campuses.GetValueOrDefault(Search(campusLabel));
         if (campus == null) Field("原校区", originalCampus);
 
-        var name = Read("name");
-        var aliases = new[] { Read("nickName"), Read("nickname") }
-            .SelectMany(value => value.Split(['、', '，', ',', '；', ';', '\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
-            .Where(alias => Search(alias) != Search(name)).DistinctBy(Search).ToArray();
         var status = Read("status") switch
         {
             "健康" => CatLifeStatus.Healthy,
@@ -301,7 +329,7 @@ public static partial class Catalog
         Field("首次目击时间", Read("firstSightingTime"));
         Field("首次目击地点", Read("firstSightingLocation"));
         Field("备注", Read("notes"));
-        Field("原关联猫咪", Read("relatedCats"));
+        Field("原关联猫咪", row.RelatedCats);
         Field("原关系说明", Read("relationship"));
 
         DateOnly? statusDate = null;
@@ -319,13 +347,13 @@ public static partial class Catalog
         var deathReason = Read("deathReason");
         if (status != CatLifeStatus.Deceased) Field("离世原因", deathReason);
 
-        var draft = new Draft(name, campus?.Id, coat, aliases, [], Read("appearance"), Read("moreInformation"))
+        var draft = new Draft(row.SourceName.Trim(), campus?.Id, coat, row.Aliases, [], Read("appearance"), Read("moreInformation"))
         {
             Location = Read("location"), Temperament = Read("character"), LifeStatus = status, NeuterStatus = neuter,
             StatusDate = statusDate, StatusNote = status == CatLifeStatus.Deceased ? deathReason : null,
             CustomFields = fields.ToArray()
         };
-        var unhandled = data.EnumerateObject().Select(property => property.Name).Where(key => !handled.Contains(key))
+        var unhandled = row.Data.EnumerateObject().Select(property => property.Name).Where(key => !handled.Contains(key))
             .Distinct().Order(StringComparer.Ordinal).ToArray();
         return (draft, campus, originalCampus.Length == 0 ? null : originalCampus, unhandled);
     }

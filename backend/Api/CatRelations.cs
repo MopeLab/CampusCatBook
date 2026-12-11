@@ -52,6 +52,7 @@ public static partial class Catalog
     static bool ParentRole(string? role) => role is "father" or "mother" or "parent";
     static bool ChildRole(string? role) => role is "son" or "daughter" or "child";
     static bool RelationLabelOk(string label) => TextOk(label, 40) && !label.Any(char.IsControl);
+    const int MaxCatRelations = 50;
 
     static async Task<IResult> RelationTargets(Store db, Guid id, string? q, HttpContext ctx)
     {
@@ -70,7 +71,7 @@ public static partial class Catalog
     {
         var ct = ctx.RequestAborted;
         IResult Invalid(string title) => Auth.Error(ctx, 400, "invalid_relation", title, "relations");
-        if (links.Length > 50) return Invalid("每份档案最多可录入 50 条关系");
+        if (links.Length > MaxCatRelations) return Invalid($"每份档案最多可录入 {MaxCatRelations} 条关系");
         if (links.Any(link => link == null || link.TargetCatId == id || link.TargetCatId == Guid.Empty ||
             !((ParentRole(link.Type) && ChildRole(link.ReverseType)) ||
               (ChildRole(link.Type) && ParentRole(link.ReverseType)) ||
