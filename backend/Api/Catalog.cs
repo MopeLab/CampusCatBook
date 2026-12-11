@@ -173,7 +173,13 @@ public static partial class Catalog
 
     static async Task<IResult?> Validate(Store db, Draft? d, HttpContext ctx)
     {
-        IResult Bad(string field, string title) => Auth.Error(ctx, 400, title: title, field: field);
+        var error = await ValidateDraft(db, d, ctx.RequestAborted);
+        return error is { } invalid ? Auth.Error(ctx, 400, title: invalid.Title, field: invalid.Field) : null;
+    }
+
+    static async Task<(string Field, string Title)?> ValidateDraft(Store db, Draft? d, CancellationToken ct = default)
+    {
+        static (string, string) Bad(string field, string title) => (field, title);
         if (d == null || !TextOk(d.Name, 40)) return Bad("name", "主名需为 40 字以内的纯文本");
         if (!TextOk(d.Bio, 2000)) return Bad("bio", "简介需为 2000 字以内的纯文本");
         if (!TextOk(d.Marks, 200)) return Bad("marks", "辨认特征需为 200 字以内的纯文本");
@@ -189,11 +195,11 @@ public static partial class Catalog
         if (d.Aliases == null || d.Aliases.Length > 12 || d.Aliases.Any(s => !TextOk(s, 40) || Search(s) == "") ||
             d.Aliases.Select(Search).Distinct().Count() != d.Aliases.Length)
             return Bad("aliases", "别名不可为空或重复，最多 12 个，每个最多 40 字");
-        if (d.CampusId != null && !await db.Campuses.AnyAsync(c => c.Id == d.CampusId)) return Bad("campusId", "校区不存在");
-        if (d.CoatColor != null && (!TextOk(d.CoatColor, 40) || !await db.Coats.AnyAsync(c => c.Code == d.CoatColor)))
+        if (d.CampusId != null && !await db.Campuses.AnyAsync(c => c.Id == d.CampusId, ct)) return Bad("campusId", "校区不存在");
+        if (d.CoatColor != null && (!TextOk(d.CoatColor, 40) || !await db.Coats.AnyAsync(c => c.Code == d.CoatColor, ct)))
             return Bad("coatColor", "花色无效");
         if (d.PhotoIds == null || d.PhotoIds.Length > 12 ||
-            await db.Assets.CountAsync(a => a.Purpose == "cat" && d.PhotoIds.Contains(a.Id)) != d.PhotoIds.Length)
+            await db.Assets.CountAsync(a => a.Purpose == "cat" && d.PhotoIds.Contains(a.Id), ct) != d.PhotoIds.Length)
             return Bad("photoIds", "请使用最多 12 张不重复且已处理的猫照");
         return null;
     }
@@ -237,10 +243,12 @@ public static partial class Catalog
         }
         var draft = Copy(d!, Actor(ctx));
         cat.Revisions.Add(draft);
-        if (draft.Temperament is string temperament)
-            await db.Database.ExecuteSqlAsync($"""
-                INSERT INTO "TemperamentOptions" ("Value") VALUES ({temperament}) ON CONFLICT ("Value") DO NOTHING
-                """, ctx.RequestAborted);
+        if (draft.Temperament is string temperament) await RememberTemperament(db, temperament, ctx.RequestAborted);
         return null;
     }
+
+    static Task<int> RememberTemperament(Store db, string temperament, CancellationToken ct = default) =>
+        db.Database.ExecuteSqlAsync($"""
+            INSERT INTO "TemperamentOptions" ("Value") VALUES ({temperament}) ON CONFLICT ("Value") DO NOTHING
+            """, ct);
 }
