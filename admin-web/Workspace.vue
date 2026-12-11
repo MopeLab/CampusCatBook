@@ -2,13 +2,28 @@
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import type { components } from "../generated/api";
 import { request, ApiError } from "./api";
+import RelationTargetPicker from "./RelationTargetPicker.vue";
 type S = components["schemas"];
 type Cat = S["AdminCat"];
 type Form = S["Draft"] & {
   lifeStatus: S["CatLifeStatus"];
   neuterStatus: S["CatNeuterStatus"];
   customFields: S["CatCustomField"][];
+  relations: S["CatRelationInput"][];
 };
+type RelationRole = S["CatRelationRole"];
+const relationLabels = {
+  father: "父亲", mother: "母亲", parent: "父母", son: "儿子", daughter: "女儿",
+  child: "子女", sibling: "兄弟姐妹", playmate: "玩伴", custom: "自定义",
+  brothers: "兄弟", sisters: "姐妹",
+  "mixed-siblings": "兄妹／姐弟",
+} satisfies Record<S["CatRelationType"], string>;
+const parents: RelationRole[] = ["parent", "father", "mother"];
+const children: RelationRole[] = ["child", "son", "daughter"];
+const roles: RelationRole[] = [...parents, ...children, "sibling", "playmate", "custom"];
+const reverseRoles = (role: RelationRole): RelationRole[] =>
+  parents.includes(role) ? children : children.includes(role) ? parents : [role];
+const relationTargets = ref<Record<string, S["CatRelationTarget"]>>({});
 const props = defineProps<{ initialCampus: string }>();
 const filters = ref({
   q: "",
@@ -63,6 +78,12 @@ const loadingTemperaments = ref(false);
 const temperamentError = ref(false);
 const snapshot = () => JSON.stringify([form.value, aliases.value]);
 const dirty = computed(() => !!form.value && snapshot() !== baseline.value);
+const otherRelations = computed(() => cat.value?.relations?.filter(
+  (link) => link.ownerCatId !== cat.value?.id,
+) ?? []);
+const incompleteRelations = computed(() => form.value?.relations.some(
+  (link) => !link.targetCatId || (link.type === "custom" && !link.label?.trim()),
+));
 const lifeStatus = computed(
   () => lifeStatuses[form.value?.lifeStatus ?? "healthy"],
 );
@@ -94,7 +115,8 @@ async function run(task: () => Promise<void>) {
   try {
     await task();
   } catch (e) {
-    if (e instanceof ApiError && e.status === 409) conflict.value = true;
+    if (e instanceof ApiError && e.status === 409 && e.code !== "relation_conflict")
+      conflict.value = true;
     error.value =
       e instanceof ApiError ? e.message : "连接失败，请检查网络后重试";
   } finally {
@@ -106,6 +128,10 @@ function show(c: Cat) {
   if (temperamentPicker.value) temperamentPicker.value.open = false;
   cat.value = c;
   const d = c.draft ?? c.published!;
+  const owned = c.relations?.filter((link) => link.ownerCatId === c.id) ?? [];
+  relationTargets.value = Object.fromEntries(owned.map((link) => [
+    link.targetCatId, { id: link.targetCatId, name: link.name, campusId: link.campusId },
+  ]));
   form.value = {
     name: d.name,
     aliases: [...d.aliases],
@@ -121,10 +147,30 @@ function show(c: Cat) {
     statusDate: d.statusDate ?? "",
     statusNote: d.statusNote ?? "",
     customFields: (d.customFields ?? []).map((field) => ({ ...field })),
+    relations: c.draft?.relations?.map((link) => ({ ...link })) ??
+      owned.map((link) => ({
+        targetCatId: link.targetCatId, type: link.type as RelationRole, reverseType: link.reverseType!,
+        label: link.label, reverseLabel: link.reverseLabel,
+      })),
   };
   aliases.value = d.aliases.join("\n");
   baseline.value = snapshot();
   history.replaceState(null, "", "?id=" + c.id);
+}
+function addRelation() {
+  form.value?.relations.push({ targetCatId: "", type: "parent", reverseType: "child" });
+}
+function pickRelation(i: number, target: S["CatRelationTarget"]) {
+  relationTargets.value[target.id] = target;
+  form.value!.relations[i].targetCatId = target.id;
+}
+function selectRelationType(link: S["CatRelationInput"]) {
+  const choices = reverseRoles(link.type);
+  if (!choices.includes(link.reverseType)) link.reverseType = choices[0];
+  if (link.type !== "custom") {
+    delete link.label;
+    delete link.reverseLabel;
+  }
 }
 async function loadTemperaments() {
   if (!temperamentPicker.value?.open || loadingTemperaments.value) return;
@@ -483,6 +529,51 @@ function change(action: "draft" | "publish" | "unpublish") {
               </button>
             </div>
           </section>
+          <section class="custom-fields" aria-labelledby="relations-title">
+            <div class="row">
+              <h3 id="relations-title">关联猫咪</h3>
+              <button type="button" :disabled="form.relations.length >= 50 || incompleteRelations" @click="addRelation">
+                添加关系
+              </button>
+            </div>
+            <small>选填。关系只需录入一次，保存草稿后会在对方档案中自动显示反向关系。</small>
+            <div v-for="(link, i) in form.relations" :key="link.targetCatId || 'new'" class="custom-field relation-edit">
+              <RelationTargetPicker :cat-id="cat.id" :campuses="campuses" :selected="relationTargets[link.targetCatId]"
+                :excluded="[...form.relations.map((item) => item.targetCatId), ...otherRelations.filter((item) => item.ownerCatId).map((item) => item.targetCatId)]"
+                @pick="pickRelation(i, $event)" />
+              <div class="relation-role">
+                <label>
+                  对方是这只猫的
+                  <select v-model="link.type" @change="selectRelationType(link)">
+                    <option v-for="role in roles" :key="role" :value="role">{{ relationLabels[role] }}</option>
+                  </select>
+                </label>
+                <label v-if="link.type === 'custom'">
+                  关系名称 *
+                  <input v-model="link.label" maxlength="40" placeholder="输入关系名称" />
+                </label>
+              </div>
+              <label v-if="link.type === 'custom'">
+                反向关系名称
+                <input v-model="link.reverseLabel" maxlength="40" placeholder="留空则沿用关系名称" />
+              </label>
+              <label v-else>
+                这只猫是对方的
+                <select v-model="link.reverseType">
+                  <option v-for="role in reverseRoles(link.type)" :key="role" :value="role">{{ relationLabels[role] }}</option>
+                </select>
+              </label>
+              <button type="button" aria-label="移除此关系" @click="form.relations.splice(i, 1)">移除</button>
+            </div>
+            <div v-if="otherRelations.length" class="custom-fields">
+              <h4>自动显示的关系</h4>
+              <div v-for="link in otherRelations" :key="link.targetCatId" class="row">
+                <span>{{ link.label ?? relationLabels[link.type] }} · {{ link.name || "未命名" }}</span>
+                <button v-if="link.ownerCatId" type="button" @click="open(link.ownerCatId)">前往档案编辑</button>
+                <small v-else>由共同父母推导</small>
+              </div>
+            </div>
+          </section>
           <small>请先保存草稿，再预览发布。</small>
           <div class="actions">
             <button
@@ -493,7 +584,7 @@ function change(action: "draft" | "publish" | "unpublish") {
               下架
             </button>
             <button @click="open(cat.id)">重新读取</button>
-            <button :disabled="!dirty" @click="change('draft')">
+            <button :disabled="!dirty || incompleteRelations" @click="change('draft')">
               保存草稿
             </button>
             <button
@@ -537,6 +628,7 @@ function change(action: "draft" | "publish" | "unpublish") {
               ><br />{{ field.value }}
             </p>
           </template>
+          <p v-if="form.relations.length">已录入的关系会在相关档案均公开后展示。</p>
           <p v-if="form.photoIds.length">请确认照片已获授权。</p>
           <p v-else>该档案将使用默认封面。</p>
           <div class="actions">
@@ -672,6 +764,13 @@ textarea {
   border: 1px solid var(--line);
   border-radius: 12px;
 }
+.relation-edit {
+  grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr)) auto;
+}
+.relation-role {
+  display: grid;
+  gap: 8px;
+}
 .photos:empty {
   display: none;
 }
@@ -724,6 +823,9 @@ dialog p {
   }
   aside {
     max-height: 32vh;
+  }
+  .relation-edit {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-width: 480px) {

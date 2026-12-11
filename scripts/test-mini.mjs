@@ -132,13 +132,39 @@ assert.match(page.data.errorMessage, /服务繁忙/);
 assert.equal(page.data.thumbnail, src);
 assert.equal(page.data.preview.name, "团子");
 page.load();
-ok(requests.shift(), f.details[0]);
+const related = {
+  targetCatId: f.details[1].id,
+  name: f.details[1].name,
+  type: "mother",
+};
+const playmate = {
+  targetCatId: "00000000-0000-4000-8000-000000000091",
+  name: "煤球",
+  type: "playmate",
+};
+const custom = {
+  targetCatId: "00000000-0000-4000-8000-000000000092",
+  name: "乌龙",
+  type: "custom",
+  label: "饭搭子",
+};
+ok(requests.shift(), {
+  ...f.details[0],
+  relations: [related, playmate, custom],
+});
 await tick();
 assert.equal(page.data.state, "ready");
 assert.equal(page.data.cat.name, "团子");
 assert.equal(page.data.neuterStatusLabel, "已绝育");
 assert.equal(page.data.cat.location, "图书馆南侧");
 assert.equal(page.data.cat.temperament, "亲人不可抱");
+assert.deepEqual(
+  page.data.relations.map(({ label }) => label),
+  ["母亲", "玩伴", "饭搭子"],
+);
+assert.equal(page.data.relations[0].src, "/assets/covers/unknown.jpg");
+page.related({ currentTarget: { dataset: { id: related.targetCatId } } });
+assert.equal(navigation.url, "/pages/cat/detail?id=" + related.targetCatId);
 assert(page.data.photos[0].requested);
 assert(!page.data.photos[1].requested);
 page.changePhoto({ detail: { current: 1 } });
@@ -782,10 +808,64 @@ ok(ossConfig, { ...f.config, imageProvider: "oss" });
 const photoUrls = f.details[0].photoIds.map(
   (_, i) => `https://bucket.example.invalid/photo-${i}.jpg?signature=test`,
 );
-ok(ossDetail, { ...f.details[0], photoUrls });
+ok(ossDetail, {
+  ...f.details[0],
+  photoUrls,
+  relations: [
+    {
+      ...related,
+      coatColor: "calico",
+      coverId: f.details[1].coverId,
+      coverUrl: signedCover,
+    },
+  ],
+});
 await tick();
 assert.deepEqual(
   page.data.photos.map(({ src }) => src),
   photoUrls,
 );
+assert.equal(page.data.relations[0].src, signedCover);
+assert.equal(page.data.relations[0].fallback, "/assets/covers/calico.jpg");
+assert.equal(requests.length, 0);
+const coverFailure = page.relatedCoverError({
+  currentTarget: { dataset: { i: 0, src: signedCover } },
+});
+const relatedLink = requests.shift();
+assert.equal(
+  relatedLink.url,
+  `${lanBase}/media/${f.details[1].coverId}/card/link`,
+);
+page.data.relations[0] = page.data["relations[0]"];
+assert.equal(page.data.relations[0].src, "/assets/covers/calico.jpg");
+ok(relatedLink, { url: refreshed });
+await coverFailure;
+assert.equal(page.data["relations[0].src"], refreshed);
+
+page.showDetail({
+  ...f.details[0],
+  relations: [
+    { ...related, coverId: f.details[1].coverId },
+    {
+      ...related,
+      targetCatId: f.details[0].id,
+      coatColor: "gray",
+    },
+  ],
+});
+const relatedLan = `${lanBase}/media/${f.details[1].coverId}/card`;
+assert.deepEqual(
+  page.data.relations.map(({ src }) => src),
+  [relatedLan, "/assets/covers/gray.jpg"],
+);
+const lanFailure = page.relatedCoverError({
+  currentTarget: { dataset: { i: 0, src: relatedLan } },
+});
+const relatedImage = requests.shift();
+assert.equal(relatedImage.url, relatedLan);
+assert.equal(relatedImage.responseType, "arraybuffer");
+page.data.relations[0] = page.data["relations[0]"];
+ok(relatedImage, jpeg);
+await lanFailure;
+assert.equal(page.data["relations[0].src"], "data:image/jpeg;base64,/9j/2Q==");
 console.log("OSS 分类和详情直接使用签名链接，失败帧向 API 刷新链接");

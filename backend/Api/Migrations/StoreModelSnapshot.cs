@@ -146,6 +146,42 @@ namespace Api.Migrations
                     b.ToTable("Cats");
                 });
 
+            modelBuilder.Entity("CatRelation", b =>
+                {
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TargetCatId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Label")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("ReverseLabel")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("ReverseType")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.HasKey("RevisionId", "TargetCatId");
+
+                    b.HasIndex("TargetCatId", "RevisionId");
+
+                    b.ToTable("CatRelations", null, t =>
+                        {
+                            t.HasCheckConstraint("valid_relation_roles", "(\n    (\n        (\"Type\" IN ('father', 'mother', 'parent') AND \"ReverseType\" IN ('son', 'daughter', 'child'))\n        OR (\"ReverseType\" IN ('father', 'mother', 'parent') AND \"Type\" IN ('son', 'daughter', 'child'))\n        OR (\"Type\" IN ('sibling', 'playmate') AND \"ReverseType\" = \"Type\")\n    )\n    AND \"Label\" IS NULL AND \"ReverseLabel\" IS NULL\n)\nOR (\n    \"Type\" = 'custom' AND \"ReverseType\" = 'custom' AND \"Label\" IS NOT NULL\n    AND length(btrim(\"Label\")) > 0\n    AND (\"ReverseLabel\" IS NULL OR length(btrim(\"ReverseLabel\")) > 0)\n)");
+                        });
+                });
+
             modelBuilder.Entity("Coat", b =>
                 {
                     b.Property<string>("Code")
@@ -699,6 +735,21 @@ namespace Api.Migrations
                     b.ToTable("TemperamentOptions");
                 });
 
+            modelBuilder.Entity("CatRelation", b =>
+                {
+                    b.HasOne("Revision", null)
+                        .WithMany("Relations")
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Cat", null)
+                        .WithMany()
+                        .HasForeignKey("TargetCatId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
@@ -805,6 +856,8 @@ namespace Api.Migrations
             modelBuilder.Entity("Revision", b =>
                 {
                     b.Navigation("Photos");
+
+                    b.Navigation("Relations");
                 });
 #pragma warning restore 612, 618
         }

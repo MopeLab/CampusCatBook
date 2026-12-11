@@ -677,9 +677,47 @@
         }
       }
     },
+    "/admin/cats/{id}/relation-targets": {
+      "get": {
+        "summary": "搜索可关联的猫咪档案",
+        "description": "管理员和编辑员可用。按当前主名或别名搜索，草稿优先，排除正在编辑的档案，最多返回 20 条。",
+        "security": [{ "AdminSession": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": { "type": "string", "maxLength": 80 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "候选档案，包含区分同名猫所需的校区与 ID。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "maxItems": 20,
+                  "items": { "$ref": "#/components/schemas/CatRelationTarget" }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
     "/admin/cats/{id}/draft": {
       "put": {
         "summary": "完整替换草稿",
+        "description": "省略 draft.relations 或传 null 时沿用原有关联。传空数组清空此档案录入的关系。对方档案已录入时返回 409 和 relation_conflict。",
         "security": [{ "AdminSession": [], "CsrfCookie": [], "CsrfToken": [] }],
         "parameters": [
           {
@@ -1508,6 +1546,125 @@
           }
         }
       },
+      "CatRelationRole": {
+        "type": "string",
+        "enum": [
+          "father",
+          "mother",
+          "parent",
+          "son",
+          "daughter",
+          "child",
+          "sibling",
+          "playmate",
+          "custom"
+        ]
+      },
+      "CatRelationType": {
+        "type": "string",
+        "enum": [
+          "father",
+          "mother",
+          "parent",
+          "son",
+          "daughter",
+          "child",
+          "sibling",
+          "playmate",
+          "custom",
+          "brothers",
+          "sisters",
+          "mixed-siblings"
+        ]
+      },
+      "CatRelationInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["targetCatId", "type", "reverseType"],
+        "properties": {
+          "targetCatId": { "type": "string", "format": "uuid" },
+          "type": { "$ref": "#/components/schemas/CatRelationRole" },
+          "reverseType": { "$ref": "#/components/schemas/CatRelationRole" },
+          "label": {
+            "type": ["string", "null"],
+            "maxLength": 40,
+            "description": "type 和 reverseType 均为 custom 时，填写本档案看到的单行关系名称。"
+          },
+          "reverseLabel": {
+            "type": ["string", "null"],
+            "maxLength": 40,
+            "description": "对方档案看到的自定义名称。留空、null 或省略时沿用 label。"
+          }
+        }
+      },
+      "CatLink": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["targetCatId", "name", "type"],
+        "properties": {
+          "targetCatId": { "type": "string", "format": "uuid" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "type": { "$ref": "#/components/schemas/CatRelationType" },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "本档案视角下的自定义关系名称，type 为 custom 时返回。"
+          },
+          "coatColor": { "$ref": "#/components/schemas/CoatCode" },
+          "coverId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "当前公开版首图，用于请求 card 缩略图。没有照片时省略。"
+          },
+          "coverUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "OSS 模式下当前公开封面的短时签名缩略图链接。"
+          }
+        }
+      },
+      "AdminCatRelation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "targetCatId",
+          "name",
+          "campusId",
+          "type",
+          "reverseType",
+          "ownerCatId"
+        ],
+        "properties": {
+          "targetCatId": { "type": "string", "format": "uuid" },
+          "name": { "type": "string", "maxLength": 40 },
+          "campusId": { "type": ["string", "null"], "format": "uuid" },
+          "type": { "$ref": "#/components/schemas/CatRelationType" },
+          "label": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "reverseLabel": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "reverseType": {
+            "anyOf": [
+              { "$ref": "#/components/schemas/CatRelationRole" },
+              { "type": "null" }
+            ]
+          },
+          "ownerCatId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "该关系的录入档案 ID。自动推导的同胞关系为 null。"
+          }
+        }
+      },
+      "CatRelationTarget": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "campusId"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string", "maxLength": 40 },
+          "campusId": { "type": ["string", "null"], "format": "uuid" }
+        }
+      },
       "CatDetail": {
         "type": "object",
         "additionalProperties": false,
@@ -1625,6 +1782,12 @@
             "minItems": 1,
             "maxItems": 12,
             "description": "保存顺序。公开响应省略内容为空的条目，后台的 published 保留空内容条目供编辑。"
+          },
+          "relations": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "$ref": "#/components/schemas/CatLink" },
+            "description": "公开详情中的双向和推导关系，仅关联当前公开档案。无关系时省略。"
           }
         }
       },
@@ -1706,6 +1869,12 @@
             "items": { "$ref": "#/components/schemas/CatCustomField" },
             "maxItems": 12
           },
+          "relations": {
+            "type": ["array", "null"],
+            "maxItems": 50,
+            "items": { "$ref": "#/components/schemas/CatRelationInput" },
+            "description": "由本档案管理的关系。保存时省略或传 null 沿用现有关系，空数组清空。"
+          },
           "photoIds": {
             "type": "array",
             "items": {
@@ -1740,6 +1909,11 @@
               "published": {
                 "type": "null"
               },
+              "relations": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "$ref": "#/components/schemas/AdminCatRelation" }
+              },
               "draft": {
                 "$ref": "#/components/schemas/Draft"
               }
@@ -1765,6 +1939,11 @@
               },
               "published": {
                 "$ref": "#/components/schemas/CatDetail"
+              },
+              "relations": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "$ref": "#/components/schemas/AdminCatRelation" }
               },
               "draft": {
                 "anyOf": [

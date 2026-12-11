@@ -6,16 +6,10 @@ public static partial class Catalog
 {
     static void MapPublication(WebApplication app, RouteGroupBuilder admin)
     {
-        app.MapGet("/api/v1/cats/{id}", async (Guid id, Store db, ImageStorage images, HttpContext ctx) =>
-        {
-            var cat = await PublicCats(db).SingleOrDefaultAsync(c => c.Id == id, ctx.RequestAborted);
-            return cat == null ? Auth.Error(ctx, 404) : await PublicDetail(cat, db, images, ctx.RequestAborted);
-        });
-        app.MapGet("/api/v1/cats/random", async (Store db, ImageStorage images, HttpContext ctx) =>
-        {
-            var cat = await PublicCats(db).OrderBy(c => EF.Functions.Random()).FirstOrDefaultAsync(ctx.RequestAborted);
-            return cat == null ? Results.NoContent() : await PublicDetail(cat, db, images, ctx.RequestAborted);
-        });
+        app.MapGet("/api/v1/cats/{id}", (Guid id, Store db, ImageStorage images, HttpContext ctx) =>
+            PublicDetail(db, images, ctx, id));
+        app.MapGet("/api/v1/cats/random", (Store db, ImageStorage images, HttpContext ctx) =>
+            PublicDetail(db, images, ctx));
         admin.MapPost("/cats/{id}/publish", (Guid id, Transition input, Store db, ImageStorage images, HttpContext ctx) =>
             Change(db, id, input.ExpectedVersion, ctx, cat => Publish(db, images, cat, ctx)));
         admin.MapPost("/cats/{id}/unpublish", (Guid id, Transition input, Store db, HttpContext ctx) =>
@@ -26,17 +20,38 @@ public static partial class Catalog
         .Where(c => c.Revisions.Any(r => r.Live))
         .Include(c => c.Revisions.Where(r => r.Live)).ThenInclude(r => r.Photos);
 
-    static async Task<IResult> PublicDetail(Cat cat, Store db, ImageStorage images, CancellationToken ct)
+    static async Task<IResult> PublicDetail(Store db, ImageStorage images, HttpContext ctx, Guid? id = null)
     {
-        var detail = Published(cat, cat.Revisions.Single());
-        if (detail.CoverId == null) return Results.Ok(detail);
+        var ct = ctx.RequestAborted;
+        await using var snapshot = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
+        var query = PublicCats(db);
+        var cat = id.HasValue ? await query.SingleOrDefaultAsync(c => c.Id == id, ct) :
+            await query.OrderBy(c => EF.Functions.Random()).FirstOrDefaultAsync(ct);
+        if (cat == null) return id.HasValue ? Auth.Error(ctx, 404) : Results.NoContent();
+        var links = await ReadRelations(db, cat.Id, includeDrafts: false, ct);
+        var related = links.Select(link => new CatLink(link.TargetCatId, link.Name, link.Type)
+        {
+            Label = link.Label,
+            CoatColor = link.CoatColor,
+            CoverId = link.CoverId
+        }).ToArray();
+        var detail = Published(cat, cat.Revisions.Single()) with
+        {
+            Relations = related.Length == 0 ? null : related
+        };
+        if (detail.CoverId == null && !related.Any(link => link.CoverId.HasValue)) return Results.Ok(detail);
         var settings = await db.Set<Settings>().AsNoTracking().SingleAsync(ct);
         if (settings.ImageProvider == ImageStorage.Oss && images.Select(settings.ImageProvider) is { } provider)
         {
             var cache = ImageStorage.CacheControl(settings);
             detail = detail with
             {
-                PhotoUrls = detail.PhotoIds.Select(photo => Media.SignedUrl(provider, photo, "detail", cache)!).ToArray()
+                PhotoUrls = detail.CoverId.HasValue
+                    ? detail.PhotoIds.Select(photo => Media.SignedUrl(provider, photo, "detail", cache)!).ToArray()
+                    : null,
+                Relations = detail.Relations?.Select(link => link.CoverId is Guid cover
+                    ? link with { CoverUrl = Media.SignedUrl(provider, cover, "card", cache) }
+                    : link).ToArray()
             };
         }
         return Results.Ok(detail);
