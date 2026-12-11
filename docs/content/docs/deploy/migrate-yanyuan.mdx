@@ -1,0 +1,66 @@
+---
+title: 从燕园猫速查迁移
+description: 从阿里云 EMAS Serverless 导出旧图鉴档案，再将资料和猫咪关系导入校猫志。
+---
+
+如果你们用燕园猫速查搭建过本校图鉴，可以把原来录入的猫咪资料和关系导入校猫志。导入后先在后台核对草稿，再发布。照片和音频另外迁移。 [燕园猫速查源码（Gitee）](https://gitee.com/circlelq/yan-yuan-mao-su-cha-shou-ce)
+
+## 从阿里云导出档案
+
+1. 用有权导出旧图鉴数据的阿里云账号进入 EMAS 管理控制台，打开 **Serverless → 云数据库**。在页面左上角切换到旧小程序使用的服务空间。若有多个空间，可用旧项目配置中的 `spaceId` 对照。 [EMAS 管理控制台](https://emas.console.aliyun.com/)
+2. 打开 `SCCAPKU` 集合，先核对其中几只猫的名字，确认选中了本校正在使用的数据库。猫咪档案、旧关联名单和关系说明都在这个集合。
+3. 在「数据」页签点击「导出」，格式选择 **JSON**。导出字段留空即可保留全部字段，包含后续用来对应档案的 `_id`。确认后等待浏览器下载。 [阿里云导出操作说明](https://help.aliyun.com/zh/document_detail/435861.html)
+
+如果你能在旧小程序里编辑，却进不了阿里云控制台，请让负责该服务空间的同学完成导出，把 JSON 文件交给你。
+
+保留一份原始导出，再把副本传到校猫志服务器的部署目录，命名为 `export.json`。阿里云导出的文件通常每行是一份档案。下面是一条示例记录。
+
+```text
+{"_id":{"$oid":"65a000000000000000000001"},"name":"小橘","status":"健康","classification":"橘猫及橘白"}
+```
+
+## 准备校猫志后台
+
+先启动校猫志，在后台设置学校和启用实际校区。如果目标实例已经录入过档案，先做一份备份。 [启动服务](/docs/deploy/server/) · [设置学校资料](/docs/deploy/first-cat/#设置学校资料) · [备份与恢复](/docs/maintain/backups/)
+
+在服务器的部署目录里，沿用启动时定义的 `dc`，检查 API 容器是否支持导入。
+
+```sh
+dc exec -T api dotnet Api.dll import-serverless --help
+```
+
+看到 `import-serverless` 的用法就可以继续。使用 `v1.0.0` 等早期镜像时，需要升级到支持导入的版本。 [服务器升级](/docs/maintain/upgrade/)
+
+准备新实例且手头的 Release 还没有这项功能时，可以先用 `git clone --branch dev --depth 1 https://github.com/MopeLab/CampusCatBook.git` 下载源码，再从复制 `deploy/.env.example` 的步骤开始配置和启动。源码部署的 `dc` 只使用 `deploy/compose.yaml`，项目名与启动时保持一致。 [源码部署步骤](https://github.com/MopeLab/CampusCatBook/tree/dev#开发与贡献--直接构建容器)
+
+## 预览导入
+
+在 `export.json` 所在的部署目录运行下面的命令。成功后打开 `import-preview.json`，核对档案数量和关系。
+
+```sh
+dc exec -T api dotnet Api.dll import-serverless - < export.json > import-preview.json
+```
+
+| 报告字段                              | 怎么检查                                                                       |
+| ------------------------------------- | ------------------------------------------------------------------------------ |
+| `total`、`newDrafts`、`skipped`       | 核对导出的总数、预计新增的草稿数和已经导入的档案数。                           |
+| `missingCampus`                       | 检查待补校区的数量。旧档案没有填校区时，可以先导入，再逐份补齐。               |
+| `newRelations`、`unresolvedRelations` | 核对预计建立的关系数。对重名或找不到目标的旧引用，查看报告里的来源和候选档案。 |
+| `unhandledFields`                     | 如果某份档案列出了未识别字段，可以从原导出核对后在后台补录。                   |
+
+旧档案有校区时会按已启用的同名校区匹配。目标采用不同名称时，用 `--campus 'wucheng=坞城校区'` 这样的参数指定对应关系，可传多次。只有确认所有没填校区的猫都属于同一个校区时，再加 `--default-campus '坞城校区'`。指定的校区名要与目标后台一致。调整参数后重新预览一次。
+
+## 写入并核对草稿
+
+预览确认后，给同一条命令加上 `--apply`，沿用预览时的校区参数。默认以 `admin` 作为档案编辑者，也可以用 `--actor 用户名` 指定一个已启用的管理员或编辑员。
+
+```sh
+dc exec -T api dotnet Api.dll import-serverless - --apply < export.json > import-result.json
+```
+
+1. 登录校猫志后台，在「猫咪档案」中筛选「草稿」。抽查档案的名字、别名、状态和校区，把待补的校区填上。
+2. 打开几份有关联的档案，检查能否点进对方。脚本按主名优先、唯一别名其次匹配关系，匹配成功的每对猫建立一条双向可见的「关联猫咪」。旧名单和关系说明随档案保存，可以据此核对待处理的引用并填写具体称呼。
+3. 保存 `export.json` 和 `import-result.json`。报告中的 `sourceId` 是旧 ObjectId，`catId` 是由它固定推导出的校猫志 UUID。重复导入同一份数据会沿用这个 ID 并跳过已有档案。后续补照片时，可以用报告找到对应的档案。
+4. 核对准备公开的内容，添加获授权的照片，再按需要发布。旧账号在新后台重新创建。 [后台编辑和发布](/docs/maintain/editing/)
+
+如果你已经用早期导入脚本导过档案，可以在预览和写入命令中都加上 `--backfill-relations`。双方都是尚未编辑或发布的已导入草稿时，脚本会补录缺失关系。
