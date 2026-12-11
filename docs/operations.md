@@ -73,6 +73,31 @@ dc exec -T api dotnet Api.dll init-admin
 
 编辑员先保存草稿，核对封面顺序、公开文字和校区，再确认发布。编辑已发布档案期间，访客仍读取上一公开版本。下架后旧分享链接会显示档案不可见，群聊里的旧卡片标题和缩略图可能留存。换届时先用新管理员账号完成登录和发布权限验证，再停用离任账号，交接微信主体、域名、GHCR、备份和恢复材料。已初始化的 PostgreSQL 要通过数据库角色和部署配置一起轮换密码，直接修改环境文件会使 API 和数据库凭证不一致。
 
+## 从阿里云 Serverless 迁移猫咪档案
+
+从旧版燕园猫速查手册使用的阿里云 Serverless 数据库导出 `SCCAPKU` 集合。导入命令接受 UTF-8 的逐行 JSON 或 JSON 数组，支持 `{"_id":{"$oid":"…"}}` 和字符串形式的 ObjectId。目标 API 镜像须包含 `import-serverless` 命令，并已完成数据库升级和后台初始化。
+
+在目标后台启用所需校区。有既有档案时，先[备份目标实例](#联合备份与恢复)。在部署目录沿用上面的 `dc` 函数。示例中的 `export.json` 和「坞城」请换成实际文件和目标校区。只有确定所有未标记校区的档案都属于同一校区时，才传 `--default-campus`。
+
+```sh
+# 预览导入并保存报告
+dc exec -T api dotnet Api.dll import-serverless - --default-campus 坞城 \
+  < export.json > import-preview.json
+
+# 确认预览后写入草稿，并保留后续迁移图片所需的 ID 对照
+dc exec -T api dotnet Api.dll import-serverless - --default-campus 坞城 --apply \
+  < export.json > import-result.json
+```
+
+从源码运行时可在仓库根执行 `dotnet run --project backend/Api -- import-serverless /path/to/export.json`，使用目标实例的 `ConnectionStrings__Db` 和 `DB_PASSWORD`，并按需添加相同参数。命令默认使用目标实例的 `admin` 作为档案编辑者，可用 `--actor 用户名` 指定已启用的管理员或编辑员。
+
+- 有明确校区的源档案优先按已启用的同名校区匹配。`wucheng` 和 `dongshan` 也可分别匹配「坞城」和「东山」。目标命名不同时，可多次传入 `--campus wucheng=坞城校区` 这样的映射。源校区缺失且未指定默认校区，或源校区找不到对应项时，草稿留空校区，发布前在后台补齐。
+- 主名、别名、花色、状态、绝育情况、性格、出没地点、辨认特征和简介写入对应字段。原毛色、性别、待领养、首次目击等信息写入自定义字段。与当前状态对应的完整日期写入状态日期，只有年月等不完整的日期按原文保留。
+- 按本次导出中的主名匹配关联目标。没有同名主名时再查别名，只有唯一命中才建关联。每对猫只建一条双向可见的「关联猫咪」，在后台可打开对方档案。原关联名单和关系说明保留在自定义字段，供编辑员核对具体称呼。报告的 `newRelations` 是本批写入的关系数，`unresolvedRelations` 列出重名、目标缺失、指向自身或超出关系上限的条目。
+- 预览报告中的 `missingCampus` 为本批待补校区的数量，`unhandledFields` 列出各条记录里脚本未识别的字段。正式导入会在同一事务保存新增草稿及关系。目标档案的 UUID 由旧 ObjectId 固定推导，重跑保持同一个 ID，默认跳过已有档案。报告记录 `sourceId`、`sourceName` 和 `catId`，请与源导出一同保存。
+- 已用旧脚本导入的实例可在预览和正式导入命令中都加上 `--backfill-relations`。两端都是从该导出导入、尚未编辑或发布的草稿时，命令补录缺失关系。已存在的关系、已编辑及已发布档案按原样保留。
+- 图片、音频和旧系统的操作人及编辑时间留在原系统或源导出中。导入后在后台的「草稿」列表检查资料，确认可公开的备注和地点，补填校区，再按需要添加照片并发布。
+
 ## 图片存储与缓存
 
 默认保存在本地 `photos` 卷。使用阿里云 OSS 时，在部署环境中设置 `OSS_BUCKET`、`OSS_REGION`（如 `cn-hangzhou`）、`OSS_ACCESS_KEY_ID` 和 `OSS_ACCESS_KEY_SECRET`。启用私有 Bucket，给服务端账号授予该 Bucket 对象的读取、写入和删除权限。凭据仅供 API 使用。重新创建 API 容器后，管理员可以在后台「图片存储」切换 Provider，开启或关闭公开图片缓存，或将周期设为 1 至 3600 秒。默认开启并使用 300 秒。后台预览始终使用禁止缓存的响应。

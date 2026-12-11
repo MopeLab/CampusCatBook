@@ -48,6 +48,18 @@
             <view wx:if="{{cat.temperament}}" class="section detail-temperament">性格<text class="detail-section-text">{{cat.temperament}}</text></view>
             <view wx:if="{{cat.bio}}" class="section">简介<text class="detail-section-text">{{cat.bio}}</text></view>
             <view wx:for="{{cat.customFields}}" wx:key="label" class="section detail-custom-field">{{item.label}}<text class="detail-section-text">{{item.value}}</text></view>
+            <view wx:if="{{relations.length}}" class="section detail-relations">
+              <view>关联猫咪</view>
+              <view wx:for="{{relations}}" wx:key="targetCatId" class="detail-relation"
+                data-id="{{item.targetCatId}}" bindtap="related" hover-class="detail-relation-pressed"
+                aria-role="button" aria-label="{{item.label + ' ' + item.name}}">
+                <image class="detail-relation-cover" src="{{item.src}}" mode="aspectFit" lazy-load
+                  data-i="{{index}}" data-src="{{item.src}}" binderror="relatedCoverError" aria-hidden="true"/>
+                <text class="detail-relation-name">{{item.name}}</text>
+                <text class="detail-relation-label">{{item.label}}</text>
+                <view class="detail-relation-chevron" aria-hidden="true"/>
+              </view>
+            </view>
             <view class="detail-actions">
               <button class="detail-button" hover-class="is-pressed" open-type="share">分享档案</button>
             </view>

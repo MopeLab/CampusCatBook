@@ -52,9 +52,12 @@ public sealed class Revision
     public string[] Aliases { get; set; } = [];
     public string[] SearchAliases { get; set; } = [];
     public List<Photo> Photos { get; set; } = [];
+    public List<CatRelation> Relations { get; set; } = [];
 }
 
 public sealed record Photo(Guid RevisionId, Guid AssetId, int Position);
+public sealed record CatRelation(Guid RevisionId, Guid TargetCatId, string Type, string ReverseType,
+    string? Label, string? ReverseLabel);
 
 public sealed partial class Store
 {
@@ -125,5 +128,15 @@ public sealed partial class Store
         m.Entity<Photo>().HasKey(p => new { p.RevisionId, p.AssetId });
         m.Entity<Photo>().HasIndex(p => new { p.RevisionId, p.Position }).IsUnique();
         m.Entity<Photo>().HasOne<Asset>().WithMany().HasForeignKey(p => p.AssetId).OnDelete(DeleteBehavior.Restrict);
+        revision.HasMany(r => r.Relations).WithOne().HasForeignKey(r => r.RevisionId);
+        var relation = m.Entity<CatRelation>().ToTable("CatRelations", table =>
+            table.HasCheckConstraint("valid_relation_roles", Catalog.RelationRoles));
+        relation.HasKey(r => new { r.RevisionId, r.TargetCatId });
+        relation.HasIndex(r => new { r.TargetCatId, r.RevisionId });
+        relation.Property(r => r.Type).HasMaxLength(8);
+        relation.Property(r => r.ReverseType).HasMaxLength(8);
+        relation.Property(r => r.Label).HasMaxLength(40);
+        relation.Property(r => r.ReverseLabel).HasMaxLength(40);
+        relation.HasOne<Cat>().WithMany().HasForeignKey(r => r.TargetCatId).OnDelete(DeleteBehavior.Restrict);
     }
 }

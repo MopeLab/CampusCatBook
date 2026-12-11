@@ -89,7 +89,6 @@ export default function Home() {
               sizes="(max-width: 750px) 94vw, (max-width: 1200px) 48vw, 590px"
               preload
             />
-            <figcaption>校园猫咪示意图</figcaption>
           </figure>
         </section>
 

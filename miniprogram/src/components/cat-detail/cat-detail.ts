@@ -3,6 +3,8 @@ import {
   cardLabels,
   image,
   imageLink,
+  lanCover,
+  lanCovers,
   navigationMetrics,
   photoCoverId,
   placeholderCover,
@@ -12,7 +14,7 @@ import {
   validId,
   type Detail,
 } from "../../api";
-import type { CatPreview } from "../../cat-route";
+import { openRelatedCat, type CatPreview } from "../../cat-route";
 import { lifeStatuses, neuterStatuses } from "../../cat-status";
 
 type Photo = {
@@ -28,6 +30,27 @@ const activeLoads = new WeakMap<object, DetailLoad>();
 const edgeTouches = new WeakMap<object, WechatMiniprogram.TouchDetail>();
 const backEdgeWidth = 24;
 const backSwipeDistance = 60;
+type Link = NonNullable<Detail["relations"]>[number];
+type Related = Link & { label: string; src: string; fallback: string; retried?: true };
+const relationLabels: Record<Link["type"], string> = {
+  father: "父亲", mother: "母亲", parent: "父母", son: "儿子", daughter: "女儿",
+  child: "子女", sibling: "兄弟姐妹", playmate: "玩伴", custom: "关联猫咪",
+  brothers: "兄弟", sisters: "姐妹",
+  "mixed-siblings": "兄妹／姐弟",
+};
+
+function relatedCovers(links: Detail["relations"]): Related[] {
+  if (!Array.isArray(links)) return [];
+  return links.flatMap((link) => {
+    if (!link || typeof link.name !== "string" || !validId(link.targetCatId) ||
+        !Object.prototype.hasOwnProperty.call(relationLabels, link.type)) return [];
+    const fallback = placeholderCover(link.coatColor ?? "unknown");
+    const coverId = photoCoverId(link.coverId ?? null);
+    const src = coverId && validId(coverId) ? link.coverUrl || image(coverId, "card") : fallback;
+    const label = link.type === "custom" && typeof link.label === "string" ? link.label.trim() : "";
+    return [{ ...link, label: label || relationLabels[link.type], src, fallback }];
+  });
+}
 
 Component({
   options: { styleIsolation: "apply-shared" },
@@ -43,6 +66,7 @@ Component({
   data: {
     cat: null as Detail | null,
     aliases: "",
+    relations: [] as Related[],
     campus: "",
     coat: "",
     lifeStatusLabel: "",
@@ -247,6 +271,7 @@ Component({
         slide,
         photos,
         aliases: cat.aliases.join("、"),
+        relations: relatedCovers(cat.relations),
         neuterStatusLabel: neuterStatuses[cat.neuterStatus] ?? neuterStatuses.unknown,
         thumbnail: sameCover ? thumbnail : "",
         cover: hasPhotos ? "" : placeholderCover(cat.coatColor),
@@ -260,6 +285,7 @@ Component({
         cat: null,
         preview: null,
         aliases: "",
+        relations: [],
         thumbnail: "",
         cover: "",
         photos: [],
@@ -321,6 +347,30 @@ Component({
     },
     home() {
       this.triggerEvent("close");
+    },
+    related(e: WechatMiniprogram.TouchEvent) {
+      const { id } = e.currentTarget.dataset;
+      if (!this.data.leaving && id !== this.data.catId &&
+          this.data.relations.some((link) => link.targetCatId === id)) {
+        openRelatedCat(id, () => wx.showToast({ title: "暂时无法打开档案", icon: "none" }));
+      }
+    },
+    async relatedCoverError(e: WechatMiniprogram.CustomEvent) {
+      const { i, src } = e.currentTarget.dataset;
+      const link = this.data.relations[i];
+      if (!link || link.src !== src || src === link.fallback) return;
+      const path = "relations[" + i + "]";
+      const current = activeLoads.get(this);
+      this.setData({ [path]: { ...link, src: link.fallback, retried: true } });
+      if (!current || !link.coverId || link.retried || (!link.coverUrl && !lanCovers)) return;
+      try {
+        const url = link.coverUrl ? await imageLink(link.coverId, "card") : await lanCover(link.coverId);
+        const row = this.data.relations[i];
+        if (activeLoads.get(this) === current && row?.targetCatId === link.targetCatId &&
+            row.src === link.fallback) this.setData({ [path + ".src"]: url });
+      } catch {
+        // Keep the local coat placeholder if the thumbnail is unavailable.
+      }
     },
   },
 });

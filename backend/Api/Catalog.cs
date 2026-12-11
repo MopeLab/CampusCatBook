@@ -14,6 +14,8 @@ public record Draft(string Name, Guid? CampusId, string? CoatColor, string[] Ali
     public DateOnly? StatusDate { get; init; }
     public string? StatusNote { get; init; }
     public CustomField[] CustomFields { get; init; } = [];
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CatRelationInput[]? Relations { get; init; }
 }
 public record Detail(Guid Id, string Name, Guid CampusId, string CoatColor, Guid? CoverId, string[] Aliases,
     Guid[] PhotoIds, string Marks, string Bio, DateTime FirstPublishedAt, DateTime PublishedAt)
@@ -32,8 +34,14 @@ public record Detail(Guid Id, string Name, Guid CampusId, string CoatColor, Guid
     public CustomField[]? CustomFields { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string[]? PhotoUrls { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CatLink[]? Relations { get; init; }
 }
-public record AdminCat(Guid Id, long Version, string Status, Detail? Published, Draft? Draft);
+public record AdminCat(Guid Id, long Version, string Status, Detail? Published, Draft? Draft)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AdminCatRelation[]? Relations { get; init; }
+}
 public record SaveInput(long ExpectedVersion, Draft Draft);
 public record CatCard(Guid Id, string Name, Guid CampusId, string CoatColor, Guid? CoverId, string LifeStatus)
 {
@@ -56,7 +64,12 @@ public static partial class Catalog
     static Draft Editable(Revision r) => new(r.Name, r.CampusId, r.CoatColor, r.Aliases, Photos(r), r.Marks, r.Bio)
     {
         Location = r.Location, NeuterStatus = r.NeuterStatus, Temperament = r.Temperament,
-        LifeStatus = r.LifeStatus, StatusDate = r.StatusDate, StatusNote = r.StatusNote, CustomFields = Fields(r)
+        LifeStatus = r.LifeStatus, StatusDate = r.StatusDate, StatusNote = r.StatusNote, CustomFields = Fields(r),
+        Relations = r.Relations.OrderBy(link => link.TargetCatId)
+            .Select(link => new CatRelationInput(link.TargetCatId, link.Type, link.ReverseType)
+            {
+                Label = link.Label, ReverseLabel = link.ReverseLabel
+            }).ToArray()
     };
     static Detail Published(Cat cat, Revision r, bool includeEmptyFields = false)
     {
@@ -79,6 +92,9 @@ public static partial class Catalog
     }
 
     static IQueryable<Cat> Current(Store db) => db.Cats.Include(c => c.Revisions.Where(r => r.Live || r.PublishedAt == null)).ThenInclude(r => r.Photos);
+    static IQueryable<Cat> WithRelations(Store db) => Current(db)
+        .Include(c => c.Revisions.Where(r => r.Live || r.PublishedAt == null)).ThenInclude(r => r.Relations)
+        .AsSplitQuery();
 
     public static void Map(WebApplication app, RouteGroupBuilder admin)
     {
@@ -123,9 +139,14 @@ public static partial class Catalog
         });
         admin.MapGet("/cats/temperaments", (Store db, CancellationToken ct) => db.TemperamentOptions
             .OrderBy(option => option.Value).Select(option => option.Value).ToArrayAsync(ct));
+        admin.MapGet("/cats/{id}/relation-targets", RelationTargets);
         admin.MapGet("/cats/{id}", async (Store db, Guid id, HttpContext ctx) =>
-            await Current(db).AsNoTracking().SingleOrDefaultAsync(c => c.Id == id) is Cat cat ?
-                Results.Ok(View(cat)) : Auth.Error(ctx, 404));
+        {
+            var ct = ctx.RequestAborted;
+            await using var snapshot = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
+            var cat = await WithRelations(db).AsNoTracking().SingleOrDefaultAsync(c => c.Id == id, ct);
+            return cat == null ? Auth.Error(ctx, 404) : Results.Ok(await AdminView(db, cat, ct));
+        });
         admin.MapPut("/cats/{id}/draft", (Store db, Guid id, SaveInput input, HttpContext ctx) =>
             Change(db, id, input.ExpectedVersion, ctx, cat => Save(db, cat, input.Draft, ctx)));
     }
@@ -154,8 +175,9 @@ public static partial class Catalog
     {
         if (expected < 1) return Auth.Error(ctx, 400, field: "expectedVersion");
         await using var tx = await db.Database.BeginTransactionAsync();
-        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM \"Cats\" WHERE \"Id\"={id} FOR UPDATE");
-        var cat = await Current(db).SingleOrDefaultAsync(c => c.Id == id);
+        // Foreign keys from other cats' relationships only need a compatible key-share lock.
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM \"Cats\" WHERE \"Id\"={id} FOR NO KEY UPDATE");
+        var cat = await WithRelations(db).SingleOrDefaultAsync(c => c.Id == id);
         if (cat == null) return Auth.Error(ctx, 404);
         if (cat.Version != expected) return Auth.Error(ctx, 409);
         var error = await apply(cat);
@@ -163,7 +185,7 @@ public static partial class Catalog
         cat.Version++;
         cat.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
-        var response = View(cat);
+        var response = await AdminView(db, cat, ctx.RequestAborted);
         await tx.CommitAsync();
         return Results.Ok(response);
     }
@@ -173,7 +195,13 @@ public static partial class Catalog
 
     static async Task<IResult?> Validate(Store db, Draft? d, HttpContext ctx)
     {
-        IResult Bad(string field, string title) => Auth.Error(ctx, 400, title: title, field: field);
+        var error = await ValidateDraft(db, d, ctx.RequestAborted);
+        return error is { } invalid ? Auth.Error(ctx, 400, title: invalid.Title, field: invalid.Field) : null;
+    }
+
+    static async Task<(string Field, string Title)?> ValidateDraft(Store db, Draft? d, CancellationToken ct = default)
+    {
+        static (string, string) Bad(string field, string title) => (field, title);
         if (d == null || !TextOk(d.Name, 40)) return Bad("name", "主名需为 40 字以内的纯文本");
         if (!TextOk(d.Bio, 2000)) return Bad("bio", "简介需为 2000 字以内的纯文本");
         if (!TextOk(d.Marks, 200)) return Bad("marks", "辨认特征需为 200 字以内的纯文本");
@@ -189,11 +217,11 @@ public static partial class Catalog
         if (d.Aliases == null || d.Aliases.Length > 12 || d.Aliases.Any(s => !TextOk(s, 40) || Search(s) == "") ||
             d.Aliases.Select(Search).Distinct().Count() != d.Aliases.Length)
             return Bad("aliases", "别名不可为空或重复，最多 12 个，每个最多 40 字");
-        if (d.CampusId != null && !await db.Campuses.AnyAsync(c => c.Id == d.CampusId)) return Bad("campusId", "校区不存在");
-        if (d.CoatColor != null && (!TextOk(d.CoatColor, 40) || !await db.Coats.AnyAsync(c => c.Code == d.CoatColor)))
+        if (d.CampusId != null && !await db.Campuses.AnyAsync(c => c.Id == d.CampusId, ct)) return Bad("campusId", "校区不存在");
+        if (d.CoatColor != null && (!TextOk(d.CoatColor, 40) || !await db.Coats.AnyAsync(c => c.Code == d.CoatColor, ct)))
             return Bad("coatColor", "花色无效");
         if (d.PhotoIds == null || d.PhotoIds.Length > 12 ||
-            await db.Assets.CountAsync(a => a.Purpose == "cat" && d.PhotoIds.Contains(a.Id)) != d.PhotoIds.Length)
+            await db.Assets.CountAsync(a => a.Purpose == "cat" && d.PhotoIds.Contains(a.Id), ct) != d.PhotoIds.Length)
             return Bad("photoIds", "请使用最多 12 张不重复且已处理的猫照");
         return null;
     }
@@ -220,6 +248,11 @@ public static partial class Catalog
             CustomFieldsJson = JsonSerializer.Serialize(d.CustomFields.Select(f => new CustomField(f.Label.Trim(), f.Value.Trim())))
         };
         r.Photos = d.PhotoIds.Select((id, i) => new Photo(r.Id, id, i)).ToList();
+        r.Relations = (d.Relations ?? []).Select(link =>
+            new CatRelation(r.Id, link.TargetCatId, link.Type, link.ReverseType,
+                link.Type == "custom" ? link.Label?.Trim() : null,
+                link.Type == "custom" && !string.IsNullOrWhiteSpace(link.ReverseLabel) ? link.ReverseLabel.Trim() : null))
+            .ToList();
         return r;
     }
 
@@ -229,18 +262,29 @@ public static partial class Catalog
             await db.Database.ExecuteSqlAsync($"UPDATE \"Campuses\" SET \"EverUsed\"=true WHERE \"Id\"={campus}");
         var error = await Validate(db, d, ctx);
         if (error != null) return error;
+        var current = cat.Revisions.SingleOrDefault(r => r.PublishedAt == null)
+            ?? cat.Revisions.Single(r => r.Live);
+        var previous = Editable(current).Relations!;
+        var relations = d!.Relations ?? previous;
+        if (!relations.OrderBy(link => link?.TargetCatId).SequenceEqual(previous))
+        {
+            var relationError = await ValidateRelations(db, cat.Id, relations, ctx);
+            if (relationError != null) return relationError;
+        }
         if (cat.Revisions.SingleOrDefault(r => r.PublishedAt == null) is Revision old)
         {
             cat.Revisions.Remove(old);
             db.Remove(old);
             await db.SaveChangesAsync();
         }
-        var draft = Copy(d!, Actor(ctx));
+        var draft = Copy(d with { Relations = relations }, Actor(ctx));
         cat.Revisions.Add(draft);
-        if (draft.Temperament is string temperament)
-            await db.Database.ExecuteSqlAsync($"""
-                INSERT INTO "TemperamentOptions" ("Value") VALUES ({temperament}) ON CONFLICT ("Value") DO NOTHING
-                """, ctx.RequestAborted);
+        if (draft.Temperament is string temperament) await RememberTemperament(db, temperament, ctx.RequestAborted);
         return null;
     }
+
+    static Task<int> RememberTemperament(Store db, string temperament, CancellationToken ct = default) =>
+        db.Database.ExecuteSqlAsync($"""
+            INSERT INTO "TemperamentOptions" ("Value") VALUES ({temperament}) ON CONFLICT ("Value") DO NOTHING
+            """, ct);
 }

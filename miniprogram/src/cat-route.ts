@@ -19,16 +19,36 @@ export function openCatDetail(cat: CatPreview | Detail, onFail?: () => void) {
       token, id, entry: { preview: { id, name, campusId, coatColor, coverId, lifeStatus, src } },
     };
   }
+  navigateToCat("/pages/cat/detail?id=" + id + "&entry=" + token, () => {
+    if (pending?.token === token) pending = undefined;
+    onFail?.();
+  });
+}
+
+export function openRelatedCat(id: string, onFail: () => void) {
+  if (opening) return;
+  const url = "/pages/cat/detail?id=" + id;
+  const pages = getCurrentPages();
+  const previous = pages.findIndex((page, index) =>
+    index < pages.length - 1 && page.route === "pages/cat/detail" && page.data.catId === id);
+  if (previous >= 0) {
+    opening = true;
+    wx.navigateBack({
+      delta: pages.length - 1 - previous,
+      fail: onFail,
+      complete: () => { opening = false; },
+    });
+  } else {
+    navigateToCat(url, onFail);
+  }
+}
+
+function navigateToCat(url: string, fail: () => void) {
   opening = true;
-  const url = "/pages/cat/detail?id=" + id + "&entry=" + token;
   wx.navigateTo({
-    url,
+    url, fail,
     complete: () => {
       opening = false;
-    },
-    fail: () => {
-      if (pending?.token === token) pending = undefined;
-      onFail?.();
     },
   });
 }

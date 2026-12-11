@@ -11,6 +11,65 @@
   height: 19px;
 }
 
+.detail-relations {
+  padding-bottom: 8rpx;
+}
+
+.detail-relation {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 16rpx;
+  min-height: 48px;
+  margin-top: 12rpx;
+  padding: 4rpx 20rpx 4rpx 10rpx;
+  border: 1rpx solid var(--line, #e4d7c6);
+  border-radius: 16rpx;
+  color: var(--ink, #302923);
+  background: var(--surface, #fffdf9);
+}
+
+.detail-relation-pressed {
+  background: var(--accent-soft, #f2e5d3);
+}
+
+.detail-relation-cover {
+  flex: none;
+  width: 54px;
+  height: 36px;
+  border-radius: 12rpx;
+  overflow: hidden;
+  background: var(--accent-soft, #f2e5d3);
+}
+
+.detail-relation-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail-relation-label {
+  flex: none;
+  max-width: 48%;
+  color: var(--accent-strong, #795438);
+  font-size: 24rpx;
+  line-height: 1.4;
+  text-align: right;
+  word-break: break-all;
+}
+
+.detail-relation-chevron {
+  flex: none;
+  width: 11rpx;
+  height: 11rpx;
+  margin-right: 4rpx;
+  border-right: 2rpx solid var(--accent-strong, #795438);
+  border-top: 2rpx solid var(--accent-strong, #795438);
+  transform: rotate(45deg);
+}
+
 .detail-transition {
   position: relative;
 }

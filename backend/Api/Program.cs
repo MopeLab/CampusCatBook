@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Extensions.Logging.Console;
 using System.Net;
 
 var command = args.FirstOrDefault();
@@ -11,7 +12,12 @@ if (command == "probe")
     Environment.ExitCode = (await client.GetAsync("http://127.0.0.1:8080/health/ready")).IsSuccessStatusCode ? 0 : 1;
     return;
 }
-var builder = WebApplication.CreateBuilder(command is "migrate" or "init-admin" ? [] : args);
+var builder = WebApplication.CreateBuilder(command is "migrate" or "init-admin" or "import-serverless" ? [] : args);
+if (command == "import-serverless")
+{
+    builder.Logging.AddFilter("Microsoft", LogLevel.Warning);
+    builder.Services.Configure<ConsoleLoggerOptions>(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
+}
 builder.Services.AddDbContext<Store>((services, options) =>
 {
     var config = services.GetRequiredService<IConfiguration>();
@@ -29,6 +35,11 @@ if (builder.Configuration["KeyRoot"] is string keys)
     builder.Services.AddDataProtection().SetApplicationName("CampusCatBook").PersistKeysToFileSystem(new DirectoryInfo(keys));
 Auth.Configure(builder.Services);
 var app = builder.Build();
+if (command == "import-serverless")
+{
+    Environment.ExitCode = await Catalog.ImportServerless(app.Services, args[1..]);
+    return;
+}
 await using (var scope = app.Services.CreateAsyncScope())
 {
     await scope.ServiceProvider.GetRequiredService<Store>().Database.MigrateAsync();
