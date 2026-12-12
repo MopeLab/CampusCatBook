@@ -77,6 +77,61 @@ public partial class Flow
     }
 
     [Fact]
+    [Trait("Category", "Core")]
+    public async Task OptionalProfileFieldsFollowThePublishedRevision()
+    {
+        await SignIn();
+        using var guest = Client();
+        using var scope = factory.Services.CreateScope();
+        var campus = await scope.ServiceProvider.GetRequiredService<Store>().Campuses.SingleAsync();
+        var cat = await NewCat();
+        var path = "/api/v1/cats/" + cat.Id;
+        Task<JsonElement> PublicDetail() => guest.GetFromJsonAsync<JsonElement>(path);
+        var empty = cat.Draft! with { Name = "米粒", CampusId = campus.Id, CoatColor = "unknown" };
+        cat = await Result(Save(cat, empty));
+        cat = await Result(Change(cat));
+
+        var filled = empty with
+        {
+            Gender = CatGender.Female,
+            Adoptable = true,
+            NeuterStatus = CatNeuterStatus.Neutered,
+            NeuterDate = new(2026, 11, 18),
+            Notes = " 慢热\n熟悉后很亲人 "
+        };
+        Assert.Equal(HttpStatusCode.BadRequest, (await Save(cat, filled with { Gender = "invalid" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Save(cat, filled with { Notes = "<b>备注</b>" })).StatusCode);
+        cat = await Result(Save(cat, filled));
+        var before = await PublicDetail();
+        foreach (var field in new[] { "gender", "adoptable", "neuterDate", "notes" })
+            Assert.False(before.TryGetProperty(field, out _));
+
+        cat = await Result(Change(cat));
+        var published = await PublicDetail();
+        Assert.Equal("female", published.GetProperty("gender").GetString());
+        Assert.True(published.GetProperty("adoptable").GetBoolean());
+        Assert.Equal("2026-11-18", published.GetProperty("neuterDate").GetString());
+        Assert.Equal("慢热\n熟悉后很亲人", published.GetProperty("notes").GetString());
+
+        cat = await Result(Change(cat, "unpublish"));
+        Assert.Equal(filled.Gender, cat.Draft!.Gender);
+        Assert.True(cat.Draft.Adoptable);
+        Assert.Equal(filled.NeuterDate, cat.Draft.NeuterDate);
+        Assert.Equal(filled.Notes!.Trim(), cat.Draft.Notes);
+
+        cat = await Result(Save(cat, filled with
+        {
+            Gender = CatGender.Unknown, Adoptable = false, NeuterStatus = CatNeuterStatus.Unneutered, Notes = " "
+        }));
+        Assert.Null(cat.Draft!.NeuterDate);
+        cat = await Result(Change(cat));
+        published = await PublicDetail();
+        Assert.Equal("unknown", published.GetProperty("gender").GetString());
+        foreach (var field in new[] { "adoptable", "neuterDate", "notes" })
+            Assert.False(published.TryGetProperty(field, out _));
+    }
+
+    [Fact]
     public async Task RemovingAllPhotosReturnsNoCoverAndWithdrawsOldMedia()
     {
         await SignIn();

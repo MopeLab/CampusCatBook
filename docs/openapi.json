@@ -1429,6 +1429,11 @@
         "enum": ["neutered", "unneutered", "unknown"],
         "description": "依次为已绝育、未绝育、未知。"
       },
+      "CatGender": {
+        "type": "string",
+        "enum": ["male", "female", "unknown"],
+        "description": "依次为公、母、未知。"
+      },
       "CatCustomField": {
         "type": "object",
         "additionalProperties": false,
@@ -1764,6 +1769,22 @@
           "statusDate": { "type": "string", "format": "date" },
           "statusNote": { "type": "string", "minLength": 1, "maxLength": 200 },
           "neuterStatus": { "$ref": "#/components/schemas/CatNeuterStatus" },
+          "gender": { "$ref": "#/components/schemas/CatGender" },
+          "adoptable": {
+            "type": "boolean",
+            "description": "勾选待领养时返回 true，未勾选时省略。"
+          },
+          "neuterDate": {
+            "type": "string",
+            "format": "date",
+            "description": "绝育时间。仅在已绝育且有日期时返回。"
+          },
+          "notes": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "公开备注。未填写时省略。"
+          },
           "temperament": {
             "type": "string",
             "minLength": 1,
@@ -1854,6 +1875,19 @@
             "$ref": "#/components/schemas/CatNeuterStatus",
             "default": "unknown"
           },
+          "gender": {
+            "oneOf": [
+              { "$ref": "#/components/schemas/CatGender" },
+              { "type": "null" }
+            ]
+          },
+          "adoptable": { "type": "boolean", "default": false },
+          "neuterDate": {
+            "type": ["string", "null"],
+            "format": "date",
+            "description": "绝育时间。仅在已绝育时保存。"
+          },
+          "notes": { "type": ["string", "null"], "maxLength": 500 },
           "temperament": {
             "type": ["string", "null"],
             "maxLength": 200,

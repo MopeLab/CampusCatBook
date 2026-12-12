@@ -8,7 +8,11 @@ public record CustomField(string Label, string Value);
 public record Draft(string Name, Guid? CampusId, string? CoatColor, string[] Aliases, Guid[] PhotoIds, string Marks, string Bio)
 {
     public string? Location { get; init; }
+    public string? Gender { get; init; }
+    public bool Adoptable { get; init; }
     public string NeuterStatus { get; init; } = CatNeuterStatus.Unknown;
+    public DateOnly? NeuterDate { get; init; }
+    public string? Notes { get; init; }
     public string? Temperament { get; init; }
     public string LifeStatus { get; init; } = CatLifeStatus.Healthy;
     public DateOnly? StatusDate { get; init; }
@@ -22,7 +26,15 @@ public record Detail(Guid Id, string Name, Guid CampusId, string CoatColor, Guid
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Location { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Gender { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Adoptable { get; init; }
     public string NeuterStatus { get; init; } = CatNeuterStatus.Unknown;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateOnly? NeuterDate { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Notes { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Temperament { get; init; }
     public string LifeStatus { get; init; } = CatLifeStatus.Healthy;
@@ -64,6 +76,7 @@ public static partial class Catalog
     static Draft Editable(Revision r) => new(r.Name, r.CampusId, r.CoatColor, r.Aliases, Photos(r), r.Marks, r.Bio)
     {
         Location = r.Location, NeuterStatus = r.NeuterStatus, Temperament = r.Temperament,
+        Gender = r.Gender, Adoptable = r.Adoptable, NeuterDate = r.NeuterDate, Notes = r.Notes,
         LifeStatus = r.LifeStatus, StatusDate = r.StatusDate, StatusNote = r.StatusNote, CustomFields = Fields(r),
         Relations = r.Relations.OrderBy(link => link.TargetCatId)
             .Select(link => new CatRelationInput(link.TargetCatId, link.Type, link.ReverseType)
@@ -80,6 +93,7 @@ public static partial class Catalog
             cat.FirstPublishedAt!.Value, r.PublishedAt!.Value)
         {
             Location = r.Location, NeuterStatus = r.NeuterStatus, Temperament = r.Temperament,
+            Gender = r.Gender, Adoptable = r.Adoptable, NeuterDate = r.NeuterDate, Notes = r.Notes,
             LifeStatus = r.LifeStatus, StatusDate = r.StatusDate, StatusNote = r.StatusNote, CustomFields = fields.Length == 0 ? null : fields
         };
     }
@@ -206,7 +220,9 @@ public static partial class Catalog
         if (!TextOk(d.Bio, 2000)) return Bad("bio", "简介需为 2000 字以内的纯文本");
         if (!TextOk(d.Marks, 200)) return Bad("marks", "辨认特征需为 200 字以内的纯文本");
         if (!TextOk(d.Location ?? "", 200)) return Bad("location", "出没地点需为 200 字以内的纯文本");
+        if (!CatGender.IsValid(d.Gender)) return Bad("gender", "请选择公、母或未知，也可留空");
         if (!CatNeuterStatus.IsValid(d.NeuterStatus)) return Bad("neuterStatus", "请选择已绝育、未绝育或未知");
+        if (!TextOk(d.Notes?.Trim() ?? "", 500)) return Bad("notes", "备注需为 500 字以内的纯文本");
         if (!TextOk(d.Temperament ?? "", 200)) return Bad("temperament", "性格需为 200 字以内的纯文本");
         if (!CatLifeStatus.IsValid(d.LifeStatus)) return Bad("lifeStatus", "猫咪状态无效");
         if (!TextOk(d.StatusNote ?? "", 200)) return Bad("statusNote", "状态补充说明需为 200 字以内的纯文本");
@@ -240,7 +256,11 @@ public static partial class Catalog
             Marks = d.Marks,
             Bio = d.Bio,
             Location = string.IsNullOrWhiteSpace(d.Location) ? null : d.Location.Trim(),
+            Gender = d.Gender,
+            Adoptable = d.Adoptable,
             NeuterStatus = d.NeuterStatus,
+            NeuterDate = d.NeuterStatus == CatNeuterStatus.Neutered ? d.NeuterDate : null,
+            Notes = string.IsNullOrWhiteSpace(d.Notes) ? null : d.Notes.Trim(),
             Temperament = string.IsNullOrWhiteSpace(d.Temperament) ? null : d.Temperament.Trim(),
             LifeStatus = d.LifeStatus,
             StatusDate = d.LifeStatus == CatLifeStatus.Healthy ? null : d.StatusDate,

@@ -40,13 +40,17 @@
           <view wx:elif="{{state === 'loading'}}" class="detail-status" aria-role="status">正在读取档案…</view>
           <view wx:if="{{cat}}">
             <button class="button-plain detail-button" size="mini" plain wx:if="{{!configError && (!campus || !coat)}}" bindtap="config">刷新校区与花色</button>
+            <view wx:if="{{genderLabel}}" class="section detail-gender">性别<text class="detail-section-text">{{genderLabel}}</text></view>
+            <view wx:if="{{cat.adoptable}}" class="section detail-adoptable">待领养</view>
             <view wx:if="{{cat.statusDate && statusDateLabel}}" class="section detail-status-date">{{statusDateLabel}}<text class="detail-section-text">{{cat.statusDate}}</text></view>
             <view wx:if="{{cat.statusNote && statusNoteLabel}}" class="section detail-status-note">{{statusNoteLabel}}<text class="detail-section-text">{{cat.statusNote}}</text></view>
             <view wx:if="{{cat.marks}}" class="section">辨认特征<text class="detail-section-text">{{cat.marks}}</text></view>
             <view wx:if="{{cat.location}}" class="section detail-location">出没地点<text class="detail-section-text">{{cat.location}}</text></view>
             <view class="section detail-neuter-status">绝育情况<text class="detail-section-text">{{neuterStatusLabel}}</text></view>
+            <view wx:if="{{cat.neuterStatus === 'neutered' && cat.neuterDate}}" class="section detail-neuter-date">绝育时间<text class="detail-section-text">{{cat.neuterDate}}</text></view>
             <view wx:if="{{cat.temperament}}" class="section detail-temperament">性格<text class="detail-section-text">{{cat.temperament}}</text></view>
             <view wx:if="{{cat.bio}}" class="section">简介<text class="detail-section-text">{{cat.bio}}</text></view>
+            <view wx:if="{{cat.notes}}" class="section detail-notes">备注<text class="detail-section-text">{{cat.notes}}</text></view>
             <view wx:for="{{cat.customFields}}" wx:key="label" class="section detail-custom-field">{{item.label}}<text class="detail-section-text">{{item.value}}</text></view>
             <view wx:if="{{relations.length}}" class="section detail-relations">
               <view>关联猫咪</view>

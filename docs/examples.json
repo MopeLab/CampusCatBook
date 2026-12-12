@@ -127,7 +127,11 @@
       "firstPublishedAt": "2026-12-01T08:00:00Z",
       "publishedAt": "2026-12-01T08:00:00Z",
       "lifeStatus": "healthy",
+      "gender": "female",
+      "adoptable": true,
       "neuterStatus": "neutered",
+      "neuterDate": "2026-11-18",
+      "notes": "需要一点时间熟悉新环境。",
       "temperament": "亲人不可抱"
     },
     {
@@ -169,7 +173,11 @@
       "lifeStatus": "healthy",
       "statusDate": null,
       "statusNote": null,
+      "gender": null,
+      "adoptable": false,
       "neuterStatus": "unknown",
+      "neuterDate": null,
+      "notes": null,
       "temperament": null,
       "customFields": []
     }

@@ -322,22 +322,34 @@ public static partial class Catalog
         };
         Field("原毛色", fur);
         if (coat == "unknown") Field("原花色分类", classification);
-        Field("性别", Read("gender"));
-        Field("领养情况", Read("isAdoption"));
+        var sourceGender = Read("gender");
+        var gender = sourceGender switch
+        {
+            "公" => CatGender.Male,
+            "母" => CatGender.Female,
+            "未知" => CatGender.Unknown,
+            _ => null
+        };
+        if (gender == null) Field("性别", sourceGender);
+        var adoption = Read("isAdoption");
+        var adoptable = adoption == "待领养";
+        if (!adoptable) Field("领养情况", adoption);
         Field("出生时间", Read("birthTime"));
-        Field("绝育时间", Read("sterilizationTime"));
+        var sterilizationTime = Read("sterilizationTime");
+        DateOnly? neuterDate = neuter == CatNeuterStatus.Neutered && ParseServerlessDate(sterilizationTime, out var date)
+            ? date : null;
+        if (neuterDate == null) Field("绝育时间", sterilizationTime);
         Field("首次目击时间", Read("firstSightingTime"));
         Field("首次目击地点", Read("firstSightingLocation"));
-        Field("备注", Read("notes"));
+        var notes = Read("notes");
         Field("原关联猫咪", row.RelatedCats);
         Field("原关系说明", Read("relationship"));
 
         DateOnly? statusDate = null;
         void StatusDate(string label, string value, string forStatus)
         {
-            if (status == forStatus && DateOnly.TryParseExact(value, ["yyyy-M-d", "yyyy.M.d", "yyyy年M月d日"],
-                CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
-                statusDate = date;
+            if (status == forStatus && ParseServerlessDate(value, out var parsed))
+                statusDate = parsed;
             else
                 Field(label, value);
         }
@@ -350,6 +362,7 @@ public static partial class Catalog
         var draft = new Draft(row.SourceName.Trim(), campus?.Id, coat, row.Aliases, [], Read("appearance"), Read("moreInformation"))
         {
             Location = Read("location"), Temperament = Read("character"), LifeStatus = status, NeuterStatus = neuter,
+            Gender = gender, Adoptable = adoptable, NeuterDate = neuterDate, Notes = notes,
             StatusDate = statusDate, StatusNote = status == CatLifeStatus.Deceased ? deathReason : null,
             CustomFields = fields.ToArray()
         };
@@ -357,4 +370,8 @@ public static partial class Catalog
             .Distinct().Order(StringComparer.Ordinal).ToArray();
         return (draft, campus, originalCampus.Length == 0 ? null : originalCampus, unhandled);
     }
+
+    static bool ParseServerlessDate(string value, out DateOnly date) =>
+        DateOnly.TryParseExact(value, ["yyyy-M-d", "yyyy.M.d", "yyyy年M月d日"],
+            CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
 }

@@ -15,7 +15,7 @@ import {
   type Detail,
 } from "../../api";
 import { openRelatedCat, type CatPreview } from "../../cat-route";
-import { lifeStatuses, neuterStatuses } from "../../cat-status";
+import { genders, lifeStatuses, neuterStatuses } from "../../cat-status";
 
 type Photo = {
   id: string;
@@ -72,6 +72,7 @@ Component({
     lifeStatusLabel: "",
     lifeStatusIcon: "",
     neuterStatusLabel: "",
+    genderLabel: "",
     statusDateLabel: "",
     statusNoteLabel: "",
     thumbnail: "",
@@ -273,6 +274,7 @@ Component({
         aliases: cat.aliases.join("、"),
         relations: relatedCovers(cat.relations),
         neuterStatusLabel: neuterStatuses[cat.neuterStatus] ?? neuterStatuses.unknown,
+        genderLabel: cat.gender ? genders[cat.gender] ?? "" : "",
         thumbnail: sameCover ? thumbnail : "",
         cover: hasPhotos ? "" : placeholderCover(cat.coatColor),
         state: "ready",
@@ -293,6 +295,7 @@ Component({
         coat: "",
         lifeStatusLabel: "",
         lifeStatusIcon: "",
+        genderLabel: "",
       });
     },
     changePhoto(e: WechatMiniprogram.CustomEvent<{ current: number }>) {

@@ -45,6 +45,7 @@ type Page = {
 };
 const base = "/admin/cats";
 const labels = { draft: "未发布", published: "已发布", unpublished: "已下架" };
+const genders = { male: "公", female: "母", unknown: "未知" } satisfies Record<S["CatGender"], string>;
 const neuterStatuses = {
   neutered: "已绝育",
   unneutered: "未绝育",
@@ -140,7 +141,11 @@ function show(c: Cat) {
     marks: d.marks,
     bio: d.bio,
     location: d.location ?? "",
+    gender: d.gender ?? null,
+    adoptable: d.adoptable ?? false,
     neuterStatus: d.neuterStatus ?? "unknown",
+    neuterDate: d.neuterDate ?? "",
+    notes: d.notes ?? "",
     temperament: d.temperament ?? "",
     photoIds: d.photoIds.filter((id) => id !== defaultCoverId),
     lifeStatus: d.lifeStatus ?? "healthy",
@@ -258,6 +263,7 @@ function change(action: "draft" | "publish" | "unpublish") {
         ? {
             ...fields,
             statusDate: fields.statusDate || null,
+            neuterDate: fields.neuterStatus === "neutered" ? fields.neuterDate || null : null,
             aliases: aliases.value
               .split("\n")
               .map((s) => s.trim())
@@ -389,6 +395,15 @@ function change(action: "draft" | "publish" | "unpublish") {
           <small id="coat-guide">
             {{ coat?.guide || "请按远看最容易辨认的特征来选。优先看重点色、三花或玳瑁，再看主体颜色和明显条纹。" }}
           </small>
+          <label>
+            性别
+            <select v-model="form.gender">
+              <option :value="null">未填写</option>
+              <option v-for="(label, code) in genders" :key="code" :value="code">
+                {{ label }}
+              </option>
+            </select>
+          </label>
           <label
             >猫咪当前状态
             <select v-model="form.lifeStatus" @change="clearStatusDetails">
@@ -413,6 +428,9 @@ function change(action: "draft" | "publish" | "unpublish") {
                 maxlength="200"
             /></label>
           </div>
+          <label class="row adoptable-field">
+            <input v-model="form.adoptable" type="checkbox" />待领养
+          </label>
           <div class="photos">
             <div v-for="(id, i) in form.photoIds" :key="id">
               <img :src="image(id)" :alt="'照片 ' + (i + 1)" />
@@ -477,6 +495,9 @@ function change(action: "draft" | "publish" | "unpublish") {
               </option>
             </select>
           </label>
+          <label v-if="form.neuterStatus === 'neutered'">
+            绝育时间<input type="date" v-model="form.neuterDate" />
+          </label>
           <div class="temperament-field">
             <label>性格<input ref="temperamentInput" v-model="form.temperament" maxlength="200" /></label>
             <details ref="temperamentPicker" @toggle="loadTemperaments">
@@ -498,6 +519,7 @@ function change(action: "draft" | "publish" | "unpublish") {
               v-model="form.bio"
             />
           </label>
+          <label>备注<textarea v-model="form.notes" rows="3" maxlength="500" /></label>
           <section class="custom-fields" aria-labelledby="custom-fields-title">
             <div class="row">
               <h3 id="custom-fields-title">自定义字段</h3>
@@ -609,7 +631,9 @@ function change(action: "draft" | "publish" | "unpublish") {
           <img v-else :src="defaultCover" alt="默认封面" />
           <h1>{{ form.name }}</h1>
           <p>{{ campus }} · {{ coat?.label }}</p>
+          <p v-if="form.gender">性别　{{ genders[form.gender] }}</p>
           <p>当前状态　{{ lifeStatus.label }}</p>
+          <p v-if="form.adoptable">待领养</p>
           <p v-if="form.statusDate">
             {{ lifeStatus.date }}　{{ form.statusDate }}
           </p>
@@ -620,8 +644,10 @@ function change(action: "draft" | "publish" | "unpublish") {
           <p>{{ form.marks }}</p>
           <p v-if="form.location">出没地点　{{ form.location }}</p>
           <p>绝育情况　{{ neuterStatuses[form.neuterStatus] }}</p>
+          <p v-if="form.neuterStatus === 'neutered' && form.neuterDate">绝育时间　{{ form.neuterDate }}</p>
           <p v-if="form.temperament">性格　{{ form.temperament }}</p>
           <p>{{ form.bio }}</p>
+          <p v-if="form.notes?.trim()"><strong>备注</strong><br />{{ form.notes.trim() }}</p>
           <template v-for="field in form.customFields" :key="field.label">
             <p v-if="field.value">
               <strong>{{ field.label }}</strong
@@ -717,6 +743,9 @@ textarea {
 }
 .row {
   justify-content: space-between;
+}
+.adoptable-field {
+  justify-self: start;
 }
 .actions {
   justify-content: flex-end;

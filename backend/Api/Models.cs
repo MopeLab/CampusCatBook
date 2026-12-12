@@ -43,7 +43,11 @@ public sealed class Revision
     public string Marks { get; set; } = "";
     public string Bio { get; set; } = "";
     public string? Location { get; set; }
+    public string? Gender { get; set; }
+    public bool Adoptable { get; set; }
     public string NeuterStatus { get; set; } = CatNeuterStatus.Unknown;
+    public DateOnly? NeuterDate { get; set; }
+    public string? Notes { get; set; }
     public string? Temperament { get; set; }
     public string LifeStatus { get; set; } = CatLifeStatus.Healthy;
     public DateOnly? StatusDate { get; set; }
@@ -114,9 +118,14 @@ public sealed partial class Store
         revision.HasIndex(r => r.CatId, "one_draft").IsUnique().HasFilter("\"PublishedAt\" IS NULL");
         revision.Property(r => r.LifeStatus).HasMaxLength(12).HasDefaultValue(CatLifeStatus.Healthy);
         revision.Property(r => r.Location).HasMaxLength(200);
+        revision.Property(r => r.Gender).HasMaxLength(7);
+        revision.Property(r => r.Adoptable).HasDefaultValue(false);
         revision.Property(r => r.NeuterStatus).HasMaxLength(10).HasDefaultValue(CatNeuterStatus.Unknown);
+        revision.Property(r => r.Notes).HasMaxLength(500);
         revision.Property(r => r.Temperament).HasMaxLength(200);
+        revision.ToTable(t => t.HasCheckConstraint("valid_gender", CatGender.CheckConstraint));
         revision.ToTable(t => t.HasCheckConstraint("valid_neuter_status", CatNeuterStatus.CheckConstraint));
+        revision.ToTable(t => t.HasCheckConstraint("neuter_date_requires_neutered", $"\"NeuterDate\" IS NULL OR \"NeuterStatus\" = '{CatNeuterStatus.Neutered}'"));
         revision.Property(r => r.StatusNote).HasMaxLength(200);
         revision.Property(r => r.CustomFieldsJson).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb");
         revision.HasIndex(r => r.LifeStatus).HasFilter("\"Live\"");
