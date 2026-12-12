@@ -13,6 +13,8 @@
   "paths": {
     "/config": {
       "get": {
+        "summary": "读取图鉴公开配置",
+        "description": "返回学校和图鉴名称、标识、配色、启用的校区、花色及展示卡片。小程序用 theme 和 primaryColor 计算界面颜色。再次请求时可把上次响应的 ETag 作为 If-None-Match，收到 304 时沿用缓存。",
         "parameters": [
           {
             "name": "If-None-Match",
@@ -1039,7 +1041,7 @@
     "/admin/settings": {
       "get": {
         "summary": "读取学校与校区设置",
-        "description": "仅限管理员。",
+        "description": "仅限管理员。读取当前配色、学校资料、完整校区清单和配置版本。更新时将 version 填入 expectedVersion，校区的 used 和 published 仅供读取。",
         "security": [{ "AdminSession": [] }],
         "responses": {
           "200": {
@@ -1057,13 +1059,33 @@
       },
       "put": {
         "summary": "保存学校与校区设置",
-        "description": "仅限管理员。完整保存学校设置和有序校区清单。曾被引用的校区不可删除，仍有公开档案的校区不可停用，违反时返回 409 和 campus_in_use。",
+        "description": "仅限管理员。修改配色时也要提交完整的学校资料和有序校区清单。使用最新版本号和本校实际 ID，省略已有校区表示删除。曾被引用的校区不可删除，仍有公开档案的校区不可停用，违反时返回 409 和 campus_in_use。保存成功后，公开配置的版本和 ETag 随之更新。\n\n预设只在后台选择，接口接收底色和主色两个字段。下表列出预设组合，也可自选六位十六进制主色。\n\n| 预设 | theme | primaryColor |\n| --- | --- | --- |\n| 香樟 | default | #236552 |\n| 金桂 | warm | #D5A675 |\n| 蓝楹 | default | #5057AA |\n| 山茶 | warm | #AE3F57 |\n| 湖畔 | default | #126D89 |\n| 柚子 | warm | #FFB940 |",
         "security": [{ "AdminSession": [], "CsrfCookie": [], "CsrfToken": [] }],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/SchoolSettingsInput" }
+              "schema": { "$ref": "#/components/schemas/SchoolSettingsInput" },
+              "example": {
+                "expectedVersion": 1,
+                "schoolName": "示例大学",
+                "displayName": "校猫志",
+                "logoId": null,
+                "theme": "warm",
+                "primaryColor": "#AE3F57",
+                "campuses": [
+                  {
+                    "id": "00000000-0000-4000-8000-000000000001",
+                    "name": "东校区",
+                    "enabled": true
+                  },
+                  {
+                    "id": "00000000-0000-4000-8000-000000000002",
+                    "name": "西校区",
+                    "enabled": true
+                  }
+                ]
+              }
             }
           }
         },
@@ -1214,6 +1236,18 @@
   },
   "components": {
     "schemas": {
+      "SchoolTheme": {
+        "type": "string",
+        "enum": ["default", "warm"],
+        "description": "小程序底色。default 为柔白，warm 为暖米。新实例和恢复默认主题使用 default。",
+        "examples": ["default", "warm"]
+      },
+      "SchoolPrimaryColor": {
+        "type": "string",
+        "pattern": "^#[0-9a-fA-F]{6}$",
+        "description": "小程序主色，格式为 #RRGGBB，十六进制字母大小写均可。新实例和恢复默认主题使用 #236552。客户端按对比度选择文字颜色。",
+        "examples": ["#236552", "#AE3F57"]
+      },
       "CoatCode": {
         "type": "string",
         "enum": [
@@ -1290,14 +1324,8 @@
               }
             ]
           },
-          "theme": {
-            "type": "string",
-            "enum": ["default", "warm"]
-          },
-          "primaryColor": {
-            "type": "string",
-            "pattern": "^#[0-9a-fA-F]{6}$"
-          },
+          "theme": { "$ref": "#/components/schemas/SchoolTheme" },
+          "primaryColor": { "$ref": "#/components/schemas/SchoolPrimaryColor" },
           "campuses": {
             "type": "array",
             "items": {
@@ -1879,15 +1907,24 @@
             "oneOf": [
               { "$ref": "#/components/schemas/CatGender" },
               { "type": "null" }
-            ]
+            ],
+            "description": "性别。留空或传 null 表示未填写，unknown 表示明确记录为未知。"
           },
-          "adoptable": { "type": "boolean", "default": false },
+          "adoptable": {
+            "type": "boolean",
+            "default": false,
+            "description": "是否待领养。省略时按 false 保存。"
+          },
           "neuterDate": {
             "type": ["string", "null"],
             "format": "date",
-            "description": "绝育时间。仅在已绝育时保存。"
+            "description": "绝育日期。保存时若 neuterStatus 不是 neutered，服务端将日期置空。"
           },
-          "notes": { "type": ["string", "null"], "maxLength": 500 },
+          "notes": {
+            "type": ["string", "null"],
+            "maxLength": 500,
+            "description": "随档案发布的公开备注。去除首尾空白，保留内部换行，纯空白按未填写处理。"
+          },
           "temperament": {
             "type": ["string", "null"],
             "maxLength": 200,
@@ -2160,8 +2197,8 @@
             "format": "uuid",
             "description": "学校标识媒体 ID。null 表示清除。"
           },
-          "theme": { "type": "string", "enum": ["default", "warm"] },
-          "primaryColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+          "theme": { "$ref": "#/components/schemas/SchoolTheme" },
+          "primaryColor": { "$ref": "#/components/schemas/SchoolPrimaryColor" },
           "campuses": {
             "type": "array",
             "items": {
@@ -2208,8 +2245,8 @@
             "format": "uuid",
             "description": "学校标识媒体 ID。null 表示清除。"
           },
-          "theme": { "type": "string", "enum": ["default", "warm"] },
-          "primaryColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+          "theme": { "$ref": "#/components/schemas/SchoolTheme" },
+          "primaryColor": { "$ref": "#/components/schemas/SchoolPrimaryColor" },
           "campuses": {
             "type": "array",
             "items": {

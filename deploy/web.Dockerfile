@@ -4,6 +4,7 @@ COPY package*.json .npmrc ./
 RUN npm ci --ignore-scripts
 COPY docs/openapi.json docs/
 COPY miniprogram/src/theme.ts miniprogram/src/
+COPY miniprogram/src/assets/home/calico.svg miniprogram/src/assets/home/
 COPY admin-web admin-web
 RUN npm run build:admin
 

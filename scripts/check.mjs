@@ -34,6 +34,13 @@ function check(type, value, expected = true) {
   );
 }
 check("Config", f.config);
+const schoolInput =
+  spec.paths["/admin/settings"].put.requestBody.content["application/json"]
+    .example;
+check("SchoolSettingsInput", schoolInput);
+check("SchoolSettingsInput", { ...schoolInput, theme: "山茶" }, false);
+check("SchoolSettingsInput", { ...schoolInput, primaryColor: "#fff" }, false);
+check("SchoolSettingsInput", { ...schoolInput, version: 1 }, false);
 check("CatPage", f.page);
 check("AdminCat", f.draft);
 check("Problem", f.problem);
