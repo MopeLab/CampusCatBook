@@ -1,3 +1,103 @@
+.detail-copy {
+  padding: 8rpx 12rpx 12rpx;
+  word-break: break-all;
+}
+.detail-copy .title {
+  margin-bottom: 6rpx;
+}
+.detail-copy .muted {
+  font-size: 28rpx;
+}
+.detail-copy .meta {
+  font-size: 28rpx;
+  margin: 12rpx 0;
+}
+.detail-copy .detail-life-status {
+  margin-top: 28rpx;
+  border-radius: 24rpx;
+  padding: 18rpx 22rpx;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-weight: 600;
+}
+.life-heading {
+  flex: 1;
+  color: var(--muted);
+  font-weight: 400;
+}
+.detail-adoptable {
+  margin-left: 8rpx;
+  padding: 4rpx 12rpx;
+  background: var(--surface);
+  color: var(--accent-strong);
+  border-radius: 16rpx;
+}
+.section {
+  font-size: 27rpx;
+  line-height: 1.6;
+}
+.detail-section-text {
+  font-size: 31rpx;
+  line-height: 1.65;
+}
+.fact {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 18rpx;
+  padding-top: 18rpx;
+}
+.fact .detail-section-text {
+  margin: 0;
+  font-size: 29rpx;
+}
+.album-track {
+  display: flex;
+  flex-direction: row;
+  gap: 6rpx;
+  margin: 12rpx 0 24rpx;
+}
+.album-tick {
+  flex: 1;
+  height: 6rpx;
+  border-radius: 4rpx;
+  background: var(--line);
+  transition:
+    background-color 200ms ease-out,
+    transform 200ms ease-out;
+}
+.album-current {
+  transform: scaleY(1.4);
+  background: var(--accent-strong);
+}
+.photo-position {
+  position: absolute;
+  bottom: 16rpx;
+  right: 16rpx;
+  padding: 4rpx 18rpx;
+  border-radius: 32rpx;
+  color: white;
+  background: rgba(20, 36, 32, 0.8);
+  font-size: 24rpx;
+  pointer-events: none;
+  z-index: 2;
+}
+.detail-enter .photo-position {
+  animation: detail-appear 150ms ease-out 260ms both;
+}
+.detail-relation {
+  transition: transform 160ms ease-out;
+}
+.detail-relation-pressed {
+  transform: scale(0.98);
+}
+.detail-actions .detail-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 8rpx;
+}
 .detail-life-status {
   display: flex;
   flex-direction: row;
@@ -23,14 +123,14 @@
   min-height: 48px;
   margin-top: 12rpx;
   padding: 4rpx 20rpx 4rpx 10rpx;
-  border: 1rpx solid var(--line, #e4d7c6);
+  border: 1rpx solid var(--line, #ced9d1);
   border-radius: 16rpx;
-  color: var(--ink, #302923);
-  background: var(--surface, #fffdf9);
+  color: var(--ink, #192e2b);
+  background: var(--surface, #fff);
 }
 
 .detail-relation-pressed {
-  background: var(--accent-soft, #f2e5d3);
+  background: var(--accent-soft, #dde5df);
 }
 
 .detail-relation-cover {
@@ -39,7 +139,7 @@
   height: 36px;
   border-radius: 12rpx;
   overflow: hidden;
-  background: var(--accent-soft, #f2e5d3);
+  background: var(--accent-soft, #dde5df);
 }
 
 .detail-relation-name {
@@ -53,7 +153,7 @@
 .detail-relation-label {
   flex: none;
   max-width: 48%;
-  color: var(--accent-strong, #795438);
+  color: var(--accent-strong, #236552);
   font-size: 24rpx;
   line-height: 1.4;
   text-align: right;
@@ -65,8 +165,8 @@
   width: 11rpx;
   height: 11rpx;
   margin-right: 4rpx;
-  border-right: 2rpx solid var(--accent-strong, #795438);
-  border-top: 2rpx solid var(--accent-strong, #795438);
+  border-right: 2rpx solid var(--accent-strong, #236552);
+  border-top: 2rpx solid var(--accent-strong, #236552);
   transform: rotate(45deg);
 }
 
@@ -83,7 +183,6 @@
 .detail-transition .detail-panel {
   position: relative;
   border-color: transparent;
-  box-shadow: none;
 }
 
 .detail-transition .page-scroll {
@@ -101,14 +200,12 @@
 }
 
 .detail-backdrop {
-  background: var(--paper, #faf6ef);
+  background: var(--paper, #f6f7f2);
 }
 
 .detail-card-surface {
-  border: 1rpx solid var(--line, #e4d7c6);
   border-radius: 30rpx;
-  background: var(--surface, #fffdf9);
-  box-shadow: 0 12rpx 34rpx rgba(120, 83, 48, 0.06);
+  background: var(--surface, #fff);
 }
 
 .detail-transition .detail-media {
@@ -162,8 +259,12 @@
 }
 
 @keyframes detail-appear {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes detail-cover-out {
@@ -197,6 +298,38 @@
 }
 
 @keyframes detail-copy-in {
-  from { opacity: 0; transform: translateY(-8px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .web-motion.detail-enter .detail-media-frame,
+  .web-motion.detail-enter .detail-gallery,
+  .web-motion.detail-enter .detail-copy,
+  .web-motion.detail-enter .detail-nav,
+  .web-motion.detail-enter .detail-card-surface,
+  .web-motion.detail-enter .detail-backdrop,
+  .web-motion.detail-enter .photo-position,
+  .web-motion.detail-exit .detail-media-frame,
+  .web-motion.detail-exit .detail-copy,
+  .web-motion.detail-exit .detail-card-surface,
+  .web-motion.detail-exit .detail-nav,
+  .web-motion.detail-exit .detail-backdrop,
+  .web-motion.detail-fade-exit {
+    animation-duration: 1ms;
+    animation-delay: 0ms;
+  }
+  .web-motion .album-tick,
+  .web-motion .detail-relation {
+    transition: none;
+  }
+  .web-motion .detail-relation-pressed {
+    transform: none;
+  }
 }

@@ -64,6 +64,7 @@ Component({
     leaving: Boolean,
   },
   data: {
+    webview: false,
     cat: null as Detail | null,
     aliases: "",
     relations: [] as Related[],
@@ -92,6 +93,7 @@ Component({
       const { preview, initialDetail, catId } = this.data;
       this.setData({
         ...navigationMetrics(),
+        webview: this.renderer === "webview",
         thumbnail: preview?.src || "",
       });
       if (validDetail(initialDetail) && initialDetail.id === catId) {

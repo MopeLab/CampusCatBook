@@ -1,4 +1,4 @@
-<view class="page-shell" style="{{style}}">
+<view class="page-shell {{webview ? 'web-motion' : ''}}" style="{{style}}">
   <view style="height:{{navTop + navHeight}}px" aria-hidden="true"/>
   <scroll-view id="archive-list" scroll-y type="list" class="page-scroll {{archiveLeaving ? 'archive-list-returning' : flightStyle ? 'archive-list-opening' : ''}}" scroll-top="{{scrollTop}}" bindscroll="scroll" bindscrolltolower="reachBottom">
   <view class="screen">
@@ -8,12 +8,12 @@
       <view class="category-pickers">
       <picker class="campus-picker" range="{{campuses}}" range-key="name" value="{{campus}}" bindchange="selectCampus" aria-label="切换校区，当前{{campuses[campus].name}}">
         <view class="campus-picker-inner">
-          <view class="category-picker-text">{{campuses[campus].name}}</view><view class="campus-chevron" aria-hidden="true"/>
+          <text class="category-picker-text" max-lines="1" overflow="ellipsis">{{campuses[campus].name}}</text><view class="campus-chevron" aria-hidden="true"/>
         </view>
       </picker>
       <picker class="campus-picker status-picker" range="{{statusGroups}}" range-key="label" value="{{statusIndex}}" bindchange="changeStatus" aria-label="切换状态，当前{{statusGroups[statusIndex].label}}">
         <view class="campus-picker-inner">
-          <view class="category-picker-text">{{statusGroups[statusIndex].label}}</view><view class="campus-chevron" aria-hidden="true"/>
+          <text class="category-picker-text" max-lines="1" overflow="ellipsis">{{statusGroups[statusIndex].label}}</text><view class="campus-chevron" aria-hidden="true"/>
         </view>
       </picker>
       </view>
@@ -24,11 +24,12 @@
         <view class="cat-search-handle"/>
       </view>
       <input class="search-input" placeholder="搜索名字或别名" placeholder-class="cat-search-placeholder" value="{{keyword}}" focus="{{searchFocus}}" confirm-type="search" bindfocus="onSearchFocus" bindblur="onSearchBlur" bindinput="input" aria-label="搜索猫咪名字或别名"/>
+      <view wx:if="{{keyword}}" class="erase" bindtap="clearKeyword" aria-role="button" aria-label="清空搜索"><view class="cross-a"/><view class="cross-b"/></view>
       <view class="cat-search-ring" aria-hidden="true"/>
     </view>
     <view class="category-filter-label">
       <view>花色</view>
-      <view class="clear-filters" wx:if="{{keyword || campus || coat || statusIndex}}" bindtap="clear" aria-role="button">清空筛选</view>
+      <view class="clear-filters" hover-class="is-pressed" wx:if="{{keyword || campus || coat || statusIndex}}" bindtap="clear" aria-role="button">清空筛选</view>
     </view>
     <view class="coat-options">
       <view wx:for="{{coats}}" wx:key="code" class="coat-option {{coat === item.code ? 'selected-coat' : ''}}" data-code="{{item.code}}" bindtap="selectCoat" hover-class="is-pressed" aria-role="button" aria-label="{{item.label}}{{coat === item.code ? '，已选中' : ''}}">
@@ -40,19 +41,19 @@
             <view class="swatch-mark mark-third"/>
           </block>
         </view>
-        <text>{{item.label}}</text>
+        <view class="coat-label">{{item.label}}</view>
       </view>
     </view>
     <button class="button-plain" size="mini" plain wx:if="{{configError}}" bindtap="config">重试学校配置</button>
   </view>
   <view wx:if="{{state === 'ready'}}" class="cards">
-    <view wx:for="{{items}}" wx:key="id" class="card" hover-class="is-pressed" data-id="{{item.id}}" bindtap="openCat">
+    <view wx:for="{{items}}" wx:key="id" class="card" hover-class="card-pressed" aria-role="button" aria-label="查看{{item.name}}的档案，{{item.campus}} {{item.coat}} {{item.lifeLabel}}" data-id="{{item.id}}" bindtap="openCat">
       <view id="cover-{{item.id}}" class="card-cover {{flightStyle && archive.id === item.id ? 'archive-flight-source' : ''}}">
         <image wx:if="{{item.src}}" src="{{item.src}}" data-index="{{index}}" data-src="{{item.src}}" mode="aspectFit" lazy-load="{{!lanCovers || !!item.coverUrl}}" binderror="coverError"/>
       </view>
       <view class="card-body">
-        <view class="card-name">{{item.name}}</view>
-        <view class="muted">{{item.campus || '校区待更新'}} · {{item.coat || '花色待更新'}}{{item.lifeLabel ? ' · ' + item.lifeLabel : ''}}</view>
+        <view class="card-heading"><view class="card-name">{{item.name}}</view><view wx:if="{{item.lifeLabel}}" class="card-status">{{item.lifeLabel}}</view></view>
+        <view class="muted">{{item.campus || '校区待更新'}} · {{item.coat || '花色待更新'}}</view>
       </view>
     </view>
   </view>

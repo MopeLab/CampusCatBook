@@ -3,7 +3,8 @@
   <view style="height:{{navTop + navHeight}}px" aria-hidden="true"/>
   <scroll-view scroll-y type="list" class="page-scroll">
     <view class="screen">
-      <view class="panel school-card">
+      <view class="about-band"><image class="about-cat" mode="aspectFit" src="/assets/home/calico.svg" aria-hidden="true"/></view>
+      <view class="panel school-card about-copy">
         <view class="about-card-heading brand">
           <image wx:if="{{logo}}" class="school-logo" src="{{logo}}" mode="aspectFill" aria-hidden="true"/>
           <view class="school-card-title brand-text" aria-role="heading">{{about.title}}</view>
@@ -15,7 +16,7 @@
   <view class="about-footer">
     <view>Version {{build.version}}</view>
     <view>Commit {{build.commit}} · {{build.branch}}</view>
-    <view aria-hidden="true">-</view>
+    <view class="footer-divider" aria-hidden="true"/>
     <view>Licensed under the MIT License</view>
     <view>Copyright © 2026 MopeLab</view>
   </view>

@@ -1,0 +1,37 @@
+.about-band {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent);
+  border-radius: 38rpx 38rpx 0 0;
+  height: 186rpx;
+  margin: 24rpx 32rpx 0;
+  position: relative;
+  z-index: 1;
+}
+.about-cat {
+  position: absolute;
+  bottom: -18rpx;
+  left: 208rpx;
+  width: 270rpx;
+  height: 150rpx;
+}
+.about-copy {
+  margin-top: 0;
+  padding: 44rpx 36rpx;
+  border-radius: 0 0 38rpx 38rpx;
+}
+.about-card-heading .school-card-title {
+  font-size: 44rpx;
+}
+.about-copy .school-card-body {
+  font-size: 30rpx;
+  line-height: 1.8;
+  margin-top: 26rpx;
+}
+.footer-divider {
+  height: 2rpx;
+  width: 44rpx;
+  margin: 20rpx auto;
+  background: var(--line);
+}

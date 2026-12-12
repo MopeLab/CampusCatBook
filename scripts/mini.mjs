@@ -48,6 +48,7 @@ for (const path of [
   "assets/coats/unknown.png",
   "assets/home/categories.png",
   "assets/home/random.png",
+  "assets/home/calico.svg",
   ...assetFolders.flatMap((folder) =>
     readdirSync(source + folder)
       .filter((name) => /\.(jpg|png)$/.test(name))

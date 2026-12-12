@@ -56,6 +56,7 @@ function describe(card: CatCard, coats: (CoatOption | typeof allCoats)[]) {
 }
 Page({
   data: {
+    webview: false,
     style: "",
     navTop: 24,
     navHeight: 44,
@@ -93,7 +94,7 @@ Page({
   ...archiveMethods,
   onLoad() {
     this.coverQueue = [];
-    this.setData(navigationMetrics());
+    this.setData({ ...navigationMetrics(), webview: this.renderer === "webview" });
   },
   onShow() {
     this.visible = true;
@@ -182,6 +183,10 @@ Page({
   input(e: WechatMiniprogram.Input) {
     this.setData({ keyword: e.detail.value });
     this.reset(true);
+  },
+  clearKeyword() {
+    this.setData({ keyword: "", searchFocus: true });
+    this.reset();
   },
   selectCampus(e: WechatMiniprogram.PickerChange) {
     const campus = Number(e.detail.value);

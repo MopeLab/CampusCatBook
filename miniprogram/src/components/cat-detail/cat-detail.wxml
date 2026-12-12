@@ -1,4 +1,4 @@
-<view class="page-shell {{flightStyle ? 'detail-transition' : ''}} {{leaving ? (flightStyle ? 'detail-exit' : 'detail-fade-exit') : flightStyle ? 'detail-enter' : ''}}" style="{{style}}"
+<view class="page-shell {{webview ? 'web-motion' : ''}} {{flightStyle ? 'detail-transition' : ''}} {{leaving ? (flightStyle ? 'detail-exit' : 'detail-fade-exit') : flightStyle ? 'detail-enter' : ''}}" style="{{style}}"
   bindtouchstart="edgeTouchStart" bindtouchmove="edgeTouchMove" bindtouchend="edgeTouchEnd" bindtouchcancel="cancelEdgeTouch">
   <view wx:if="{{flightStyle}}" class="detail-backdrop" aria-hidden="true"/>
   <view class="detail-nav" style="padding-top:{{navTop}}px">
@@ -15,7 +15,7 @@
         <view class="detail-media">
           <view class="detail-media-frame" style="{{flightStyle}}" bindanimationend="coverMotionEnd">
             <image wx:if="{{thumbnail && slide === 0}}" class="detail-thumb" src="{{thumbnail}}" mode="aspectFit"/>
-            <swiper wx:if="{{photos.length}}" class="detail-gallery" current="{{slide}}" indicator-dots="{{photos.length > 1}}" bindchange="changePhoto">
+            <swiper wx:if="{{photos.length}}" class="detail-gallery" current="{{slide}}" bindchange="changePhoto">
               <swiper-item wx:for="{{photos}}" wx:key="id">
                 <image wx:if="{{item.requested && !item.failed}}" class="detail-photo {{item.loaded ? 'detail-photo-visible' : ''}}" data-i="{{index}}" data-src="{{item.src}}" src="{{item.src}}" mode="aspectFit" bindtap="zoom" bindload="loaded" binderror="failed"/>
                 <button wx:if="{{item.failed}}" class="detail-photo-retry detail-button" size="mini" data-i="{{index}}" bindtap="retryImage">重试照片</button>
@@ -23,15 +23,20 @@
             </swiper>
             <image wx:elif="{{cover && !thumbnail}}" class="detail-thumb" src="{{cover}}" mode="aspectFit" aria-label="默认封面"/>
           </view>
+          <view wx:if="{{photos.length > 1 && !photos[slide].failed && !leaving}}" class="photo-position" aria-label="第{{slide + 1}}张，共{{photos.length}}张">{{slide + 1}} / {{photos.length}}</view>
         </view>
         <view class="detail-copy">
+          <view wx:if="{{photos.length > 1}}" class="album-track" aria-hidden="true">
+            <view wx:for="{{photos}}" wx:key="id" class="album-tick {{index === slide ? 'album-current' : ''}}"/>
+          </view>
           <view wx:if="{{cat || preview}}" class="title">{{cat ? cat.name : preview.name}}</view>
           <view wx:if="{{aliases}}" class="muted">又名 {{aliases}}</view>
           <view wx:if="{{campus || coat}}" class="meta">{{campus}}{{campus && coat ? ' · ' : ''}}{{coat}}</view>
           <view wx:if="{{lifeStatusLabel}}" class="meta detail-life-status">
-            <view>当前状态</view>
+            <view class="life-heading">当前状态</view>
             <image class="life-status-icon" src="{{lifeStatusIcon}}" mode="aspectFit" aria-hidden="true"/>
             <view>{{lifeStatusLabel}}</view>
+            <view wx:if="{{cat.adoptable}}" class="detail-adoptable">待领养</view>
           </view>
           <button class="button-plain detail-button" size="mini" plain wx:if="{{configError}}" bindtap="config">重试学校配置</button>
           <view wx:if="{{state === 'error'}}" class="detail-status" aria-role="status">
@@ -40,14 +45,13 @@
           <view wx:elif="{{state === 'loading'}}" class="detail-status" aria-role="status">正在读取档案…</view>
           <view wx:if="{{cat}}">
             <button class="button-plain detail-button" size="mini" plain wx:if="{{!configError && (!campus || !coat)}}" bindtap="config">刷新校区与花色</button>
-            <view wx:if="{{genderLabel}}" class="section detail-gender">性别<text class="detail-section-text">{{genderLabel}}</text></view>
-            <view wx:if="{{cat.adoptable}}" class="section detail-adoptable">待领养</view>
-            <view wx:if="{{cat.statusDate && statusDateLabel}}" class="section detail-status-date">{{statusDateLabel}}<text class="detail-section-text">{{cat.statusDate}}</text></view>
+            <view wx:if="{{genderLabel}}" class="section fact detail-gender"><view>性别</view><text class="detail-section-text">{{genderLabel}}</text></view>
+            <view wx:if="{{cat.statusDate && statusDateLabel}}" class="section fact detail-status-date"><view>{{statusDateLabel}}</view><text class="detail-section-text">{{cat.statusDate}}</text></view>
             <view wx:if="{{cat.statusNote && statusNoteLabel}}" class="section detail-status-note">{{statusNoteLabel}}<text class="detail-section-text">{{cat.statusNote}}</text></view>
             <view wx:if="{{cat.marks}}" class="section">辨认特征<text class="detail-section-text">{{cat.marks}}</text></view>
             <view wx:if="{{cat.location}}" class="section detail-location">出没地点<text class="detail-section-text">{{cat.location}}</text></view>
-            <view class="section detail-neuter-status">绝育情况<text class="detail-section-text">{{neuterStatusLabel}}</text></view>
-            <view wx:if="{{cat.neuterStatus === 'neutered' && cat.neuterDate}}" class="section detail-neuter-date">绝育时间<text class="detail-section-text">{{cat.neuterDate}}</text></view>
+            <view class="section fact detail-neuter-status"><view>绝育情况</view><text class="detail-section-text">{{neuterStatusLabel}}</text></view>
+            <view wx:if="{{cat.neuterStatus === 'neutered' && cat.neuterDate}}" class="section fact detail-neuter-date"><view>绝育时间</view><text class="detail-section-text">{{cat.neuterDate}}</text></view>
             <view wx:if="{{cat.temperament}}" class="section detail-temperament">性格<text class="detail-section-text">{{cat.temperament}}</text></view>
             <view wx:if="{{cat.bio}}" class="section">简介<text class="detail-section-text">{{cat.bio}}</text></view>
             <view wx:if="{{cat.notes}}" class="section detail-notes">备注<text class="detail-section-text">{{cat.notes}}</text></view>
@@ -59,7 +63,7 @@
                 aria-role="button" aria-label="{{item.label + ' ' + item.name}}">
                 <image class="detail-relation-cover" src="{{item.src}}" mode="aspectFit" lazy-load
                   data-i="{{index}}" data-src="{{item.src}}" binderror="relatedCoverError" aria-hidden="true"/>
-                <text class="detail-relation-name">{{item.name}}</text>
+                <text class="detail-relation-name" max-lines="1" overflow="ellipsis">{{item.name}}</text>
                 <text class="detail-relation-label">{{item.label}}</text>
                 <view class="detail-relation-chevron" aria-hidden="true"/>
               </view>

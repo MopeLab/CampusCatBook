@@ -33,6 +33,7 @@ type Featured = CatCard & ReturnType<typeof cardLabels> & { src: string };
 
 Page({
   data: {
+    webview: false,
     ...appearance(),
     ...archiveData,
     navTop: 24,
@@ -53,7 +54,7 @@ Page({
   randomRequest: undefined as ReturnType<typeof request<Detail>> | undefined,
   ...archiveMethods,
   onLoad() {
-    this.setData(navigationMetrics());
+    this.setData({ ...navigationMetrics(), webview: this.renderer === "webview" });
   },
   onShow() {
     this.applyConfig();

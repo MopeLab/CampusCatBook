@@ -1,34 +1,76 @@
-const legacyAccent = "#236552";
-export const cream = {
-  accent: "#D5A675",
-  accentStrong: "#795438",
-  accentSoft: "#F2E5D3",
-  canvas: "#EDE3D5",
-  paper: "#FAF6EF",
-  surface: "#FFFDF9",
-  ink: "#302923",
-  muted: "#705E4F",
-  line: "#E4D7C6",
-};
+export const presets = [
+  { name: "香樟", theme: "default", color: "#236552" },
+  { name: "金桂", theme: "warm", color: "#D5A675" },
+  { name: "蓝楹", theme: "default", color: "#5057AA" },
+  { name: "山茶", theme: "warm", color: "#AE3F57" },
+  { name: "湖畔", theme: "default", color: "#126D89" },
+  { name: "柚子", theme: "warm", color: "#FFB940" },
+] as const;
 
-export function palette(primary = cream.accent, theme = "default") {
-  const configured = /^#[0-9a-f]{6}$/i.test(primary) ? primary : cream.accent;
-  const accent =
-    theme === "default" && configured.toLowerCase() === legacyAccent
-      ? cream.accent
-      : configured;
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const n = parseInt(accent.slice(i, i + 2), 16) / 255;
+export const ink = "#192E2B";
+export const muted = "#4C5F58";
+const surface = "#FFFFFF";
+
+function channels(hex: string) {
+  return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+}
+
+function mix(base: string, tint: string, amount: number) {
+  const rgb = channels(tint);
+  return (
+    "#" +
+    channels(base)
+      .map((n, i) =>
+        Math.round(n + (rgb[i] - n) * amount)
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("")
+      .toUpperCase()
+  );
+}
+
+function luminance(hex: string) {
+  const [r, g, b] = channels(hex).map((value) => {
+    const n = value / 255;
     return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
   });
-  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+export function contrast(a: string, b: string) {
+  const x = luminance(a) + 0.05,
+    y = luminance(b) + 0.05;
+  return Math.max(x, y) / Math.min(x, y);
+}
+
+export function palette(primary: string = presets[0].color, theme = "default") {
+  const accent = /^#[0-9a-f]{6}$/i.test(primary)
+    ? primary.toUpperCase()
+    : presets[0].color;
+  const paper = theme === "warm" ? "#FFF6EA" : "#F6F7F2";
+  const accentSoft = mix(paper, accent, 0.12);
+  // Small labels must also work on the tinted controls.
+  let accentStrong = accent;
+  for (let step = 1; contrast(accentStrong, accentSoft) < 4.5; step++)
+    accentStrong = mix(accent, ink, step / 10);
   const onAccent =
-    luminance > 0.179 ? ("#000000" as const) : ("#ffffff" as const);
+    contrast(accent, surface) >= 4.5
+      ? surface
+      : contrast(accent, ink) >= 4.5
+        ? ink
+        : "#000000";
   return {
-    ...cream,
     accent,
+    accentStrong,
+    accentSoft,
     onAccent,
-    paper: theme === "warm" ? "#F6ECDE" : cream.paper,
+    paper,
+    surface,
+    ink,
+    muted,
+    canvas: mix(paper, accent, 0.07),
+    line: mix(paper, accentStrong, 0.21),
   };
 }
 

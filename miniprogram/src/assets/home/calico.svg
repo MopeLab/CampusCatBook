@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="200" viewBox="0 0 180 100">
+  <defs>
+    <clipPath id="face"><path d="M30 87Q20 69 31 47L33 10Q34 3 41 7L69 23Q88 18 108 23L137 5Q143 2 144 10L148 49Q159 70 147 88Z"/></clipPath>
+  </defs>
+  <g clip-path="url(#face)">
+    <path fill="#FFF7E6" d="M20 0h140v90H20z"/>
+    <path fill="#F5A544" d="M21 0h65Q84 39 63 50Q44 61 20 55Z"/>
+    <path fill="#29383A" d="M96 0h62v69Q146 67 126 47T96 0"/>
+    <path fill="#FFBA9E" d="M39 16l17 12-18 10zM138 15l-17 13 19 10z"/>
+    <path fill="#D67632" d="M65 18l9 3q-1 15-5 15t-4-18M51 30l7-5q4 15 1 15t-8-10"/>
+  </g>
+  <g fill="#233330">
+    <ellipse cx="61" cy="57" rx="4.3" ry="6"/>
+    <ellipse cx="116" cy="57" rx="4.3" ry="6"/>
+    <path d="M84 61q4-2 9 0l-4 5h-1z"/>
+  </g>
+  <g fill="none" stroke="#233330" stroke-width="2" stroke-linecap="round">
+    <path d="M88 65q-5 8-11 2m11-2q5 8 11 2"/>
+    <path d="M43 64l-26-6m26 12-28 2m120-8 28-6m-28 12 29 3"/>
+  </g>
+  <path fill="#FFBA9E" d="M45 63a6 3 0 1 0 12 0 6 3 0 1 0-12 0M120 63a6 3 0 1 0 12 0 6 3 0 1 0-12 0"/>
+  <g fill="#FFF7E6" stroke="#29383A" stroke-linecap="round" stroke-width="2">
+    <path d="M35 82q0-10 14-10t15 11q1 13-15 13T35 82M112 83q0-11 15-11t15 11q1 13-15 13t-15-13"/>
+    <path d="M45 95v-6m9 6v-6m68 6v-6m9 6v-6"/>
+  </g>
+</svg>

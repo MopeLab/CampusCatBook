@@ -4,6 +4,25 @@ import { createRequire } from "node:module";
 import { setImmediate as tick } from "node:timers/promises";
 import f from "../docs/examples.json" with { type: "json" };
 
+const { contrast, palette, presets } =
+  await import("../miniprogram/dist/theme.js");
+for (const { color, theme } of [
+  ...presets,
+  ...["#ffffff", "#000000", "#777777", "#00FF00", "#FF00FF"].map((color) => ({
+    color,
+    theme: "warm",
+  })),
+]) {
+  const p = palette(color, theme);
+  assert.equal(p.accent, color.toUpperCase());
+  assert.ok(contrast(p.accent, p.onAccent) >= 4.5);
+  for (const bg of [p.paper, p.surface, p.accentSoft]) {
+    for (const fg of [p.muted, p.ink, p.accentStrong])
+      assert.ok(contrast(bg, fg) >= 4.5, [color, bg, fg].join(" "));
+  }
+}
+assert.deepEqual(palette("invalid"), palette());
+
 const project = JSON.parse(
   readFileSync(
     new URL("../miniprogram/dist/project.config.json", import.meta.url),
@@ -366,6 +385,16 @@ ok(filtered, {
 });
 await tick();
 assert.equal(page.data.state, "filtered");
+page.setData({ keyword: "团" });
+page.clearKeyword();
+const clearedSearch = requests.shift();
+assert.equal(page.data.keyword, "");
+assert.equal(
+  new URL(clearedSearch.url).searchParams.get("coatColor"),
+  "orange",
+);
+ok(clearedSearch, { ...f.page, items: [] });
+await tick();
 assert.deepEqual(coatCodes(), ["", "orange", "unknown"]);
 page.retry();
 ok(requests.shift(), {
@@ -572,7 +601,7 @@ const extraUnderlines = page.data.notice.underlines;
 assert.equal(extraUnderlines.length, noticeLines.length);
 assert.equal(
   extraUnderlines[1].children[0].children[0].attrs.style,
-  "font-weight:700;font-style:italic;text-decoration:underline solid #705E4F",
+  "font-weight:700;font-style:italic;text-decoration:underline solid #4C5F58",
 );
 assert.equal(page.data.featured.campus, f.config.campuses[0].name);
 assert.match(page.data.featured.src, /\/card$/);
