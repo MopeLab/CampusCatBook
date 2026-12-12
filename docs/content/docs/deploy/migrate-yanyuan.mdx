@@ -58,7 +58,7 @@ dc exec -T api dotnet Api.dll import-serverless - < export.json > import-preview
 dc exec -T api dotnet Api.dll import-serverless - --apply < export.json > import-result.json
 ```
 
-1. 登录校猫志后台，在「猫咪档案」中筛选「草稿」。抽查档案的名字、别名、状态和校区，把待补的校区填上。
+1. 登录校猫志后台，在「猫咪档案」中筛选「未发布」。抽查名字、别名、状态和校区，把待补的校区填上。核对性别、待领养、绝育时间和备注。旧资料中只有年月的绝育时间会保留在自定义字段里。
 2. 打开几份有关联的档案，检查能否点进对方。脚本按主名优先、唯一别名其次匹配关系，匹配成功的每对猫建立一条双向可见的「关联猫咪」。旧名单和关系说明随档案保存，可以据此核对待处理的引用并填写具体称呼。
 3. 保存 `export.json` 和 `import-result.json`。报告中的 `sourceId` 是旧 ObjectId，`catId` 是由它固定推导出的校猫志 UUID。重复导入同一份数据会沿用这个 ID 并跳过已有档案。后续补照片时，可以用报告找到对应的档案。
 4. 核对准备公开的内容，添加获授权的照片，再按需要发布。旧账号在新后台重新创建。 [后台编辑和发布](/docs/maintain/editing/)
