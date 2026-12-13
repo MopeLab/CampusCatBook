@@ -47,9 +47,10 @@
     <button class="button-plain" size="mini" plain wx:if="{{configError}}" bindtap="config">重试学校配置</button>
   </view>
   <view wx:if="{{state === 'ready'}}" class="cards">
-    <view wx:for="{{items}}" wx:key="id" class="card" hover-class="card-pressed" aria-role="button" aria-label="查看{{item.name}}的档案，{{item.campus}} {{item.coat}} {{item.lifeLabel}}" data-id="{{item.id}}" bindtap="openCat">
+    <view wx:for="{{items}}" wx:key="id" class="card" hover-class="card-pressed" aria-role="button" aria-label="查看{{item.name}}的档案，{{item.campus}} {{item.coat}} {{item.lifeLabel}}{{item.showAdoptable ? '，待领养' : ''}}" data-id="{{item.id}}" bindtap="openCat">
       <view id="cover-{{item.id}}" class="card-cover {{flightStyle && archive.id === item.id ? 'archive-flight-source' : ''}}">
         <image wx:if="{{item.src}}" src="{{item.src}}" data-index="{{index}}" data-src="{{item.src}}" mode="aspectFit" lazy-load="{{!lanCovers || !!item.coverUrl}}" binderror="coverError"/>
+        <text wx:if="{{item.showAdoptable}}" class="cover-adoptable" aria-hidden="true">待领养</text>
       </view>
       <view class="card-body">
         <view class="card-heading"><view class="card-name">{{item.name}}</view><view wx:if="{{item.lifeLabel}}" class="card-status">{{item.lifeLabel}}</view></view>

@@ -158,10 +158,10 @@
     },
     "/cats/today": {
       "get": {
-        "summary": "返回北京时间当天选中的全校公开猫咪卡片",
+        "summary": "返回北京时间当天选中的健康猫咪卡片",
         "responses": {
           "200": {
-            "description": "当天日期与当前公开卡片。空图鉴的 cat 为 null。响应禁止 HTTP 缓存。",
+            "description": "当天日期与选中猫咪的当前公开卡片。仅从健康的公开档案中抽取。选中的猫咪变为其他状态或下架时重新选择。没有符合条件的档案时 cat 为 null。响应禁止 HTTP 缓存。",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/TodayCat" }
@@ -888,7 +888,7 @@
     },
     "/admin/media": {
       "post": {
-        "description": "后台上传单帧 JPEG、PNG 或 WebP。上传标识须先裁切为正方形。写入须提供后台会话及 X-CSRF。 单张最多 10 MiB、2400 万像素。",
+        "description": "每次请求上传一张单帧 JPEG、PNG 或 WebP。后台多选猫照时按选择顺序逐张请求。上传标识须先裁切为正方形。写入须提供后台会话及 X-CSRF。每张最多 10 MiB、2400 万像素。",
         "requestBody": {
           "required": true,
           "content": {
@@ -1511,7 +1511,11 @@
             "format": "uri",
             "description": "OSS 模式下的短时签名封面链接。"
           },
-          "lifeStatus": { "$ref": "#/components/schemas/CatLifeStatus" }
+          "lifeStatus": { "$ref": "#/components/schemas/CatLifeStatus" },
+          "adoptable": {
+            "type": "boolean",
+            "description": "勾选待领养时返回 true，其余情况省略。送养和离世的档案不可标记为待领养。"
+          }
         }
       },
       "TodayCat": {
@@ -1525,6 +1529,7 @@
             "description": "北京时间日期，格式为 YYYY-MM-DD。"
           },
           "cat": {
+            "description": "健康状态的公开猫咪卡片。没有符合条件的档案时为 null。",
             "oneOf": [
               { "$ref": "#/components/schemas/CatCard" },
               { "type": "null" }
@@ -1800,7 +1805,7 @@
           "gender": { "$ref": "#/components/schemas/CatGender" },
           "adoptable": {
             "type": "boolean",
-            "description": "勾选待领养时返回 true，未勾选时省略。"
+            "description": "勾选待领养时返回 true，其余情况省略。送养和离世的档案不可标记为待领养。"
           },
           "neuterDate": {
             "type": "string",
@@ -1843,6 +1848,13 @@
       "Draft": {
         "type": "object",
         "additionalProperties": false,
+        "not": {
+          "required": ["lifeStatus", "adoptable"],
+          "properties": {
+            "lifeStatus": { "enum": ["adopted", "deceased"] },
+            "adoptable": { "const": true }
+          }
+        },
         "required": [
           "name",
           "campusId",
@@ -1913,7 +1925,7 @@
           "adoptable": {
             "type": "boolean",
             "default": false,
-            "description": "是否待领养。省略时按 false 保存。"
+            "description": "是否待领养。省略时按 false 保存。lifeStatus 为 adopted 或 deceased 时只允许 false，冲突返回 400，并提供 errors.adoptable。"
           },
           "neuterDate": {
             "type": ["string", "null"],

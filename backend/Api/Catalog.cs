@@ -57,6 +57,8 @@ public record AdminCat(Guid Id, long Version, string Status, Detail? Published, 
 public record SaveInput(long ExpectedVersion, Draft Draft);
 public record CatCard(Guid Id, string Name, Guid CampusId, string CoatColor, Guid? CoverId, string LifeStatus)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Adoptable { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? CoverUrl { get; init; }
 }
@@ -225,6 +227,8 @@ public static partial class Catalog
         if (!TextOk(d.Notes?.Trim() ?? "", 500)) return Bad("notes", "备注需为 500 字以内的纯文本");
         if (!TextOk(d.Temperament ?? "", 200)) return Bad("temperament", "性格需为 200 字以内的纯文本");
         if (!CatLifeStatus.IsValid(d.LifeStatus)) return Bad("lifeStatus", "猫咪状态无效");
+        if (d.Adoptable && !CatLifeStatus.AllowsAdoption(d.LifeStatus))
+            return Bad("adoptable", "送养或离世的猫咪不可标记为待领养");
         if (!TextOk(d.StatusNote ?? "", 200)) return Bad("statusNote", "状态补充说明需为 200 字以内的纯文本");
         if (d.CustomFields == null || d.CustomFields.Length > 12 ||
             d.CustomFields.Any(f => f == null || !TextOk(f.Label, 40) || Search(f.Label) == "" || !TextOk(f.Value, 500)) ||

@@ -51,7 +51,7 @@ public static partial class Catalog
                 x.time,
                 card = new CatCard(x.Id, x.r.Name, x.r.CampusId!.Value,
                 x.r.CoatColor!, x.r.Photos.Where(p => p.Position == 0).Select(p => (Guid?)p.AssetId).FirstOrDefault(),
-                x.r.LifeStatus)
+                x.r.LifeStatus) { Adoptable = x.r.Adoptable }
             }).ToListAsync(ct);
         var next = rows.Count <= size ? null : protector.Protect(JsonSerializer.Serialize(new Anchor(rows[size - 1].time, rows[size - 1].card.Id)));
         var coats = withCoats

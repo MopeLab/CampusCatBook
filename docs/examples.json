@@ -86,7 +86,8 @@
         "campusId": "00000000-0000-4000-8000-000000000001",
         "coatColor": "orange",
         "coverId": "00000000-0000-4000-8000-000000000021",
-        "lifeStatus": "healthy"
+        "lifeStatus": "healthy",
+        "adoptable": true
       },
       {
         "id": "00000000-0000-4000-8000-000000000011",

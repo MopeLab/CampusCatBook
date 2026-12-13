@@ -43,7 +43,7 @@ export function validToday(value: TodayCat | undefined): value is TodayCat {
       validId(cat.campusId) &&
       typeof cat.name === "string" &&
       typeof cat.coatColor === "string" &&
-      typeof cat.lifeStatus === "string" &&
+      cat.lifeStatus === "healthy" &&
       (cat.coverId === null || validId(cat.coverId)),
     )
   );
@@ -75,6 +75,8 @@ export function cardLabels(card: CatCard) {
     campus: config?.campuses.find((c) => c.id === card.campusId)?.name || "",
     coat:
       config?.coatColors.find((c) => c.code === card.coatColor)?.label || "",
+    showAdoptable:
+      card.adoptable === true && card.lifeStatus !== "adopted" && card.lifeStatus !== "deceased",
   };
 }
 export function cardImage(card: CatCard) {

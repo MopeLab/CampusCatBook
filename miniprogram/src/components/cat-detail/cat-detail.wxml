@@ -36,7 +36,7 @@
             <view class="life-heading">当前状态</view>
             <image class="life-status-icon" src="{{lifeStatusIcon}}" mode="aspectFit" aria-hidden="true"/>
             <view>{{lifeStatusLabel}}</view>
-            <view wx:if="{{cat.adoptable}}" class="detail-adoptable">待领养</view>
+            <view wx:if="{{showAdoptable}}" class="detail-adoptable">待领养</view>
           </view>
           <button class="button-plain detail-button" size="mini" plain wx:if="{{configError}}" bindtap="config">重试学校配置</button>
           <view wx:if="{{state === 'error'}}" class="detail-status" aria-role="status">

@@ -26,15 +26,16 @@ public static partial class Catalog
 
         static IQueryable<CatCard> Cards(IQueryable<Revision> revisions) =>
             revisions.Select(r => new CatCard(r.CatId, r.Name, r.CampusId!.Value, r.CoatColor!,
-                r.Photos.Where(p => p.Position == 0).Select(p => (Guid?)p.AssetId).FirstOrDefault(), r.LifeStatus));
+                r.Photos.Where(p => p.Position == 0).Select(p => (Guid?)p.AssetId).FirstOrDefault(), r.LifeStatus)
+                { Adoptable = r.Adoptable });
 
         public async Task<TodayCat> Read(Store db, CancellationToken ct)
         {
-            var published = db.Revisions.Where(r => r.Live);
+            var eligible = db.Revisions.Where(r => r.Live && r.LifeStatus == CatLifeStatus.Healthy);
             var date = BeijingDate();
             var previous = Volatile.Read(ref current);
 
-            // Re-read the live revision so publication and withdrawal take effect on the next request.
+            // Re-read the live revision so status changes and withdrawals take effect on the next request.
             if (await Find(previous, date) is { } card) return new(date, card);
 
             await gate.WaitAsync(ct);
@@ -45,14 +46,14 @@ public static partial class Catalog
                     await Find(current, selectionDate) is { } selected)
                     return new(selectionDate, selected);
 
-                var replacement = await Cards(published.OrderBy(_ => EF.Functions.Random())).FirstOrDefaultAsync(ct);
+                var replacement = await Cards(eligible.OrderBy(_ => EF.Functions.Random())).FirstOrDefaultAsync(ct);
                 Volatile.Write(ref current, replacement == null ? null : new Pick(selectionDate, replacement.Id));
                 return new(selectionDate, replacement);
             }
             finally { gate.Release(); }
 
             Task<CatCard?> Find(Pick? pick, DateOnly today) => pick?.Date == today
-                ? Cards(published.Where(r => r.CatId == pick.Id)).SingleOrDefaultAsync(ct)
+                ? Cards(eligible.Where(r => r.CatId == pick.Id)).SingleOrDefaultAsync(ct)
                 : Task.FromResult<CatCard?>(null);
         }
 

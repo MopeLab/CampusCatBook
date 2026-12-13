@@ -87,6 +87,8 @@ public partial class Flow
         var cat = await NewCat();
         var path = "/api/v1/cats/" + cat.Id;
         Task<JsonElement> PublicDetail() => guest.GetFromJsonAsync<JsonElement>(path);
+        async Task<JsonElement> PublicCard() =>
+            (await guest.GetFromJsonAsync<JsonElement>("/api/v1/cats")).GetProperty("items")[0];
         var empty = cat.Draft! with { Name = "米粒", CampusId = campus.Id, CoatColor = "unknown" };
         cat = await Result(Save(cat, empty));
         cat = await Result(Change(cat));
@@ -101,15 +103,24 @@ public partial class Flow
         };
         Assert.Equal(HttpStatusCode.BadRequest, (await Save(cat, filled with { Gender = "invalid" })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Save(cat, filled with { Notes = "<b>备注</b>" })).StatusCode);
+        foreach (var status in new[] { CatLifeStatus.Adopted, CatLifeStatus.Deceased })
+        {
+            using var conflict = await Save(cat, filled with { LifeStatus = status });
+            Assert.Equal(HttpStatusCode.BadRequest, conflict.StatusCode);
+            var problem = await conflict.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal(1, problem.GetProperty("errors").GetProperty("adoptable").GetArrayLength());
+        }
         cat = await Result(Save(cat, filled));
         var before = await PublicDetail();
         foreach (var field in new[] { "gender", "adoptable", "neuterDate", "notes" })
             Assert.False(before.TryGetProperty(field, out _));
+        Assert.False((await PublicCard()).TryGetProperty("adoptable", out _));
 
         cat = await Result(Change(cat));
         var published = await PublicDetail();
         Assert.Equal("female", published.GetProperty("gender").GetString());
         Assert.True(published.GetProperty("adoptable").GetBoolean());
+        Assert.True((await PublicCard()).GetProperty("adoptable").GetBoolean());
         Assert.Equal("2026-11-18", published.GetProperty("neuterDate").GetString());
         Assert.Equal("慢热\n熟悉后很亲人", published.GetProperty("notes").GetString());
 
@@ -121,7 +132,8 @@ public partial class Flow
 
         cat = await Result(Save(cat, filled with
         {
-            Gender = CatGender.Unknown, Adoptable = false, NeuterStatus = CatNeuterStatus.Unneutered, Notes = " "
+            Gender = CatGender.Unknown, LifeStatus = CatLifeStatus.Adopted, Adoptable = false,
+            NeuterStatus = CatNeuterStatus.Unneutered, Notes = " "
         }));
         Assert.Null(cat.Draft!.NeuterDate);
         cat = await Result(Change(cat));
@@ -129,6 +141,7 @@ public partial class Flow
         Assert.Equal("unknown", published.GetProperty("gender").GetString());
         foreach (var field in new[] { "adoptable", "neuterDate", "notes" })
             Assert.False(published.TryGetProperty(field, out _));
+        Assert.False((await PublicCard()).TryGetProperty("adoptable", out _));
     }
 
     [Fact]

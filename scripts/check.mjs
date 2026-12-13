@@ -88,6 +88,12 @@ for (const [q, n] of [
 const withoutCover = { ...f.page.items[0], coverId: null };
 check("CatCard", withoutCover);
 check(
+  "Draft",
+  { ...f.draft.draft, lifeStatus: "deceased", adoptable: true },
+  false,
+);
+check("Draft", { ...f.draft.draft, lifeStatus: "adopted", adoptable: false });
+check(
   "CatCard",
   { ...withoutCover, coverUrl: "https://example.test/cover.jpg" },
   false,

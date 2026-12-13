@@ -118,6 +118,12 @@ const incompleteRelations = computed(() =>
 const lifeStatus = computed(
   () => lifeStatuses[form.value?.lifeStatus ?? "healthy"],
 );
+const allowsAdoption = (status: S["CatLifeStatus"]) =>
+  status !== "adopted" && status !== "deceased";
+const canMarkAdoptable = computed(() =>
+  allowsAdoption(form.value?.lifeStatus ?? "healthy"),
+);
+const maxPhotos = 12;
 const campus = computed(
   () => config.value?.campuses.find((c) => c.id === form.value?.campusId)?.name,
 );
@@ -179,7 +185,8 @@ function show(c: Cat) {
     bio: d.bio,
     location: d.location ?? "",
     gender: d.gender ?? null,
-    adoptable: d.adoptable ?? false,
+    adoptable:
+      d.adoptable === true && allowsAdoption(d.lifeStatus ?? "healthy"),
     neuterStatus: d.neuterStatus ?? "unknown",
     neuterDate: d.neuterDate ?? "",
     notes: d.notes ?? "",
@@ -243,6 +250,7 @@ function clearStatusDetails() {
   if (!form.value) return;
   form.value.statusDate = "";
   form.value.statusNote = "";
+  if (!canMarkAdoptable.value) form.value.adoptable = false;
 }
 async function list(start = 0) {
   const params = new URLSearchParams({ offset: String(start) });
@@ -283,17 +291,42 @@ onMounted(() => {
 onUnmounted(() => window.removeEventListener("beforeunload", guard));
 
 function upload(event: Event) {
-  const el = event.target as HTMLInputElement,
-    file = el.files?.[0];
+  const el = event.target as HTMLInputElement;
+  const files = Array.from(el.files ?? []);
   el.value = "";
-  if (!file) return;
+  const fields = form.value;
+  if (!fields || files.length === 0) return;
   run(async () => {
-    if (file.size > 10485760)
-      throw new ApiError(413, "请选择不超过 10 MiB 的照片");
-    const body = new FormData();
-    body.append("file", file);
-    const { id } = await request<{ id: string }>("/admin/media", "POST", body);
-    form.value!.photoIds.push(id);
+    const remaining = maxPhotos - fields.photoIds.length;
+    if (files.length > remaining) {
+      error.value = `相册最多 ${maxPhotos} 张，还可添加 ${remaining} 张。请重新选择。`;
+      return;
+    }
+    const failures: string[] = [];
+    for (const file of files) {
+      if (file.size > 10 * 1024 * 1024) {
+        failures.push(`${file.name}（超过 10 MiB）`);
+        continue;
+      }
+      const body = new FormData();
+      body.append("file", file);
+      try {
+        const { id } = await request<{ id: string }>(
+          "/admin/media",
+          "POST",
+          body,
+        );
+        fields.photoIds.push(id);
+      } catch (e) {
+        failures.push(
+          `${file.name}（${e instanceof ApiError ? e.message : "网络连接失败"}）`,
+        );
+      }
+    }
+    const uploaded = files.length - failures.length;
+    if (uploaded) message.value = `已上传 ${uploaded} 张照片`;
+    if (failures.length)
+      error.value = `${failures.length} 张照片上传失败，可重新选择失败的照片。${failures.join("、")}`;
   });
 }
 function change(action: "draft" | "publish" | "unpublish") {
@@ -311,6 +344,7 @@ function change(action: "draft" | "publish" | "unpublish") {
       action === "draft"
         ? {
             ...fields,
+            adoptable: canMarkAdoptable.value && fields.adoptable === true,
             statusDate: fields.statusDate || null,
             neuterDate:
               fields.neuterStatus === "neutered"
@@ -517,7 +551,11 @@ function change(action: "draft" | "publish" | "unpublish") {
             /></label>
           </div>
           <label class="row adoptable-field">
-            <input v-model="form.adoptable" type="checkbox" />待领养
+            <input
+              v-model="form.adoptable"
+              type="checkbox"
+              :disabled="!canMarkAdoptable"
+            />待领养
           </label>
           <h3>相册</h3>
           <div class="photos">
@@ -558,14 +596,16 @@ function change(action: "draft" | "publish" | "unpublish") {
               </div>
             </div>
           </div>
-          <label v-if="form.photoIds.length < 12"
+          <label v-if="form.photoIds.length < maxPhotos"
             >上传照片<input
               type="file"
               accept="image/jpeg,image/png,image/webp"
+              multiple
               @change="upload"
             /><small
-              >首张照片默认为封面，每张最多 10
-              MiB。未上传时使用默认封面。</small
+              >可多选，还可添加
+              {{ maxPhotos - form.photoIds.length }} 张，每张最多 10
+              MiB。首张默认为封面，未上传时使用默认封面。</small
             ></label
           >
           <h3>辨认与日常</h3>
@@ -819,7 +859,7 @@ function change(action: "draft" | "publish" | "unpublish") {
             <p>{{ campus }} · {{ coat?.label }}</p>
             <p v-if="form.gender">性别　{{ genders[form.gender] }}</p>
             <p>当前状态　{{ lifeStatus.label }}</p>
-            <p v-if="form.adoptable">待领养</p>
+            <p v-if="canMarkAdoptable && form.adoptable">待领养</p>
             <p v-if="form.statusDate">
               {{ lifeStatus.date }}　{{ form.statusDate }}
             </p>

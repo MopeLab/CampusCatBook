@@ -621,6 +621,8 @@ namespace Api.Migrations
 
                     b.ToTable("Revisions", t =>
                         {
+                            t.HasCheckConstraint("adoptable_requires_eligible_status", "NOT \"Adoptable\" OR \"LifeStatus\" NOT IN ('adopted', 'deceased')");
+
                             t.HasCheckConstraint("live_is_published", "NOT \"Live\" OR (\"PublishedAt\" IS NOT NULL AND \"CampusId\" IS NOT NULL AND \"CoatColor\" IS NOT NULL AND length(\"Name\") > 0)");
 
                             t.HasCheckConstraint("neuter_date_requires_neutered", "\"NeuterDate\" IS NULL OR \"NeuterStatus\" = 'neutered'");

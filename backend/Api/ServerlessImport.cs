@@ -332,8 +332,8 @@ public static partial class Catalog
         };
         if (gender == null) Field("性别", sourceGender);
         var adoption = Read("isAdoption");
-        var adoptable = adoption == "待领养";
-        if (!adoptable) Field("领养情况", adoption);
+        var adoptable = adoption == "待领养" && CatLifeStatus.AllowsAdoption(status);
+        if (adoption != "待领养") Field("领养情况", adoption);
         Field("出生时间", Read("birthTime"));
         var sterilizationTime = Read("sterilizationTime");
         DateOnly? neuterDate = neuter == CatNeuterStatus.Neutered && ParseServerlessDate(sterilizationTime, out var date)

@@ -17,6 +17,8 @@ public partial class Flow
         using var scope = factory.Services.CreateScope();
         var campus = (await scope.ServiceProvider.GetRequiredService<Store>().Campuses.SingleAsync()).Id;
         var draft = new Draft("团子", campus, "black", [], [], "", "");
+        foreach (var status in new[] { CatLifeStatus.Adopted, CatLifeStatus.Deceased, CatLifeStatus.Missing, CatLifeStatus.Hospitalized })
+            await Result(Change(await Result(Save(await NewCat(), draft with { LifeStatus = status }))));
         var cat = await Result(Save(await NewCat(), draft));
         Assert.Equal(new TodayCat(date, null), await Read());
 
@@ -28,7 +30,7 @@ public partial class Flow
         var other = await Result(Save(await NewCat(), draft with { Name = "豆包" }));
         other = await Result(Change(other));
         var image = await Photo();
-        cat = await Result(Save(cat, draft with { Name = "小团", PhotoIds = [image] }));
+        cat = await Result(Save(cat, draft with { Name = "小团", PhotoIds = [image], Adoptable = true }));
         Assert.Equal(selected, (await Read()).Cat);
 
         cat = await Result(Change(cat));
@@ -36,14 +38,17 @@ public partial class Flow
         Assert.All(sameDay, result => Assert.Equal(new TodayCat(date, selected with
         {
             Name = "小团",
-            CoverId = image
+            CoverId = image,
+            Adoptable = true
         }), result));
 
-        await Result(Change(cat, "unpublish"));
+        var changed = await Result(Save(cat, draft with { LifeStatus = CatLifeStatus.Hospitalized, Adoptable = true }));
+        Assert.Equal(cat.Id, (await Read()).Cat?.Id);
+        await Result(Change(changed));
         Assert.Equal(other.Id, (await Read()).Cat?.Id);
-        clock.Now = clock.GetUtcNow().AddSeconds(1);
-        Assert.Equal(date.AddDays(1), (await Read()).Date);
         await Result(Change(other, "unpublish"));
+        Assert.Equal(new TodayCat(date, null), await Read());
+        clock.Now = clock.GetUtcNow().AddSeconds(1);
         Assert.Equal(new TodayCat(date.AddDays(1), null), await Read());
 
         async Task<TodayCat> Read()

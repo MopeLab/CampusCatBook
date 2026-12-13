@@ -91,6 +91,29 @@ page {
   margin: 18rpx 0;
 }
 
+.featured-cover,
+.card-cover {
+  position: relative;
+}
+
+.cover-adoptable {
+  position: absolute;
+  top: 12rpx;
+  right: 14rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 50rpx;
+  background: var(--accent-soft, #dde5df);
+  color: var(--accent-strong, #236552);
+  font-size: 22rpx;
+  font-weight: 600;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.featured-cover .cover-adoptable {
+  top: 24rpx;
+}
+
 .featured-cover image,
 .card-cover image {
   display: block;

@@ -28,9 +28,10 @@
           </view>
           <image class="peek" src="/assets/home/calico.svg" mode="aspectFit" aria-hidden="true"/>
         </view>
-        <view wx:if="{{featured}}" class="featured-card" bindtap="openFeatured" hover-class="is-pressed" aria-role="button" aria-label="查看{{featured.name}}的档案">
+        <view wx:if="{{featured}}" class="featured-card" bindtap="openFeatured" hover-class="is-pressed" aria-role="button" aria-label="查看{{featured.name}}的档案{{featured.showAdoptable ? '，待领养' : ''}}">
           <view id="cover-{{featured.id}}" class="featured-cover {{flightStyle && archive.id === featured.id ? 'archive-flight-source' : ''}}">
             <image wx:if="{{featured.src}}" src="{{featured.src}}" mode="aspectFit" data-src="{{featured.src}}" binderror="coverError"/>
+            <text wx:if="{{featured.showAdoptable}}" class="cover-adoptable" aria-hidden="true">待领养</text>
           </view>
           <view class="featured-summary">
             <view class="featured-description">
@@ -42,7 +43,7 @@
         </view>
         <view wx:else class="feature-state">
           <view wx:if="{{state === 'loading'}}">正在读取猫咪档案…</view>
-          <view wx:elif="{{state === 'empty'}}">还没有公开档案</view>
+          <view wx:elif="{{state === 'empty'}}">暂无健康状态的公开档案</view>
           <view wx:else>暂时无法读取档案<button class="button-plain" plain bindtap="loadFeatured">重试</button></view>
         </view>
         <view class="almanac">

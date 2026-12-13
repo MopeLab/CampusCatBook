@@ -71,6 +71,7 @@ Component({
     campus: "",
     coat: "",
     lifeStatusLabel: "",
+    showAdoptable: false,
     lifeStatusIcon: "",
     neuterStatusLabel: "",
     genderLabel: "",

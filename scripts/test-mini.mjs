@@ -291,6 +291,7 @@ ok(east, {
 ok(old, f.page);
 await tick();
 assert.equal(page.data.items.length, 1);
+assert.equal(page.data.items[0].showAdoptable, true);
 assert.deepEqual(coatCodes(), ["", "orange"]);
 assert.match(page.data.items[0].src, /^https:.*\/card$/);
 page.next();
@@ -408,11 +409,12 @@ assert.deepEqual(coatCodes(), ["", "unknown"]);
 const afterRemoval = requests.shift();
 assert.equal(new URL(afterRemoval.url).searchParams.has("coatColor"), false);
 ok(afterRemoval, {
-  items: [f.page.items[1]],
+  items: [{ ...f.page.items[1], adoptable: true }],
   nextCursor: null,
   availableCoats: [unknownCoat],
 });
 await tick();
+assert.equal(page.data.items[0].showAdoptable, false);
 selectCoat("unknown");
 const staleSelection = requests.shift();
 page.selectCampus({ detail: { value: 1 } });
@@ -604,6 +606,7 @@ assert.equal(
   "font-weight:700;font-style:italic;text-decoration:underline solid #4C5F58",
 );
 assert.equal(page.data.featured.campus, f.config.campuses[0].name);
+assert.equal(page.data.featured.showAdoptable, true);
 assert.match(page.data.featured.src, /\/card$/);
 page.selectComponent = () => ({ coverRects: async () => null });
 navigation = undefined;
@@ -633,6 +636,7 @@ const offlineFeatured = page.loadFeatured();
 await page.loadFeatured();
 assert.equal(requests.length, 1);
 assert.equal(page.data.featured.id, f.page.items[0].id);
+assert.equal(page.data.featured.showAdoptable, true);
 assert.match(page.data.featured.src, /\/card$/);
 ok(requests.shift(), {}, 503);
 await offlineFeatured;
@@ -666,10 +670,20 @@ requests.shift().fail({ errMsg: "request:fail timeout" });
 await noCache;
 assert.equal(page.data.state, "error");
 page.setData({ calendar });
-const retryFeatured = page.loadFeatured();
+page.setData({ featured: null });
+const { saveToday } = await import("../miniprogram/dist/api.js");
+saveToday(feature(f.page.items[1]));
+const outdatedFeatured = page.loadFeatured();
+assert.equal(page.data.featured, null);
 ok(requests.shift(), feature(f.page.items[1]));
+await outdatedFeatured;
+assert.equal(page.data.featured, null);
+assert.equal(page.data.state, "error");
+const retryFeatured = page.loadFeatured();
+ok(requests.shift(), feature({ ...f.page.items[1], lifeStatus: "healthy" }));
 await retryFeatured;
 assert.equal(page.data.featured.id, f.page.items[1].id);
+assert.equal(page.data.featured.showAdoptable, false);
 assert.equal(requests.length, 0);
 
 page.openCategories();
