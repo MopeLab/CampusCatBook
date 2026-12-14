@@ -59,7 +59,7 @@
         </view>
         <block wx:if="{{tab === 0}}">
           <view class="box">
-            <view class="label">主名</view>
+            <view class="label name-label"><text>主名 *</text><text class="required-note">* 发布时必填</text></view>
             <input class="name" value="{{form.name}}" maxlength="40" placeholder="猫猫叫什么？" data-path="form.name" bindinput="input"/>
             <view class="label">别名</view>
             <view wx:for="{{form.aliases}}" wx:key="index" class="line">
@@ -67,9 +67,9 @@
               <button data-key="aliases" data-i="{{index}}" bindtap="rearrange">移除</button>
             </view>
             <button wx:if="{{form.aliases.length < 12}}" bindtap="addAlias">＋ 添加别名</button>
-            <view class="label">校区</view>
+            <view class="label">校区 *</view>
             <picker range="{{campuses}}" range-key="name" value="{{campus}}" data-key="campusId" bindchange="choose"><view class="picker-line"><view class="picker-value">{{campusNames[form.campusId] || (form.campusId ? '原校区已停用' : '请选择校区')}}</view><view class="campus-chevron"/></view></picker>
-            <view class="label">花色</view>
+            <view class="label">花色 *</view>
             <view class="chips">
               <view wx:for="{{coats}}" wx:key="code" class="{{form.coatColor === item.code ? 'active' : ''}}" data-key="coatColor" data-value="{{form.coatColor === item.code ? '' : item.code}}" bindtap="option">{{item.label}}</view>
             </view>
@@ -129,6 +129,7 @@
             <view class="record">{{names[item.targetCatId] || '未命名'}}<button data-key="relations" data-i="{{index}}" bindtap="rearrange">移除</button></view>
             <picker range="{{pairNames}}" value="{{pairIndexes[item.targetCatId]}}" data-i="{{index}}" bindchange="relation"><view class="picker-line"><view class="picker-value">{{roles[item.type]}} ↔ {{roles[item.reverseType]}}</view><view class="campus-chevron"/></view></picker>
             <block wx:if="{{item.type === 'custom'}}">
+              <view class="label">关系名称 *</view>
               <input maxlength="40" value="{{item.label}}" placeholder="这边的称呼" data-path="form.relations[{{index}}].label" bindinput="input"/>
               <input maxlength="40" value="{{item.reverseLabel}}" placeholder="反向称呼，留空沿用" data-path="form.relations[{{index}}].reverseLabel" bindinput="input"/>
             </block>
@@ -142,6 +143,7 @@
           <textarea maxlength="500" auto-height value="{{form.notes}}" data-path="form.notes" bindinput="input" placeholder="会随档案公开"/>
           <view class="label">自定义字段</view>
           <view class="entry" wx:for="{{form.customFields}}" wx:key="index">
+            <view class="label">字段名称 *</view>
             <view class="line">
               <input maxlength="40" value="{{item.label}}" data-path="form.customFields[{{index}}].label" bindinput="input" placeholder="字段名"/>
               <button wx:if="{{index}}" data-key="customFields" data-i="{{index}}" data-action="up" bindtap="rearrange">前移</button>
