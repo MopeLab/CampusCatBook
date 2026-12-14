@@ -1,3 +1,5 @@
+import solarLunar from "./solarlunar";
+
 const dayMs = 24 * 60 * 60 * 1000;
 const chinaOffset = 8 * 60 * 60 * 1000;
 const weekdays = [
@@ -8,38 +10,6 @@ const weekdays = [
   "星期四",
   "星期五",
   "星期六",
-];
-const lunarDays = [
-  "初一",
-  "初二",
-  "初三",
-  "初四",
-  "初五",
-  "初六",
-  "初七",
-  "初八",
-  "初九",
-  "初十",
-  "十一",
-  "十二",
-  "十三",
-  "十四",
-  "十五",
-  "十六",
-  "十七",
-  "十八",
-  "十九",
-  "二十",
-  "廿一",
-  "廿二",
-  "廿三",
-  "廿四",
-  "廿五",
-  "廿六",
-  "廿七",
-  "廿八",
-  "廿九",
-  "三十",
 ];
 const suitable = [
   // 日常互动
@@ -69,15 +39,16 @@ const unsuitable = [
   '强行合照', '擅闯猫窝', '打扰独处',
 ];
 
-let lunarCalendar: Intl.DateTimeFormat | undefined;
-try {
-  const format = new Intl.DateTimeFormat("zh-CN-u-ca-chinese", {
-    timeZone: "UTC",
-    month: "long",
-    day: "numeric",
-  });
-  if (format.resolvedOptions().calendar === "chinese") lunarCalendar = format;
-} catch {}
+function lunarDate(date: Date) {
+  const result = solarLunar.solar2lunar(
+    date.getUTCFullYear(),
+    date.getUTCMonth() + 1,
+    date.getUTCDate(),
+  );
+  if (result === -1) return "";
+  // 与原首页的农历月份写法保持一致。
+  return result.monthCn.replace("冬月", "十一月") + result.dayCn;
+}
 
 function dailyPair(entries: readonly string[], day: string, group: string) {
   const first = dailyRank(day, group + ":first") % entries.length;
@@ -90,17 +61,13 @@ export function today(now = Date.now()) {
   const local = now + chinaOffset;
   const date = new Date(local);
   const dayIndex = Math.floor(local / dayMs);
-  const parts = lunarCalendar?.formatToParts?.(date);
-  const month = parts?.find((part) => part.type === "month")?.value;
-  const lunarDay =
-    lunarDays[Number(parts?.find((part) => part.type === "day")?.value) - 1];
   const key = date.toISOString().slice(0, 10);
   return {
     key,
     year: date.getUTCFullYear(),
     solar: date.getUTCMonth() + 1 + "月" + date.getUTCDate() + "日",
     weekday: weekdays[date.getUTCDay()],
-    lunar: month && lunarDay ? month + lunarDay : "",
+    lunar: lunarDate(date),
     good: dailyPair(suitable, key, "suitable"),
     avoid: dailyPair(unsuitable, key, "unsuitable"),
     untilMidnight: (dayIndex + 1) * dayMs - local,

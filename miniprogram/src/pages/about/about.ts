@@ -7,20 +7,31 @@ Page({
   data: {
     navTop: 24,
     navHeight: 44,
-    style: "",
+    style: appearance().style,
+    webview: false,
+    configPending: !school(),
+    logoPending: false,
+    revealCopy: false,
+    revealLogo: false,
     build,
-    about: renderSchoolCard(defaultAbout),
-    logo: "",
+    about: renderSchoolCard(school()?.about ?? defaultAbout),
+    logo: cachedLogo(school()?.aboutLogoId),
   },
   alive: true,
   onLoad() {
-    this.setData(navigationMetrics());
+    this.setData({ ...navigationMetrics(), webview: this.renderer === "webview" });
   },
   onShow() {
+    const initial = school();
     this.applyConfig();
     void refresh().then(
-      () => this.applyConfig(),
-      () => {},
+      () => {
+        if (school() !== initial) this.applyConfig();
+      },
+      () => {
+        if (this.alive && this.data.configPending)
+          this.setData({ configPending: false, revealCopy: true });
+      },
     );
   },
   onUnload() {
@@ -30,10 +41,14 @@ Page({
     if (!this.alive) return;
     const config = school();
     const id = config?.aboutLogoId;
+    const logo = cachedLogo(id);
     this.setData({
       style: appearance().style,
       about: renderSchoolCard(config?.about ?? defaultAbout),
-      logo: cachedLogo(id),
+      configPending: !config,
+      revealCopy: !!config && this.data.configPending,
+      logoPending: !!id && !logo,
+      logo,
     });
     if (id)
       void loadLogo(id).then(
@@ -41,11 +56,14 @@ Page({
           if (
             this.alive &&
             school()?.aboutLogoId === id &&
-            this.data.logo !== logo
+            (this.data.logo !== logo || this.data.logoPending)
           )
-            this.setData({ logo });
+            this.setData({ logo, logoPending: false, revealLogo: true });
         },
-        () => {},
+        () => {
+          if (this.alive && school()?.aboutLogoId === id)
+            this.setData({ logoPending: false });
+        },
       );
   },
 });

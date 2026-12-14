@@ -7,28 +7,20 @@ import {
   onUnmounted,
 } from "vue";
 import { request, ApiError } from "./api";
-import { palette } from "../miniprogram/src/theme";
+import { useNotice } from "./useNotice";
+import calico from "../miniprogram/src/assets/home/calico.svg";
+import { palette, presets, variables } from "../miniprogram/src/theme";
 import type { components } from "../generated/api";
 import LogoUpload from "./LogoUpload.vue";
 const SchoolCardEditor = defineAsyncComponent(
   () => import("./SchoolCardEditor.vue"),
 );
-type Campus = {
+type SchoolSettings = components["schemas"]["SchoolSettings"];
+type SchoolInput = components["schemas"]["SchoolSettingsInput"];
+type Campus = Omit<SchoolSettings["campuses"][number], "id"> & {
   id: string | null;
-  name: string;
-  enabled: boolean;
-  used: boolean;
-  published: number;
 };
-type Settings = Omit<
-  components["schemas"]["Config"],
-  | "coatColors"
-  | "campuses"
-  | "imageProvider"
-  | "notice"
-  | "about"
-  | "aboutLogoId"
-> & { campuses: Campus[] };
+type Settings = Omit<SchoolSettings, "campuses"> & { campuses: Campus[] };
 type ImageSettings = {
   version: number;
   provider: "local" | "oss";
@@ -56,7 +48,7 @@ type Events = {
 const props = defineProps<{ tab: string; username: string }>();
 const emit = defineEmits<{ move: [string]; signedOut: [] }>();
 const busy = ref(false),
-  message = ref(""),
+  message = useNotice(),
   error = ref(""),
   baseline = ref("");
 const settings = ref<Settings>(),
@@ -75,6 +67,18 @@ const objectId = ref(""),
 const colors = computed(() =>
   palette(settings.value?.primaryColor, settings.value?.theme),
 );
+const selectedPreset = computed(() =>
+  presets.find(
+    (p) =>
+      p.theme === settings.value?.theme &&
+      p.color === settings.value?.primaryColor?.toUpperCase(),
+  ),
+);
+function applyPreset(preset: (typeof presets)[number]) {
+  if (!settings.value) return;
+  settings.value.theme = preset.theme;
+  settings.value.primaryColor = preset.color;
+}
 const currentSettings = computed(
   () => settings.value ?? images.value ?? cards.value,
 );
@@ -139,14 +143,22 @@ async function run(task: () => Promise<void>, success = "") {
 }
 async function school(save = false) {
   const value = settings.value;
-  const next = save
-    ? await request<Settings>("/admin/settings", "PUT", {
-        ...value,
-        expectedVersion: value!.version,
-      })
-    : await request<Settings>("/admin/settings");
-  next.primaryColor = palette(next.primaryColor, next.theme).accent;
-  settings.value = next;
+  settings.value =
+    save && value
+      ? await request<SchoolSettings>("/admin/settings", "PUT", {
+          expectedVersion: value.version,
+          schoolName: value.schoolName,
+          displayName: value.displayName,
+          logoId: value.logoId,
+          theme: value.theme,
+          primaryColor: value.primaryColor,
+          campuses: value.campuses.map(({ id, name, enabled }) => ({
+            id,
+            name,
+            enabled,
+          })),
+        } satisfies SchoolInput)
+      : await request<SchoolSettings>("/admin/settings");
   baseline.value = JSON.stringify(settings.value);
 }
 async function imageSettings(save = false) {
@@ -238,7 +250,7 @@ onMounted(() => {
 onUnmounted(() => window.removeEventListener("beforeunload", guard));
 </script>
 <template>
-  <main class="panel">
+  <main class="panel" :class="{ narrow: images || tab === '修改密码' }">
     <div class="row">
       <h1>{{ tab }}</h1>
       <button v-if="tab !== '修改密码'" :disabled="busy" @click="reload">
@@ -303,15 +315,6 @@ onUnmounted(() => window.removeEventListener("beforeunload", guard));
           <label
             >图鉴名称<input required v-model.trim="settings.displayName"
           /></label>
-          <label
-            >主题<select v-model="settings.theme">
-              <option value="default">默认</option>
-              <option value="warm">暖色</option>
-            </select></label
-          >
-          <label
-            >主色<input type="color" v-model="settings.primaryColor"
-          /></label>
         </div>
         <div class="row">
           <LogoUpload
@@ -326,29 +329,92 @@ onUnmounted(() => window.removeEventListener("beforeunload", guard));
           >
             移除标识
           </button>
-          <button
-            type="button"
-            @click="
-              settings.theme = 'default';
-              settings.primaryColor = palette().accent;
-            "
-          >
-            恢复默认主题
-          </button>
         </div>
-        <div class="sample" :style="{ background: colors.paper }">
-          <div :style="{ background: colors.accent, color: colors.onAccent }">
-            {{ settings.displayName }}
+        <div class="appearance">
+          <div class="palette">
+            <div class="row">
+              <h2 class="grow">小程序配色</h2>
+              <button type="button" @click="applyPreset(presets[0])">
+                恢复默认主题
+              </button>
+            </div>
+            <div class="choices" role="group" aria-label="配色预设">
+              <button
+                type="button"
+                v-for="p in presets"
+                :key="p.name"
+                :aria-pressed="selectedPreset === p"
+                @click="applyPreset(p)"
+              >
+                <span class="swatch" :style="{ background: p.color }"></span>
+                {{ p.name }}
+              </button>
+            </div>
+            <div class="color-fields">
+              <label
+                >底色<select v-model="settings.theme">
+                  <option value="default">柔白</option>
+                  <option value="warm">暖米</option>
+                </select></label
+              >
+              <div class="color-control">
+                <label for="school-color">主色</label>
+                <div>
+                  <input
+                    type="color"
+                    id="school-color"
+                    :value="colors.accent"
+                    @input="
+                      settings.primaryColor = (
+                        $event.target as HTMLInputElement
+                      ).value
+                    "
+                  />
+                  <input
+                    aria-label="主色十六进制色值"
+                    v-model.trim="settings.primaryColor"
+                    required
+                    pattern="#[0-9a-fA-F]{6}"
+                    maxlength="7"
+                    placeholder="#236552"
+                    spellcheck="false"
+                  />
+                </div>
+              </div>
+            </div>
+            <small
+              v-if="!/^#[0-9a-f]{6}$/i.test(settings.primaryColor)"
+              role="alert"
+              >输入 # 和六位十六进制色值，如 #236552。</small
+            >
+            <small v-else
+              >可在预设基础上调整底色和主色。保存设置后，小程序重新读取配置时生效。</small
+            >
           </div>
-          <div class="row">
-            <img
-              v-if="settings.logoId"
-              :src="'/api/v1/admin/media/' + settings.logoId + '/logo'"
-              alt="学校标识"
-            />{{ settings.schoolName }}
-          </div>
+          <figure class="sample" :style="variables(colors)">
+            <figcaption>
+              {{ selectedPreset?.name ?? "自定义" }}配色预览
+            </figcaption>
+            <div class="sample-title">
+              <div>
+                <small v-if="settings.schoolName !== settings.displayName">{{
+                  settings.schoolName
+                }}</small>
+                <strong>{{ settings.displayName || "校猫志" }}</strong>
+              </div>
+              <img
+                v-if="settings.logoId"
+                :src="'/api/v1/admin/media/' + settings.logoId + '/logo'"
+                alt="学校标识"
+              />
+            </div>
+            <div class="sample-day">今日猫猫<img :src="calico" alt="" /></div>
+            <div class="sample-controls">
+              <span>分类找猫</span><span>随机传送</span>
+            </div>
+          </figure>
         </div>
-        <small>本页面设置仅影响小程序内展示。小程序登记名称、Logo 请前往微信小程序平台管理。</small>
+        <small>小程序登记名称和头像需要在微信公众平台修改。</small>
         <h2>校区</h2>
         <p>停用前，先打开该校区的公开档案，切换到其他校区并逐一确认发布。</p>
         <div v-for="(c, i) in settings.campuses" class="entry">
@@ -565,9 +631,16 @@ onUnmounted(() => window.removeEventListener("beforeunload", guard));
 </template>
 <style scoped>
 main {
-  margin: 30px auto;
-  width: min(92%, 880px);
+  margin: 0 auto;
+  max-width: 1000px;
   overflow-wrap: anywhere;
+}
+main.narrow {
+  max-width: 650px;
+}
+main > .row {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
 }
 fieldset,
 form {
@@ -576,7 +649,7 @@ form {
   min-width: 0;
   border: 0;
   padding: 0;
-  margin: 18px 0;
+  margin: 24px 0 0;
 }
 form {
   margin: 0;
@@ -599,19 +672,143 @@ h1 {
 input {
   min-width: 0;
 }
-input[type="color"] {
-  height: 46px;
+.color-control {
+  min-width: 0;
+  display: grid;
+  gap: 7px;
+}
+.color-control div {
+  display: flex;
+  gap: 6px;
+}
+.color-control input[type="color"] {
+  height: 43px;
+  width: 44px;
+  flex: none;
+}
+.color-control input[pattern] {
+  padding: 8px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 440px) {
+  .palette .color-fields {
+    grid-template-columns: 1fr;
+  }
+}
+.appearance {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(265px, 1fr);
+  gap: 4%;
+  border-top: 1px solid var(--line);
+  padding-top: 24px;
+  align-items: start;
+}
+.palette {
+  display: grid;
+  gap: 18px;
+}
+.choices,
+.color-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.color-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.choices button {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 4px;
+  min-height: 54px;
+}
+.choices button[aria-pressed="true"] {
+  background: var(--surface-soft);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
 }
 .sample {
-  border-radius: 12px;
-  overflow: hidden;
-  max-width: 400px;
+  border-radius: 24px;
+  background: var(--paper);
+  padding: 22px;
+  margin: 0;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  transition: background-color 0.2s;
 }
-.sample div {
-  padding: 12px 20px;
+figcaption {
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 15px;
 }
-.sample img,
+.sample-title,
+.sample-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.sample-title div {
+  min-width: 0;
+}
+.sample-title strong {
+  display: block;
+  font-size: 24px;
+}
+.sample-day {
+  border-radius: 18px 18px 0 0;
+  padding: 20px 16px;
+  margin: 18px 0 12px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+  position: relative;
+  transition: background-color 0.2s;
+}
+.sample-day img {
+  position: absolute;
+  bottom: -8px;
+  right: 3%;
+  width: min(50%, 120px);
+}
+.sample-controls span {
+  text-align: center;
+  border-radius: 14px;
+  padding: 14px 0;
+  background: var(--accent-soft);
+  font-size: 14px;
+  color: var(--ink);
+  flex: 1;
+  font-weight: 600;
+}
+@media (max-width: 790px) {
+  .appearance {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .sample {
+    padding: 18px;
+  }
+  .choices button {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .swatch {
+    width: 20px;
+    height: 20px;
+  }
+}
+.sample-title img,
 .about-logo-settings img {
+  flex: none;
   width: 54px;
   height: 54px;
   object-fit: cover;
@@ -624,7 +821,7 @@ input[type="color"] {
 }
 .entry {
   border-top: 1px solid var(--line);
-  padding-top: 12px;
+  padding-top: 18px;
 }
 small {
   color: var(--muted);

@@ -1,4 +1,4 @@
-import { openCatDetail, type CatPreview } from "./cat-route";
+import { catPreview, openCatDetail, type CatPreview } from "./cat-route";
 
 type Rect = WechatMiniprogram.BoundingClientRectCallbackResult;
 type CoverRects = { media: Rect; frame: Rect; viewport: Rect };
@@ -58,8 +58,8 @@ export const archiveMethods = {
       openCatDetail(card);
       return;
     }
-    const { id, name, campusId, coatColor, coverId, lifeStatus, src } = card;
-    const archive = { id, name, campusId, coatColor, coverId, lifeStatus, src };
+    const archive = catPreview(card);
+    const { id } = archive;
     const transition: Transition = {};
     transitions.set(this, transition);
     const [from, to] = await measure(["#cover-" + id, "#archive-cover-target"]);

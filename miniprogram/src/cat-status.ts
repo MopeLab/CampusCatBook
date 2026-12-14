@@ -3,6 +3,10 @@ import type { components } from "../../generated/api";
 export type CatStatusGroup = components["schemas"]["CatStatusGroup"];
 type CatLifeStatus = components["schemas"]["CatLifeStatus"];
 
+export const genders = { male: "公", female: "母", unknown: "未知" } satisfies Record<
+  components["schemas"]["CatGender"], string
+>;
+
 export const neuterStatuses = {
   neutered: "已绝育",
   unneutered: "未绝育",

@@ -7,8 +7,23 @@ type Cached = { config: Config; etag: string };
 const key = "school-v1:" + base;
 let cache: Cached | undefined;
 try {
-  cache = wx.getStorageSync(key) || undefined;
+  const saved = wx.getStorageSync(key);
+  if (validConfig(saved?.config) && typeof saved.etag === "string") cache = saved;
 } catch {}
+function validConfig(config?: Config): config is Config {
+  return !!config &&
+    typeof config.displayName === "string" &&
+    typeof config.schoolName === "string" &&
+    Array.isArray(config.campuses) &&
+    config.campuses.every(c => typeof c?.id === "string" && typeof c.name === "string") &&
+    Array.isArray(config.coatColors) &&
+    config.coatColors.every(c => typeof c?.code === "string" && typeof c.label === "string") &&
+    [config.notice, config.about].every(card => !card || (
+      Array.isArray(card.body) && card.body.every(part =>
+        typeof part?.text === "string" && (!part.marks || Array.isArray(part.marks)),
+      )
+    ));
+}
 export const school = () => cache?.config;
 export const validId = (id: string) =>
   /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
@@ -43,7 +58,7 @@ export function validToday(value: TodayCat | undefined): value is TodayCat {
       validId(cat.campusId) &&
       typeof cat.name === "string" &&
       typeof cat.coatColor === "string" &&
-      typeof cat.lifeStatus === "string" &&
+      cat.lifeStatus === "healthy" &&
       (cat.coverId === null || validId(cat.coverId)),
     )
   );
@@ -75,6 +90,8 @@ export function cardLabels(card: CatCard) {
     campus: config?.campuses.find((c) => c.id === card.campusId)?.name || "",
     coat:
       config?.coatColors.find((c) => c.code === card.coatColor)?.label || "",
+    showAdoptable:
+      card.adoptable === true && card.lifeStatus !== "adopted" && card.lifeStatus !== "deceased",
   };
 }
 export function cardImage(card: CatCard) {
@@ -159,11 +176,7 @@ export function refresh() {
     pending = get<Config>("/config", cache?.etag)
       .then((r) => {
         if (r.status === 304 && cache) return;
-        if (
-          r.status !== 200 ||
-          !Array.isArray(r.data?.campuses) ||
-          !Array.isArray(r.data?.coatColors)
-        )
+        if (r.status !== 200 || !validConfig(r.data))
           throw Error();
         cache = { config: r.data, etag: r.etag };
         try {

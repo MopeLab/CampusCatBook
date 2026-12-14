@@ -8,7 +8,10 @@ const pending = new Map<string, Promise<string>>();
 let cache: CachedLogo[] = [];
 try {
   const stored = wx.getStorageSync(key);
-  if (Array.isArray(stored)) cache = stored.slice(0, 2);
+  if (Array.isArray(stored)) cache = stored.slice(0, 2).filter(
+    entry => validId(entry?.id) && typeof entry.src === "string" &&
+      entry.src.startsWith("data:image/png;base64,iVBORw") && Number.isFinite(entry.expires),
+  );
 } catch {}
 
 export function cachedLogo(id: string | null | undefined) {

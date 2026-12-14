@@ -1,0 +1,176 @@
+:host,
+.cat {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cat {
+  position: relative;
+}
+.ledge,
+.head,
+.face,
+.eye,
+.paw,
+.pads,
+.spark,
+.heart {
+  position: absolute;
+  pointer-events: none;
+}
+/* The head moves behind the ledge. Both paws rest in front. */
+.ledge {
+  left: 0;
+  top: -12%;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.head {
+  top: 12%;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 85%;
+}
+.face {
+  width: 100%;
+  height: 100%;
+}
+.eye {
+  top: 51%;
+  width: 4.8%;
+  height: 12%;
+  background: #233330;
+  border-radius: 50%;
+}
+.left { left: 31.5%; }
+.right { left: 62%; }
+.paw {
+  top: 71%;
+  width: 17.78%;
+  height: 26%;
+}
+.near { left: 19%; }
+.far { left: 62%; }
+.pressed .head {
+  transform: translateY(5%);
+}
+.wink .head {
+  animation: tilt 820ms ease-in-out;
+}
+.wink .right {
+  animation: blink 820ms ease-in-out;
+}
+.spark {
+  width: 17%;
+  height: 35%;
+  top: 28%;
+  right: 1%;
+  animation: twinkle 820ms ease-out both;
+}
+@keyframes tilt {
+  0% { transform: rotate(0deg); }
+  32% { transform: rotate(-10deg); }
+  65% { transform: rotate(-7deg); }
+  88% { transform: rotate(2deg); }
+  100% { transform: rotate(0deg); }
+}
+@keyframes blink {
+  0%, 20%, 75%, 100% { transform: scale(1, 1); }
+  30%, 62% { transform: scale(1.6, 0.24); }
+}
+@keyframes twinkle {
+  0%, 20% { opacity: 0; transform: scale(0.2) rotate(-28deg); }
+  42% { opacity: 1; transform: scale(1.15) rotate(8deg); }
+  70% { opacity: 1; transform: scale(0.95) rotate(0deg); }
+  100% { opacity: 0; transform: scale(0.6) rotate(15deg); }
+}
+.wave .head {
+  animation: lean 980ms ease-in-out;
+}
+.wave .far {
+  animation: tuck 980ms ease-in-out;
+}
+.pads {
+  width: 24.44%;
+  height: 52%;
+  left: 62%;
+  bottom: 0;
+  transform-origin: 50% 100%;
+  animation: wave 980ms ease-in-out both;
+}
+@keyframes lean {
+  0%, 100% { transform: translateX(0); }
+  25%, 75% { transform: translateX(-4%); }
+}
+@keyframes tuck {
+  0%, 100% { opacity: 1; }
+  17%, 84% { opacity: 0; }
+}
+@keyframes wave {
+  0%, 100% { opacity: 0; transform: rotate(0deg) scale(0.48); }
+  18%, 82% { opacity: 1; transform: rotate(17deg) scale(1); }
+  34%, 66% { opacity: 1; transform: rotate(-9deg) scale(1); }
+  50% { opacity: 1; transform: rotate(19deg) scale(1); }
+}
+.peek .head {
+  animation: duck 900ms ease-in-out;
+}
+.peek .eye {
+  animation: wide 900ms ease-out;
+}
+@keyframes duck {
+  0%, 100% { transform: translateY(0); }
+  26%, 45% { transform: translateY(57%); }
+  68% { transform: translateY(-3%); }
+  81% { transform: translateY(5%); }
+}
+@keyframes wide {
+  0%, 45%, 100% { transform: scale(1); }
+  63%, 78% { transform: scale(1.32); }
+}
+.nuzzle .head {
+  animation: rub 1280ms ease-in-out;
+}
+.nuzzle .eye {
+  transform: scale(1.65, 0.23);
+}
+.heart {
+  width: 16%;
+  height: 26%;
+  right: 1%;
+  top: 12%;
+  animation: float-up 950ms ease-out both;
+}
+.little {
+  width: 12%;
+  height: 20%;
+  left: 2%;
+  top: 23%;
+  animation-delay: 260ms;
+}
+@keyframes rub {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  22%, 70% { transform: translateX(-4%) rotate(-8deg); }
+  46% { transform: translateX(4%) rotate(8deg); }
+  86% { transform: translateX(1%) rotate(3deg); }
+}
+@keyframes float-up {
+  0% { opacity: 0; transform: translateY(120%) scale(0.3); }
+  28% { opacity: 1; transform: translateY(35%) scale(1.08); }
+  70% { opacity: 1; transform: translateY(-5%) scale(1); }
+  100% { opacity: 0; transform: translateY(-38%) scale(0.86); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .web-motion .head,
+  .web-motion .eye,
+  .web-motion .far,
+  .web-motion .spark,
+  .web-motion .pads,
+  .web-motion .heart {
+    animation: none;
+  }
+  .web-motion.pressed .head { transform: none; }
+  .web-motion.wave .far { opacity: 0; }
+  .web-motion.peek .eye { transform: scale(1.32); }
+}

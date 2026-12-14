@@ -1,14 +1,19 @@
 <import src="../../school-card-body.wxml"/>
-<view class="page-shell" style="{{style}}">
+<view class="page-shell {{webview ? 'web-motion' : ''}}" style="{{style}}">
   <view style="height:{{navTop + navHeight}}px" aria-hidden="true"/>
   <scroll-view id="archive-list" scroll-y type="list" class="page-scroll {{archiveLeaving ? 'archive-list-returning' : flightStyle ? 'archive-list-opening' : ''}}">
     <view class="screen">
       <view class="home-heading brand">
-        <view class="brand-text">
-          <view wx:if="{{schoolName}}" class="eyebrow">{{schoolName}}</view>
+        <view wx:if="{{configPending}}" class="brand-text" aria-label="正在加载学校信息">
+          <view class="bone school-line"><view class="sweep"/></view>
+          <view class="bone title-line"><view class="sweep"/></view>
+        </view>
+        <view wx:else class="brand-text {{revealBrand ? 'reveal' : ''}}">
+          <view wx:if="{{schoolName && schoolName !== name}}" class="eyebrow">{{schoolName}}</view>
           <view class="title" aria-role="heading">{{name}}</view>
         </view>
-        <image wx:if="{{logo}}" class="school-logo" src="{{logo}}" mode="aspectFill" aria-hidden="true"/>
+        <view wx:if="{{configPending || logoPending}}" class="school-logo bone" aria-hidden="true"><view class="sweep"/></view>
+        <image wx:elif="{{logo}}" class="school-logo {{revealLogo ? 'reveal' : ''}}" src="{{logo}}" mode="aspectFill" aria-hidden="true"/>
       </view>
 
       <button class="cat-search home-search" bindtap="openSearch" hover-class="home-search-pressed" hover-start-time="0" hover-stay-time="100" aria-label="搜索猫咪名字或别名">
@@ -19,58 +24,55 @@
         <view>搜索名字或别名</view>
       </button>
 
-      <view class="panel almanac">
-        <view class="almanac-date">
-          <view class="almanac-solar">{{calendar.solar}}</view>
-          <view class="almanac-meta">
-            <view>{{calendar.year}}年 · {{calendar.weekday}}</view>
-            <view wx:if="{{calendar.lunar}}">农历 {{calendar.lunar}}</view>
+      <view class="daily-feature">
+        <view class="date-band">
+          <view class="date-title">{{calendar.solar}}</view>
+          <view class="date-meta">
+            <view>{{calendar.year}}年 {{calendar.weekday}}</view>
+            <view wx:if="{{calendar.lunar}}">农历{{calendar.lunar}}</view>
+          </view>
+          <view class="peek"><calico-cat/></view>
+        </view>
+        <view wx:if="{{featured || state === 'loading'}}" class="featured-card" bindtap="openFeatured" hover-class="{{featured ? 'is-pressed' : 'none'}}" aria-role="{{featured ? 'button' : 'text'}}" aria-label="{{featured ? '查看' + featured.name + '的档案' + (featured.showAdoptable ? '，待领养' : '') : '正在加载今日猫猫'}}">
+          <view id="cover-{{featured.id}}" class="featured-cover {{flightStyle && archive.id === featured.id ? 'archive-flight-source' : ''}}">
+            <view wx:if="{{!featured || coverPending}}" class="sweep"/>
+            <image wx:if="{{featured.src}}" class="{{coverPending ? 'cover-wait' : revealFeatured && !featured.coverId ? 'reveal' : ''}}" bindload="coverLoaded" src="{{featured.src}}" mode="aspectFit" data-src="{{featured.src}}" binderror="coverError"/>
+            <text wx:if="{{featured.showAdoptable}}" class="cover-adoptable" aria-hidden="true">待领养</text>
+          </view>
+          <view class="featured-summary">
+            <view class="featured-description">
+              <view wx:if="{{!featured}}" class="bone featured-name-line"><view class="sweep"/></view>
+              <view wx:else class="featured-name {{revealFeatured ? 'reveal' : ''}}">{{featured.name}}</view>
+              <view wx:if="{{!featured || configPending}}" class="bone featured-meta-line"><view class="sweep"/></view>
+              <view wx:elif="{{featured.campus || featured.coat}}" class="muted {{revealFeatured || revealBrand ? 'reveal' : ''}}">{{featured.campus}}{{featured.campus && featured.coat ? ' · ' : ''}}{{featured.coat}}</view>
+            </view>
+            <view class="today-link"><view>今日猫猫</view><view class="featured-chevron" aria-hidden="true"/></view>
           </view>
         </view>
-        <view class="almanac-guidance">
-          <view class="almanac-row">
-            <view class="almanac-mark almanac-good" aria-label="今日宜">宜</view>
-            <view>{{calendar.good}}</view>
-          </view>
-          <view class="almanac-row">
-            <view class="almanac-mark" aria-label="今日忌">忌</view>
-            <view>{{calendar.avoid}}</view>
-          </view>
+        <view wx:else class="feature-state">
+          <view wx:if="{{state === 'empty'}}">暂无健康状态的公开档案</view>
+          <view wx:else>暂时无法读取档案<button class="button-plain" plain bindtap="loadFeatured">重试</button></view>
         </view>
-        <view class="almanac-note">*仅供娱乐喵</view>
+        <view class="almanac">
+          <view class="guidance">
+            <view class="almanac-row"><view class="almanac-mark good" aria-label="今日宜">宜</view><view>{{calendar.good}}</view></view>
+            <view class="almanac-row"><view class="almanac-mark" aria-label="今日忌">忌</view><view>{{calendar.avoid}}</view></view>
+          </view>
+          <view class="almanac-note">仅供娱乐</view>
+        </view>
       </view>
 
       <view class="home-actions">
         <button class="home-action" bindtap="openCategories" hover-class="home-action-pressed" hover-start-time="0" hover-stay-time="100">
           <image class="home-action-icon" src="/assets/home/categories.png" mode="aspectFit" aria-hidden="true"/>
-          <text>分类找猫</text>
+          <view>分类找猫</view>
         </button>
         <button class="home-action" bindtap="openRandom" hover-class="home-action-pressed" hover-start-time="0" hover-stay-time="100" disabled="{{randomLoading}}">
-          <image class="home-action-icon" src="/assets/home/random.png" mode="aspectFit" aria-hidden="true"/>
-          <text>{{randomLoading ? '正在传送…' : '随机传送'}}</text>
+          <image class="home-action-icon {{randomLoading ? 'rolling' : ''}}" src="/assets/home/random.png" mode="aspectFit" aria-hidden="true"/>
+          <view>{{randomLoading ? '正在传送…' : '随机传送'}}</view>
         </button>
       </view>
 
-      <view class="daily-feature">
-        <view class="subheading" aria-role="heading">今日猫猫</view>
-        <view wx:if="{{featured}}" class="featured-card" bindtap="openFeatured" hover-class="is-pressed" aria-role="button" aria-label="查看{{featured.name}}的档案">
-          <view id="cover-{{featured.id}}" class="featured-cover {{flightStyle && archive.id === featured.id ? 'archive-flight-source' : ''}}">
-            <image wx:if="{{featured.src}}" src="{{featured.src}}" mode="aspectFit" data-src="{{featured.src}}" binderror="coverError"/>
-          </view>
-          <view class="featured-summary">
-            <view class="featured-description">
-              <view class="featured-name">{{featured.name}}</view>
-              <view wx:if="{{featured.campus || featured.coat}}" class="muted">{{featured.campus}}{{featured.campus && featured.coat ? ' · ' : ''}}{{featured.coat}}</view>
-            </view>
-            <view class="featured-chevron" aria-hidden="true"/>
-          </view>
-        </view>
-        <view wx:else class="feature-state">
-          <view wx:if="{{state === 'loading'}}">正在读取猫咪档案…</view>
-          <view wx:elif="{{state === 'empty'}}">还没有公开档案</view>
-          <view wx:else>暂时无法读取档案<button class="button-plain" plain bindtap="loadFeatured">重试</button></view>
-        </view>
-      </view>
       <view wx:if="{{notice}}" class="panel school-card">
         <view class="school-card-title" aria-role="heading">{{notice.title}}</view>
         <template is="school-card-body" data="{{card: notice}}"/>

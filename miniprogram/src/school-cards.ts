@@ -1,5 +1,5 @@
 import type { components } from "../../generated/api";
-import { cream } from "./theme";
+import { muted } from "./theme";
 
 type Card = components["schemas"]["SchoolCard"];
 type TextNode = { type: "text"; text: string };
@@ -71,7 +71,7 @@ export function renderSchoolCard(card: Card) {
         // metrics so the extra underline follows any automatic wrapping.
         const extra =
           underline && strike
-            ? `text-decoration:underline solid ${cream.muted}`
+            ? `text-decoration:underline solid ${muted}`
             : decoration && "text-decoration:none";
         underlineLines[underlineLines.length - 1].push(
           inline(escaped, font, extra),

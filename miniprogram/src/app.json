@@ -8,9 +8,9 @@
   "tabBar": {
     "custom": false,
     "position": "bottom",
-    "color": "#705E4F",
-    "selectedColor": "#795438",
-    "backgroundColor": "#FAF6EF",
+    "color": "#4C5F58",
+    "selectedColor": "#236552",
+    "backgroundColor": "#F6F7F2",
     "borderStyle": "black",
     "list": [
       {
@@ -43,6 +43,6 @@
   "componentFramework": "glass-easel",
   "glassEaselWebview": true,
   "window": {
-    "backgroundColor": "#FAF6EF"
+    "backgroundColor": "#F6F7F2"
   }
 }

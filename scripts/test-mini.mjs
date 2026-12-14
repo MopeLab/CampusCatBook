@@ -1,8 +1,28 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { runInNewContext } from "node:vm";
 import { setImmediate as tick } from "node:timers/promises";
 import f from "../docs/examples.json" with { type: "json" };
+
+const { contrast, palette, presets } =
+  await import("../miniprogram/dist/theme.js");
+for (const { color, theme } of [
+  ...presets,
+  ...["#ffffff", "#000000", "#777777", "#00FF00", "#FF00FF"].map((color) => ({
+    color,
+    theme: "warm",
+  })),
+]) {
+  const p = palette(color, theme);
+  assert.equal(p.accent, color.toUpperCase());
+  assert.ok(contrast(p.accent, p.onAccent) >= 4.5);
+  for (const bg of [p.paper, p.surface, p.accentSoft]) {
+    for (const fg of [p.muted, p.ink, p.accentStrong])
+      assert.ok(contrast(bg, fg) >= 4.5, [color, bg, fg].join(" "));
+  }
+}
+assert.deepEqual(palette("invalid"), palette());
 
 const project = JSON.parse(
   readFileSync(
@@ -80,7 +100,7 @@ wx.navigateTo = (options) => {
   options.complete();
 };
 const src = "data:image/jpeg;base64,/9j/2Q==";
-openCatDetail({ ...f.page.items[0], src });
+openCatDetail({ ...f.page.items[0], src, coat: "橘系" });
 assert(!navigation.url.includes(src));
 page.onLoad(
   Object.fromEntries(
@@ -91,6 +111,9 @@ assert.equal(page.data.catId, f.details[0].id);
 mountDetail(page.data);
 assert.equal(page.data.thumbnail, src);
 assert.equal(page.data.preview.name, "团子");
+assert.equal(page.data.configPending, true);
+assert.equal(page.data.coat, "橘系");
+assert.equal(page.data.showAdoptable, true);
 assert.equal(page.data.lifeStatusLabel, "健康");
 assert.equal(page.data.lifeStatusIcon, lifeStatuses.healthy.icon);
 const edgeEvents = [];
@@ -155,7 +178,14 @@ ok(requests.shift(), {
 await tick();
 assert.equal(page.data.state, "ready");
 assert.equal(page.data.cat.name, "团子");
+assert.equal(page.data.configPending, true);
+assert.equal(page.data.revealDetail, true);
+assert.equal(page.data.coat, "橘系");
 assert.equal(page.data.neuterStatusLabel, "已绝育");
+assert.equal(page.data.genderLabel, "母");
+assert.equal(page.data.cat.adoptable, true);
+assert.equal(page.data.cat.neuterDate, "2026-11-18");
+assert.equal(page.data.cat.notes, "需要一点时间熟悉新环境。");
 assert.equal(page.data.cat.location, "图书馆南侧");
 assert.equal(page.data.cat.temperament, "亲人不可抱");
 assert.deepEqual(
@@ -173,10 +203,13 @@ assert.equal(page.data["photos[1].requested"], true);
 config.fail();
 await tick();
 assert(page.data.configError);
+assert.equal(page.data.configPending, false);
 page.config();
+assert.equal(page.data.configPending, true);
 ok(requests.shift(), f.config);
 await tick();
 assert.equal(page.data.campus, "东校区");
+assert.equal(page.data.configPending, false);
 const share = page.share();
 assert.equal(share.path, "/pages/cat/detail?id=" + f.details[0].id);
 assert(share.imageUrl.endsWith("/share"));
@@ -228,6 +261,10 @@ ok(adoptedDetail, f.details[1]);
 await tick();
 assert.equal(page.data.lifeStatusLabel, "送养");
 assert.equal(page.data.neuterStatusLabel, "未知");
+assert.equal(page.data.genderLabel, "");
+assert.equal(page.data.cat.adoptable, undefined);
+assert.equal(page.data.cat.neuterDate, undefined);
+assert.equal(page.data.cat.notes, undefined);
 assert.equal(page.data.cat.location, undefined);
 assert.equal(page.data.cat.temperament, undefined);
 assert.equal(page.data.lifeStatusIcon, lifeStatuses.adopted.icon);
@@ -243,6 +280,8 @@ await import("../miniprogram/dist/pages/categories/categories.js");
 page.onLoad();
 page.onShow();
 const old = requests.shift();
+assert.equal(page.data.configPending, false);
+assert.equal(page.data.coatsKnown, false);
 ok(requests.shift(), null, 304);
 const [orangeCoat, unknownCoat] = f.page.availableCoats;
 const coatCodes = () => page.data.coats.map(({ code }) => code);
@@ -264,6 +303,7 @@ ok(east, {
 ok(old, f.page);
 await tick();
 assert.equal(page.data.items.length, 1);
+assert.equal(page.data.items[0].showAdoptable, true);
 assert.deepEqual(coatCodes(), ["", "orange"]);
 assert.match(page.data.items[0].src, /^https:.*\/card$/);
 page.next();
@@ -277,6 +317,8 @@ assert.equal(
 continuation.fail();
 await tick();
 assert.equal(page.data.more, "error");
+assert.equal(page.data.coatsKnown, true);
+assert.equal(page.data.state, "ready");
 assert.equal(page.data.cursor, "abc");
 page.onShow();
 ok(requests.shift(), null, 304);
@@ -358,6 +400,16 @@ ok(filtered, {
 });
 await tick();
 assert.equal(page.data.state, "filtered");
+page.setData({ keyword: "团" });
+page.clearKeyword();
+const clearedSearch = requests.shift();
+assert.equal(page.data.keyword, "");
+assert.equal(
+  new URL(clearedSearch.url).searchParams.get("coatColor"),
+  "orange",
+);
+ok(clearedSearch, { ...f.page, items: [] });
+await tick();
 assert.deepEqual(coatCodes(), ["", "orange", "unknown"]);
 page.retry();
 ok(requests.shift(), {
@@ -371,11 +423,12 @@ assert.deepEqual(coatCodes(), ["", "unknown"]);
 const afterRemoval = requests.shift();
 assert.equal(new URL(afterRemoval.url).searchParams.has("coatColor"), false);
 ok(afterRemoval, {
-  items: [f.page.items[1]],
+  items: [{ ...f.page.items[1], adoptable: true }],
   nextCursor: null,
   availableCoats: [unknownCoat],
 });
 await tick();
+assert.equal(page.data.items[0].showAdoptable, false);
 selectCoat("unknown");
 const staleSelection = requests.shift();
 page.selectCampus({ detail: { value: 1 } });
@@ -461,6 +514,42 @@ page.onUnload();
 console.log("分类筛选、续页失败、返回位置、首页搜索聚焦和分享路径检查通过");
 
 const { today } = await import("../miniprogram/dist/daily.js");
+// 真机可能从模块初始化时就没有 Intl，单独加载以避开模块缓存。
+const library = { exports: {}, Intl: undefined };
+runInNewContext(
+  readFileSync(
+    new URL("../miniprogram/dist/solarlunar.js", import.meta.url),
+    "utf8",
+  ),
+  library,
+);
+const phone = {
+  exports: {},
+  Intl: undefined,
+  require(path) {
+    assert.equal(path, "./solarlunar");
+    return library.exports;
+  },
+};
+runInNewContext(
+  readFileSync(
+    new URL("../miniprogram/dist/daily.js", import.meta.url),
+    "utf8",
+  ),
+  phone,
+);
+for (const [instant, expected] of [
+  ["2026-12-14T04:00:00Z", "十一月初六"],
+  ["2026-02-16T15:59:59Z", "腊月廿九"],
+  ["2026-02-16T16:00:00Z", "正月初一"],
+  ["2025-07-25T04:00:00Z", "闰六月初一"],
+]) {
+  assert.equal(
+    phone.exports.today(Date.parse(instant)).lunar,
+    expected,
+    instant,
+  );
+}
 const beforeNewYear = today(Date.parse("2026-02-16T15:59:59Z"));
 const newYear = today(Date.parse("2026-02-16T16:00:00Z"));
 assert.equal(beforeNewYear.untilMidnight, 1000);
@@ -520,12 +609,22 @@ ok(homeConfig, { ...f.config, notice, logoId, imageProvider: "oss" });
 const feature = (cat) => ({ date: page.data.calendar.key, cat });
 ok(homeCats, feature(f.page.items[0]));
 await tick();
+assert.equal(page.data.configPending, false);
+assert.equal(page.data.logoPending, true);
+assert.equal(page.data.coverPending, true);
 const logoRequest = requests.shift();
 assert.match(logoRequest.url, new RegExp(`/media/${logoId}/logo$`));
 const logoBytes = Uint8Array.of(0x89, 0x50, 0x4e, 0x47).buffer;
 ok(logoRequest, logoBytes);
 await tick();
 assert.equal(page.data.logo, "data:image/png;base64,iVBORw==");
+assert.equal(page.data.logoPending, false);
+page.coverLoaded({ currentTarget: { dataset: { src: "stale" } } });
+assert.equal(page.data.coverPending, true);
+page.coverLoaded({
+  currentTarget: { dataset: { src: page.data.featured.src } },
+});
+assert.equal(page.data.coverPending, false);
 const { cachedLogo, loadLogo } =
   await import("../miniprogram/dist/school-logo.js");
 assert.equal(await loadLogo(logoId), cachedLogo(logoId));
@@ -564,9 +663,10 @@ const extraUnderlines = page.data.notice.underlines;
 assert.equal(extraUnderlines.length, noticeLines.length);
 assert.equal(
   extraUnderlines[1].children[0].children[0].attrs.style,
-  "font-weight:700;font-style:italic;text-decoration:underline solid #705E4F",
+  "font-weight:700;font-style:italic;text-decoration:underline solid #4C5F58",
 );
 assert.equal(page.data.featured.campus, f.config.campuses[0].name);
+assert.equal(page.data.featured.showAdoptable, true);
 assert.match(page.data.featured.src, /\/card$/);
 page.selectComponent = () => ({ coverRects: async () => null });
 navigation = undefined;
@@ -596,6 +696,7 @@ const offlineFeatured = page.loadFeatured();
 await page.loadFeatured();
 assert.equal(requests.length, 1);
 assert.equal(page.data.featured.id, f.page.items[0].id);
+assert.equal(page.data.featured.showAdoptable, true);
 assert.match(page.data.featured.src, /\/card$/);
 ok(requests.shift(), {}, 503);
 await offlineFeatured;
@@ -612,6 +713,7 @@ const featuredWithoutPhoto = page.loadFeatured();
 ok(requests.shift(), feature({ ...f.page.items[0], coverId: null }));
 await featuredWithoutPhoto;
 assert.equal(page.data.featured.src, "/assets/covers/orange.jpg");
+assert.equal(page.data.coverPending, false);
 
 // Even with a saved card, a different date starts empty and can be retried.
 const calendar = page.data.calendar;
@@ -629,10 +731,20 @@ requests.shift().fail({ errMsg: "request:fail timeout" });
 await noCache;
 assert.equal(page.data.state, "error");
 page.setData({ calendar });
-const retryFeatured = page.loadFeatured();
+page.setData({ featured: null });
+const { saveToday } = await import("../miniprogram/dist/api.js");
+saveToday(feature(f.page.items[1]));
+const outdatedFeatured = page.loadFeatured();
+assert.equal(page.data.featured, null);
 ok(requests.shift(), feature(f.page.items[1]));
+await outdatedFeatured;
+assert.equal(page.data.featured, null);
+assert.equal(page.data.state, "error");
+const retryFeatured = page.loadFeatured();
+ok(requests.shift(), feature({ ...f.page.items[1], lifeStatus: "healthy" }));
 await retryFeatured;
 assert.equal(page.data.featured.id, f.page.items[1].id);
+assert.equal(page.data.featured.showAdoptable, false);
 assert.equal(requests.length, 0);
 
 page.openCategories();
@@ -682,6 +794,7 @@ mountDetail(page.data);
 page.onShow();
 assert.equal(page.data.state, "ready");
 assert.equal(page.data.cat.id, f.details[0].id);
+assert.equal(page.data.revealDetail, false);
 assert(page.data.photos[0].requested);
 assert(!page.data.photos[1].requested);
 assert.equal(page.share().path, "/pages/cat/detail?id=" + f.details[0].id);
@@ -696,6 +809,8 @@ console.log("小黄历、首页分类入口、随机抽选及单次请求打开�
 await import("../miniprogram/dist/pages/about/about.js");
 page.onLoad();
 page.onShow();
+assert.equal(page.data.configPending, false);
+assert.equal(page.data.revealCopy, false);
 assert.equal(page.data.about.title, f.config.about.title);
 assert.equal(
   page.data.about.nodes[0].children[0].children[0].children[0].text,
@@ -726,6 +841,98 @@ assert.equal(page.data.logo, "");
 console.log("展示卡片格式、换行、缓存与弱网回退检查通过");
 
 const require = createRequire(import.meta.url);
+// Cold launch with malformed storage. Today's card can arrive before its labels.
+const homePath = "../miniprogram/dist/pages/index/index.js";
+const apiPath = "../miniprogram/dist/api.js";
+const logoPath = "../miniprogram/dist/school-logo.js";
+const coldBase = "https://cold.example.invalid/api/v1";
+require("../miniprogram/dist/env.js").base = coldBase;
+homeStorage.set("school-v1:" + coldBase, {
+  config: { ...f.config, campuses: [null] },
+  etag: "obsolete",
+});
+homeStorage.set("school-logo-v1:" + coldBase, [null]);
+for (const path of [homePath, apiPath, logoPath])
+  delete require.cache[require.resolve(path)];
+require(homePath);
+page.onLoad();
+page.onShow();
+const [coldConfig, coldToday] = requests.splice(0);
+assert.equal(coldConfig.header["If-None-Match"], undefined);
+assert.equal(page.data.configPending, true);
+assert.match(page.data.style, /#236552/);
+ok(coldToday, feature({ ...f.page.items[0], coverId: null }));
+await tick();
+assert.equal(page.data.state, "ready");
+assert.equal(page.data.configPending, true);
+assert.equal(page.data.featured.campus, "");
+coldConfig.fail();
+await tick();
+assert.equal(page.data.configPending, false);
+assert.equal(page.data.name, "校猫志");
+page.onShow();
+const [recoverConfig, wrongDay] = requests.splice(0);
+ok(recoverConfig, { ...f.config, logoId, primaryColor: "#AE3F57" });
+ok(wrongDay, { date: "2000-01-01", cat: null });
+await tick();
+assert.equal(page.data.featured.campus, f.config.campuses[0].name);
+assert.match(page.data.style, /#AE3F57/);
+assert.equal(page.data.logoPending, true);
+requests.shift().fail();
+await tick();
+assert.equal(page.data.logoPending, false);
+page.onUnload();
+delete require.cache[require.resolve(homePath)];
+require(homePath);
+page.onLoad();
+page.onShow();
+assert.equal(page.data.configPending, false);
+assert.equal(page.data.revealBrand, false);
+assert.equal(page.data.revealFeatured, false);
+assert.equal(page.data.state, "ready");
+assert.match(page.data.style, /#AE3F57/);
+for (const pending of requests.splice(0)) pending.fail();
+await tick();
+assert.equal(page.data.state, "ready");
+page.onUnload();
+console.log("冷启动、损坏缓存、分段加载、跨日响应和离线主题回退检查通过");
+
+// About content and logo settle independently, even if refresh changes logo IDs.
+const aboutPath = "../miniprogram/dist/pages/about/about.js";
+require("../miniprogram/dist/env.js").base =
+  "https://about.example.invalid/api/v1";
+for (const path of [aboutPath, apiPath, logoPath])
+  delete require.cache[require.resolve(path)];
+require(aboutPath);
+page.onLoad();
+page.onShow();
+assert.equal(page.data.configPending, true);
+requests.shift().fail();
+await tick();
+assert.equal(page.data.configPending, false);
+assert.equal(page.data.about.title, "关于校猫志");
+page.onShow();
+ok(requests.shift(), {
+  ...f.config,
+  aboutLogoId: logoId,
+  about: { title: "关于示例大学", body: [{ text: "欢迎" }] },
+});
+await tick();
+assert.equal(page.data.configPending, false);
+assert.equal(page.data.revealCopy, true);
+assert.equal(page.data.about.title, "关于示例大学");
+assert.equal(page.data.logoPending, true);
+const lateLogo = requests.shift();
+page.onShow();
+ok(requests.shift(), { ...f.config, aboutLogoId: null });
+await tick();
+ok(lateLogo, logoBytes);
+await tick();
+assert.equal(page.data.logoPending, false);
+assert.equal(page.data.logo, "");
+page.onUnload();
+console.log("关于卡片无缓存回退、正文先到和旧标识迟到检查通过");
+
 const categoryPath = "../miniprogram/dist/pages/categories/categories.js";
 const lanBase = "http://192.168.1.2:8090/api/v1";
 require("../miniprogram/dist/env.js").base = lanBase;
@@ -741,6 +948,8 @@ assert.deepEqual(
   page.data.items.map(({ src }) => src),
   ["", ""],
 );
+assert.equal(page.data.configPending, true);
+assert.equal(page.data.coatsKnown, true);
 const [schoolConfig, firstCover, staleCover] = requests.splice(0);
 assert.deepEqual(coatCodes(), ["", "orange", "unknown"]);
 assert.equal(page.data.items[0].coat, orangeCoat.label);
@@ -755,7 +964,9 @@ await tick();
 assert.equal(page.data["items[0].src"], "data:image/jpeg;base64,/9j/2Q==");
 ok(schoolConfig, f.config);
 await tick();
+assert.equal(page.data.configPending, false);
 page.clear();
+assert.equal(page.data.coatsKnown, true);
 ok(staleCover, jpeg);
 await tick();
 assert.equal(page.data["items[1].src"], undefined);
@@ -869,3 +1080,52 @@ ok(relatedImage, jpeg);
 await lanFailure;
 assert.equal(page.data["relations[0].src"], "data:image/jpeg;base64,/9j/2Q==");
 console.log("OSS 分类和详情直接使用签名链接，失败帧向 API 刷新链接");
+
+// A new gesture cancels the old reset. Hiding and detaching must release timers.
+const calicoTimers = new Set();
+let calico;
+runInNewContext(
+  readFileSync(
+    new URL("../miniprogram/dist/components/calico/calico.js", import.meta.url),
+    "utf8",
+  ),
+  {
+    Component(definition) {
+      calico = definition;
+    },
+    setTimeout(callback) {
+      calicoTimers.add(callback);
+      return callback;
+    },
+    clearTimeout(timer) {
+      calicoTimers.delete(timer);
+    },
+  },
+);
+const mascot = {
+  ...calico.methods,
+  data: { ...calico.data },
+  setData(patch) {
+    Object.assign(this.data, patch);
+  },
+};
+mascot.tap();
+assert.equal(mascot.data.pose, "wink");
+mascot.tap();
+assert.equal(mascot.data.pose, "wave");
+mascot.pet();
+assert.equal(mascot.data.pose, "nuzzle");
+assert.equal(calicoTimers.size, 1);
+const [resetCat] = calicoTimers;
+resetCat();
+assert.equal(mascot.data.pose, "");
+mascot.tap();
+assert.equal(mascot.data.pose, "peek");
+calico.pageLifetimes.hide.call(mascot);
+assert.equal(mascot.data.pose, "");
+assert.equal(calicoTimers.size, 0);
+mascot.tap();
+assert.equal(mascot.data.pose, "wink");
+calico.lifetimes.detached.call(mascot);
+assert.equal(calicoTimers.size, 0);
+console.log("三花猫轻点轮换、长按、动作复位和离页清理检查通过");

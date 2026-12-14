@@ -3,5 +3,8 @@
   "navigationStyle": "custom",
   "navigationBarTextStyle": "black",
   "disableScroll": true,
-  "usingComponents": { "cat-detail": "/components/cat-detail/cat-detail" }
+  "usingComponents": {
+    "cat-detail": "/components/cat-detail/cat-detail",
+    "calico-cat": "/components/calico/calico"
+  }
 }
