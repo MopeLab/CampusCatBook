@@ -3,6 +3,7 @@
   align-items: center;
   justify-content: center;
   background: var(--accent);
+  transition: background-color 200ms ease-out;
   border-radius: 38rpx 38rpx 0 0;
   height: 186rpx;
   margin: 24rpx 32rpx 0;
@@ -20,6 +21,29 @@
   margin-top: 0;
   padding: 44rpx 36rpx;
   border-radius: 0 0 38rpx 38rpx;
+}
+.about-card-heading {
+  min-height: 94rpx;
+}
+.about-title-line {
+  width: 50%;
+  height: 42rpx;
+}
+.about-lines {
+  display: flex;
+  flex-direction: column;
+}
+.about-line {
+  height: 26rpx;
+  margin: 14rpx 0;
+}
+.about-line-short {
+  width: 60%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .web-motion .about-band {
+    transition: none;
+  }
 }
 .about-card-heading .school-card-title {
   font-size: 44rpx;

@@ -1,15 +1,24 @@
 <import src="../../school-card-body.wxml"/>
-<view class="page-shell" style="{{style}}">
+<view class="page-shell {{webview ? 'web-motion' : ''}}" style="{{style}}">
   <view style="height:{{navTop + navHeight}}px" aria-hidden="true"/>
   <scroll-view scroll-y type="list" class="page-scroll">
     <view class="screen">
       <view class="about-band"><image class="about-cat" mode="aspectFit" src="/assets/home/calico.svg" aria-hidden="true"/></view>
       <view class="panel school-card about-copy">
         <view class="about-card-heading brand">
-          <image wx:if="{{logo}}" class="school-logo" src="{{logo}}" mode="aspectFill" aria-hidden="true"/>
-          <view class="school-card-title brand-text" aria-role="heading">{{about.title}}</view>
+          <view wx:if="{{configPending || logoPending}}" class="school-logo bone" aria-hidden="true"><view class="sweep"/></view>
+          <image wx:elif="{{logo}}" class="school-logo {{revealLogo ? 'reveal' : ''}}" src="{{logo}}" mode="aspectFill" aria-hidden="true"/>
+          <view wx:if="{{configPending}}" class="bone about-title-line" aria-label="正在加载关于信息"><view class="sweep"/></view>
+          <view wx:else class="school-card-title brand-text {{revealCopy ? 'reveal' : ''}}" aria-role="heading">{{about.title}}</view>
         </view>
-        <template is="school-card-body" data="{{card: about}}"/>
+        <view wx:if="{{configPending}}" class="school-card-body about-lines" aria-hidden="true">
+          <view class="bone about-line"><view class="sweep"/></view>
+          <view class="bone about-line"><view class="sweep"/></view>
+          <view class="bone about-line about-line-short"><view class="sweep"/></view>
+        </view>
+        <view wx:else class="{{revealCopy ? 'reveal' : ''}}">
+          <template is="school-card-body" data="{{card: about}}"/>
+        </view>
       </view>
     </view>
   </scroll-view>

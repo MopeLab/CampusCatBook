@@ -762,6 +762,8 @@ console.log("小黄历、首页分类入口、随机抽选及单次请求打开�
 await import("../miniprogram/dist/pages/about/about.js");
 page.onLoad();
 page.onShow();
+assert.equal(page.data.configPending, false);
+assert.equal(page.data.revealCopy, false);
 assert.equal(page.data.about.title, f.config.about.title);
 assert.equal(
   page.data.about.nodes[0].children[0].children[0].children[0].text,
@@ -847,6 +849,42 @@ await tick();
 assert.equal(page.data.state, "ready");
 page.onUnload();
 console.log("冷启动、损坏缓存、分段加载、跨日响应和离线主题回退检查通过");
+
+// About content and logo settle independently, even if refresh changes logo IDs.
+const aboutPath = "../miniprogram/dist/pages/about/about.js";
+require("../miniprogram/dist/env.js").base =
+  "https://about.example.invalid/api/v1";
+for (const path of [aboutPath, apiPath, logoPath])
+  delete require.cache[require.resolve(path)];
+require(aboutPath);
+page.onLoad();
+page.onShow();
+assert.equal(page.data.configPending, true);
+requests.shift().fail();
+await tick();
+assert.equal(page.data.configPending, false);
+assert.equal(page.data.about.title, "关于校猫志");
+page.onShow();
+ok(requests.shift(), {
+  ...f.config,
+  aboutLogoId: logoId,
+  about: { title: "关于示例大学", body: [{ text: "欢迎" }] },
+});
+await tick();
+assert.equal(page.data.configPending, false);
+assert.equal(page.data.revealCopy, true);
+assert.equal(page.data.about.title, "关于示例大学");
+assert.equal(page.data.logoPending, true);
+const lateLogo = requests.shift();
+page.onShow();
+ok(requests.shift(), { ...f.config, aboutLogoId: null });
+await tick();
+ok(lateLogo, logoBytes);
+await tick();
+assert.equal(page.data.logoPending, false);
+assert.equal(page.data.logo, "");
+page.onUnload();
+console.log("关于卡片无缓存回退、正文先到和旧标识迟到检查通过");
 
 const categoryPath = "../miniprogram/dist/pages/categories/categories.js";
 const lanBase = "http://192.168.1.2:8090/api/v1";
