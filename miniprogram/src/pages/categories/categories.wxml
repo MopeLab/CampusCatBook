@@ -45,7 +45,8 @@
         <view class="coat-label">{{item.label}}</view>
       </view>
       <block wx:if="{{!coatsKnown && state === 'loading'}}">
-        <view wx:for="{{[1,2,3,4,5,6,7]}}" wx:key="*this" class="bone coat-line" aria-hidden="true"><view class="sweep"/></view>
+        <!-- Match the full coat dictionary until this campus returns its subset. -->
+        <view wx:for="{{[138,138,218,112,138,112,138,164,138,138]}}" wx:key="index" class="bone coat-line" style="width:{{item}}rpx" aria-hidden="true"><view class="sweep"/></view>
       </block>
     </view>
     <button class="button-plain" size="mini" plain wx:if="{{configError}}" bindtap="config">重试学校配置</button>
