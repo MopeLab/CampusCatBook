@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { runInNewContext } from "node:vm";
 import { setImmediate as tick } from "node:timers/promises";
 import f from "../docs/examples.json" with { type: "json" };
 
@@ -513,6 +514,42 @@ page.onUnload();
 console.log("分类筛选、续页失败、返回位置、首页搜索聚焦和分享路径检查通过");
 
 const { today } = await import("../miniprogram/dist/daily.js");
+// 真机可能从模块初始化时就没有 Intl，单独加载以避开模块缓存。
+const library = { exports: {}, Intl: undefined };
+runInNewContext(
+  readFileSync(
+    new URL("../miniprogram/dist/solarlunar.js", import.meta.url),
+    "utf8",
+  ),
+  library,
+);
+const phone = {
+  exports: {},
+  Intl: undefined,
+  require(path) {
+    assert.equal(path, "./solarlunar");
+    return library.exports;
+  },
+};
+runInNewContext(
+  readFileSync(
+    new URL("../miniprogram/dist/daily.js", import.meta.url),
+    "utf8",
+  ),
+  phone,
+);
+for (const [instant, expected] of [
+  ["2026-12-14T04:00:00Z", "十一月初六"],
+  ["2026-02-16T15:59:59Z", "腊月廿九"],
+  ["2026-02-16T16:00:00Z", "正月初一"],
+  ["2025-07-25T04:00:00Z", "闰六月初一"],
+]) {
+  assert.equal(
+    phone.exports.today(Date.parse(instant)).lunar,
+    expected,
+    instant,
+  );
+}
 const beforeNewYear = today(Date.parse("2026-02-16T15:59:59Z"));
 const newYear = today(Date.parse("2026-02-16T16:00:00Z"));
 assert.equal(beforeNewYear.untilMidnight, 1000);

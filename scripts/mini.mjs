@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   writeFileSync,
 } from "node:fs";
 import { isIPv4 } from "node:net";
@@ -69,6 +70,14 @@ for (const path of [
   mkdirSync(dirname(destination), { recursive: true });
   copyFileSync(source + path, destination);
 }
+// 微信小程序使用相对路径加载 JS，把许可证随库一同打包。
+const lunarPackage = "node_modules/solarlunar/";
+const license = readFileSync(lunarPackage + "LICENSE", "utf8");
+const lunar = readFileSync(lunarPackage + "dist/solarlunar.cjs", "utf8");
+writeFileSync(
+  dir + "solarlunar.js",
+  "/*!\n" + license + "\n*/\n" + lunar.replace(/\/\/# sourceMappingURL=.*/, ""),
+);
 function git(...args) {
   try {
     return execFileSync("git", args, {
