@@ -373,3 +373,5 @@
     transform: none;
   }
 }
+
+.detail-actions .detail-button.edit-cat { color: var(--accent-strong); background: var(--accent-soft); }

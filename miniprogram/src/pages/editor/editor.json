@@ -1,0 +1,7 @@
+{
+  "navigationBarBackgroundColor": "#f6f7f2",
+  "navigationBarTextStyle": "black",
+  "navigationBarTitleText": "编辑模式",
+  "renderer": "webview",
+  "disableScroll": false
+}

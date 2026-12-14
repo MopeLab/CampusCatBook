@@ -439,3 +439,14 @@ button::after,
     animation: none;
   }
 }
+
+.edit-link {
+  margin: 18rpx auto 0;
+  padding: 16rpx 28rpx;
+  min-height: 44px;
+  font-size: 27rpx;
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-radius: 28rpx;
+  line-height: 1.6;
+}
