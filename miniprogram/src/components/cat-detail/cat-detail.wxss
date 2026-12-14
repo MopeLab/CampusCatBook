@@ -1,3 +1,5 @@
+@import "../../skeleton.wxss";
+
 .detail-copy {
   padding: 8rpx 12rpx 12rpx;
   word-break: break-all;
@@ -11,6 +13,44 @@
 .detail-copy .meta {
   font-size: 28rpx;
   margin: 12rpx 0;
+}
+.detail-name-line {
+  width: 42%;
+  height: 48rpx;
+  margin: 26rpx 0 16rpx;
+}
+.detail-status-line {
+  width: 22%;
+  height: 28rpx;
+  background: var(--line);
+}
+.detail-meta-wait {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  min-height: 45rpx;
+}
+.detail-meta-line {
+  width: 36%;
+  height: 24rpx;
+}
+.detail-fact-wait {
+  min-height: 48rpx;
+}
+.detail-key-line {
+  width: 20%;
+  height: 26rpx;
+}
+.detail-value-line {
+  width: 14%;
+  height: 28rpx;
+}
+.detail-body-line {
+  margin-top: 26rpx;
+  height: 26rpx;
+}
+.detail-short-line {
+  width: 68%;
 }
 .detail-copy .detail-life-status {
   margin-top: 28rpx;

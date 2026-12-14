@@ -10,6 +10,7 @@ import {
   placeholderCover,
   refresh,
   request,
+  school,
   validDetail,
   validId,
   type Detail,
@@ -81,10 +82,11 @@ Component({
     photos: [] as Photo[],
     cover: "",
     slide: 0,
-    style: "",
+    ...appearance(),
     navTop: 24,
     navHeight: 44,
-    name: "校猫志",
+    configPending: !school(),
+    revealDetail: false,
     configError: false,
     state: "loading",
     errorMessage: "",
@@ -99,7 +101,7 @@ Component({
       });
       if (validDetail(initialDetail) && initialDetail.id === catId) {
         activeLoads.set(this, {});
-        this.showDetail(initialDetail);
+        this.showDetail(initialDetail, false);
         this.config();
       } else {
         this.labels();
@@ -188,9 +190,14 @@ Component({
     labels() {
       const cat = this.data.cat || this.data.preview;
       const status = cat ? lifeStatuses[cat.lifeStatus] : undefined;
+      const labels = cat ? cardLabels(cat) : null;
+      const preview = this.data.preview;
+      if (labels && !labels.coat && preview?.coat && preview.coatColor === cat?.coatColor)
+        labels.coat = preview.coat;
       this.setData({
         ...appearance(),
-        ...(cat ? cardLabels(cat) : {}),
+        ...labels,
+        configPending: !school() && !this.data.configError,
         lifeStatusLabel: status?.label || "",
         lifeStatusIcon: status?.icon || "",
         statusDateLabel: status?.date || "",
@@ -199,13 +206,14 @@ Component({
     },
     config() {
       const current = activeLoads.get(this);
-      this.setData({ configError: false });
+      this.setData({ configError: false, configPending: !school() });
       void refresh().then(
         () => {
           if (activeLoads.get(this) === current) this.labels();
         },
         () => {
-          if (activeLoads.get(this) === current) this.setData({ configError: true });
+          if (activeLoads.get(this) === current)
+            this.setData({ configError: true, configPending: false });
         },
       );
     },
@@ -216,7 +224,8 @@ Component({
         this.hideArchive();
         return;
       }
-      if (this.data.state !== "ready") this.setData({ state: "loading" });
+      if (this.data.state === "error")
+        this.setData({ state: this.data.cat ? "ready" : "loading" });
       const current: DetailLoad = {};
       activeLoads.set(this, current);
       this.config();
@@ -248,7 +257,7 @@ Component({
           current.abort = undefined;
         });
     },
-    showDetail(cat: Detail) {
+    showDetail(cat: Detail, reveal = true) {
       const coverId = photoCoverId(cat.coverId);
       const hasPhotos = coverId !== null;
       const slide = hasPhotos ? Math.min(this.data.slide, cat.photoIds.length - 1) : 0;
@@ -272,6 +281,7 @@ Component({
         (hasPhotos || preview.coatColor === cat.coatColor);
       this.setData({
         cat,
+        revealDetail: reveal && !this.data.cat,
         slide,
         photos,
         aliases: cat.aliases.join("、"),
@@ -300,6 +310,9 @@ Component({
         lifeStatusIcon: "",
         genderLabel: "",
       });
+    },
+    thumbnailFailed() {
+      this.setData({ thumbnail: "" });
     },
     changePhoto(e: WechatMiniprogram.CustomEvent<{ current: number }>) {
       const slide = e.detail.current;

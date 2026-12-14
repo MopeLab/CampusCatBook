@@ -1,6 +1,15 @@
 import type { CatCard, Detail } from "./api";
 
-export type CatPreview = CatCard & { src: string };
+export type CatPreview = CatCard & { src: string; coat?: string };
+
+export function catPreview(card: CatPreview): CatPreview {
+  const { id, name, campusId, coatColor, coverId, lifeStatus, src } = card;
+  return {
+    id, name, campusId, coatColor, coverId, lifeStatus, src,
+    adoptable: card.adoptable === true,
+    coat: card.coat || "",
+  };
+}
 type CatEntry = { preview: CatPreview } | { detail: Detail };
 
 let sequence = 0;
@@ -13,12 +22,7 @@ export function openCatDetail(cat: CatPreview | Detail, onFail?: () => void) {
   const token = String(++sequence);
   // Keep thumbnail bytes, signed URLs and archive content out of route parameters.
   if ("photoIds" in cat) pending = { token, id, entry: { detail: cat } };
-  else {
-    const { name, campusId, coatColor, coverId, lifeStatus, src } = cat;
-    pending = {
-      token, id, entry: { preview: { id, name, campusId, coatColor, coverId, lifeStatus, src } },
-    };
-  }
+  else pending = { token, id, entry: { preview: catPreview(cat) } };
   navigateToCat("/pages/cat/detail?id=" + id + "&entry=" + token, () => {
     if (pending?.token === token) pending = undefined;
     onFail?.();

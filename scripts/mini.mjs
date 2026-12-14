@@ -43,6 +43,7 @@ const tabIcons = app.tabBar.list
 for (const path of [
   "app.json",
   "app.wxss",
+  "skeleton.wxss",
   "archive-transition.wxml",
   "school-card-body.wxml",
   "assets/coats/unknown.png",
