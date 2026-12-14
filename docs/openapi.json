@@ -557,7 +557,7 @@
       "get": {
         "summary": "查询后台档案列表",
         "description": "按更新时间降序，时间相同按 ID 升序。status=published 时仅按公开版匹配校区和关键词，其他情况下可匹配草稿或公开版。摘要中的名字和编辑者优先取草稿。",
-        "security": [{ "AdminSession": [] }],
+        "security": [{ "AdminSession": [] }, { "MiniEditor": [] }],
         "parameters": [
           {
             "name": "offset",
@@ -600,7 +600,10 @@
       },
       "post": {
         "summary": "新建空草稿",
-        "security": [{ "AdminSession": [], "CsrfCookie": [], "CsrfToken": [] }],
+        "security": [
+          { "AdminSession": [], "CsrfCookie": [], "CsrfToken": [] },
+          { "MiniEditor": [] }
+        ],
         "responses": {
           "201": {
             "description": "新建档案。",
@@ -647,13 +650,13 @@
           "403": { "$ref": "#/components/responses/Forbidden" },
           "default": { "$ref": "#/components/responses/Problem" }
         },
-        "security": [{ "AdminSession": [] }]
+        "security": [{ "AdminSession": [] }, { "MiniEditor": [] }]
       }
     },
     "/admin/cats/{id}": {
       "get": {
         "summary": "读取档案的公开版和草稿",
-        "security": [{ "AdminSession": [] }],
+        "security": [{ "AdminSession": [] }, { "MiniEditor": [] }],
         "parameters": [
           {
             "name": "id",
@@ -683,7 +686,7 @@
       "get": {
         "summary": "搜索可关联的猫咪档案",
         "description": "管理员和编辑员可用。按当前主名或别名搜索，草稿优先，排除正在编辑的档案，最多返回 20 条。",
-        "security": [{ "AdminSession": [] }],
+        "security": [{ "AdminSession": [] }, { "MiniEditor": [] }],
         "parameters": [
           {
             "name": "id",
@@ -720,7 +723,10 @@
       "put": {
         "summary": "完整替换草稿",
         "description": "省略 draft.relations 或传 null 时沿用原有关联。传空数组清空此档案录入的关系。对方档案已录入时返回 409 和 relation_conflict。",
-        "security": [{ "AdminSession": [], "CsrfCookie": [], "CsrfToken": [] }],
+        "security": [
+          { "AdminSession": [], "CsrfCookie": [], "CsrfToken": [] },
+          { "MiniEditor": [] }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -760,7 +766,10 @@
       "post": {
         "summary": "发布指定版本的草稿",
         "description": "需有草稿，且主名、启用校区、花色与关联图片通过校验。无草稿时返回 409 和 invalid_state。",
-        "security": [{ "AdminSession": [], "CsrfCookie": [], "CsrfToken": [] }],
+        "security": [
+          { "AdminSession": [], "CsrfCookie": [], "CsrfToken": [] },
+          { "MiniEditor": [] }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -801,7 +810,10 @@
       "post": {
         "summary": "下架当前公开版本",
         "description": "保留现有草稿。没有草稿时从刚下架的公开版复制。未公开的档案返回 409 和 invalid_state。",
-        "security": [{ "AdminSession": [], "CsrfCookie": [], "CsrfToken": [] }],
+        "security": [
+          { "AdminSession": [], "CsrfCookie": [], "CsrfToken": [] },
+          { "MiniEditor": [] }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -943,14 +955,17 @@
             }
           }
         },
-        "security": [{ "AdminSession": [], "CsrfCookie": [], "CsrfToken": [] }]
+        "security": [
+          { "AdminSession": [], "CsrfCookie": [], "CsrfToken": [] },
+          { "MiniEditor": [] }
+        ]
       }
     },
     "/admin/media/{id}/{size}": {
       "get": {
         "summary": "预览后台媒体",
         "description": "后台可预览未发布的猫照。管理员可预览学校与关于标识。编辑员可预览自己上传的关于标识或当前启用的独立关于标识。",
-        "security": [{ "AdminSession": [] }],
+        "security": [{ "AdminSession": [] }, { "MiniEditor": [] }],
         "parameters": [
           {
             "name": "id",
@@ -1007,7 +1022,7 @@
           "403": { "$ref": "#/components/responses/Forbidden" },
           "default": { "$ref": "#/components/responses/Problem" }
         },
-        "security": [{ "AdminSession": [] }]
+        "security": [{ "AdminSession": [] }, { "MiniEditor": [] }]
       },
       "put": {
         "description": "管理员或编辑员保存两张卡片，须提供后台会话及 X-CSRF。",
@@ -1035,7 +1050,10 @@
           "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
           "default": { "$ref": "#/components/responses/Problem" }
         },
-        "security": [{ "AdminSession": [], "CsrfCookie": [], "CsrfToken": [] }]
+        "security": [
+          { "AdminSession": [], "CsrfCookie": [], "CsrfToken": [] },
+          { "MiniEditor": [] }
+        ]
       }
     },
     "/admin/settings": {
@@ -1158,7 +1176,9 @@
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
           "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "503": { "$ref": "#/components/responses/Unavailable" },
           "default": { "$ref": "#/components/responses/Problem" }
         }
       }
@@ -1228,6 +1248,102 @@
           "200": {
             "description": "数据库可连接、迁移已应用且本地媒体目录可写，无响应体。"
           },
+          "503": { "$ref": "#/components/responses/Unavailable" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/wechat/login": {
+      "post": {
+        "summary": "用微信临时凭证获取编辑会话或本人 OpenID",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/WeChatLoginInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "按 identifyOnly 返回身份或会话。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    { "$ref": "#/components/schemas/WeChatIdentity" },
+                    { "$ref": "#/components/schemas/MiniSession" }
+                  ]
+                }
+              }
+            }
+          },
+          "204": { "description": "无编辑权限，保持静默。" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "503": { "$ref": "#/components/responses/Unavailable" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/admin/auth/openids": {
+      "get": {
+        "summary": "读取微信绑定",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "query",
+            "schema": { "type": "string", "format": "uuid" },
+            "description": "默认本人，仅管理员可指定他人。"
+          }
+        ],
+        "security": [{ "AdminSession": [] }],
+        "responses": {
+          "200": {
+            "description": "当前小程序的绑定",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Bindings" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      },
+      "put": {
+        "summary": "替换微信绑定并撤销目标账号会话",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "query",
+            "schema": { "type": "string", "format": "uuid" },
+            "description": "默认本人，仅管理员可指定他人。"
+          }
+        ],
+        "security": [{ "AdminSession": [], "CsrfCookie": [], "CsrfToken": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/BindingsInput" }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "绑定已更新。" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
           "503": { "$ref": "#/components/responses/Unavailable" },
           "default": { "$ref": "#/components/responses/Problem" }
         }
@@ -2338,7 +2454,8 @@
             "maxLength": 256,
             "description": "至少一个大写字母、一个小写字母和一个数字，符号可选。"
           },
-          "role": { "type": "string", "enum": ["Admin", "Editor"] }
+          "role": { "type": "string", "enum": ["Admin", "Editor"] },
+          "openIds": { "$ref": "#/components/schemas/OpenIds" }
         }
       },
       "AccountUpdateInput": {
@@ -2386,6 +2503,64 @@
           },
           "hasMore": { "type": "boolean" }
         }
+      },
+      "OpenId": { "type": "string", "pattern": "^[a-zA-Z0-9_-]{16,128}$" },
+      "OpenIds": {
+        "type": "array",
+        "items": { "$ref": "#/components/schemas/OpenId" },
+        "maxItems": 3,
+        "uniqueItems": true
+      },
+      "WeChatLoginInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code"],
+        "properties": {
+          "code": { "type": "string", "minLength": 1, "maxLength": 256 },
+          "identifyOnly": {
+            "type": "boolean",
+            "description": "只获取本人 OpenID，不签发编辑凭证。"
+          }
+        }
+      },
+      "MiniSession": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["token", "userId", "expiresIn"],
+        "properties": {
+          "token": { "type": "string" },
+          "userId": { "type": "string", "format": "uuid" },
+          "expiresIn": { "type": "integer", "const": 3600 }
+        }
+      },
+      "WeChatIdentity": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["openId"],
+        "properties": { "openId": { "$ref": "#/components/schemas/OpenId" } }
+      },
+      "Bindings": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "openIds"],
+        "properties": {
+          "version": { "type": "integer", "minimum": 1 },
+          "openIds": { "$ref": "#/components/schemas/OpenIds" }
+        }
+      },
+      "BindingsInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["expectedVersion", "openIds", "currentPassword"],
+        "properties": {
+          "expectedVersion": { "type": "integer", "minimum": 1 },
+          "openIds": { "$ref": "#/components/schemas/OpenIds" },
+          "currentPassword": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 256
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -2406,6 +2581,11 @@
         "in": "header",
         "name": "X-CSRF",
         "description": "GET /admin/auth/csrf 返回的 token。与同一会话的防伪 Cookie 一起提交。"
+      },
+      "MiniEditor": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "微信编辑凭证，有效期一小时。仅限档案、媒体和展示卡片，按编辑员授权。"
       }
     },
     "responses": {

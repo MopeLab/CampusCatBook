@@ -26,6 +26,9 @@ public partial class Flow : IAsyncLifetime
         factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b
             .UseSetting("ConnectionStrings:Db", $"Host=127.0.0.1;Port=55432;Username=cats;Password={password};Database={database};Ssl Mode=Disable;GSS Encryption Mode=Disable;Timeout=5")
             .UseSetting("MediaRoot", root)
+            .UseSetting("WeChat:AppId", "test")
+            .UseSetting("WeChat:Secret", "synthetic")
+            .ConfigureServices(services => services.AddSingleton<WeChatExchange>(new FakeWeChat()))
             .ConfigureServices(services => services.AddSingleton<TimeProvider>(clock))
             .ConfigureLogging(logging => logging.ClearProviders().AddProvider(adminCredentials)));
         client = Client();

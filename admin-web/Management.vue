@@ -60,6 +60,52 @@ const username = ref(""),
   password = ref(""),
   role = ref("Editor"),
   current = ref("");
+const initialIds = ref("");
+const binding = ref<{
+  name: string;
+  path: string;
+  version: number;
+  text: string;
+}>();
+const parseIds = (text: string) => text.split(/\s+/).filter(Boolean);
+async function readBindings(account?: Account) {
+  const path = "/admin/auth/openids" + (account ? "?userId=" + account.id : "");
+  const value = await request<{ openIds: string[]; version: number }>(path);
+  current.value = "";
+  binding.value = {
+    name: account?.username ?? props.username,
+    path,
+    version: value.version,
+    text: value.openIds.join("\n"),
+  };
+  baseline.value = JSON.stringify(binding.value);
+}
+function saveBindings() {
+  const b = binding.value;
+  if (
+    !b ||
+    !confirm(
+      "保存后将撤销 " +
+        b.name +
+        " 的现有登录。确认这些微信用户可以编辑和发布内容？",
+    )
+  )
+    return;
+  run(async () => {
+    try {
+      await request(b.path, "PUT", {
+        expectedVersion: b.version,
+        openIds: parseIds(b.text),
+        currentPassword: current.value,
+      });
+    } finally {
+      current.value = "";
+    }
+    binding.value = undefined;
+    if (b.name === props.username) emit("signedOut");
+    else await users();
+  }, "微信绑定已更新");
+}
 const objectId = ref(""),
   from = ref(""),
   until = ref(""),
@@ -80,7 +126,7 @@ function applyPreset(preset: (typeof presets)[number]) {
   settings.value.primaryColor = preset.color;
 }
 const currentSettings = computed(
-  () => settings.value ?? images.value ?? cards.value,
+  () => settings.value ?? images.value ?? cards.value ?? binding.value,
 );
 const dirty = computed(
   () =>
@@ -110,6 +156,7 @@ const aboutLogoPreview = computed(() => {
 const actions: Record<string, string> = {
   publish: "发布档案",
   unpublish: "下架档案",
+  "user.wechat": "修改微信绑定",
   "user.create": "创建账号",
   "user.disable": "停用账号",
   "user.update": "调整账号",
@@ -196,8 +243,9 @@ function add() {
       username: username.value,
       password: password.value,
       role: role.value,
+      openIds: parseIds(initialIds.value),
     });
-    username.value = password.value = "";
+    initialIds.value = username.value = password.value = "";
     await users();
   }, "账号已创建");
 }
@@ -240,6 +288,8 @@ function reload() {
   if (props.tab === "学校设置") run(() => school());
   if (props.tab === "展示卡片") run(() => schoolCards());
   if (props.tab === "图片存储") run(() => imageSettings());
+  binding.value = undefined;
+  if (props.tab === "微信绑定") run(() => readBindings());
   if (props.tab === "人员账号") run(users);
   if (props.tab === "操作记录") run(() => query());
 }
@@ -527,7 +577,34 @@ onUnmounted(() => window.removeEventListener("beforeunload", guard));
         </label>
         <button class="primary" :disabled="!dirty">保存图片设置</button>
       </form>
-      <template v-if="tab === '人员账号'">
+      <form v-if="binding" @submit.prevent="saveBindings">
+        <h2>{{ binding.name }} 的微信绑定</h2>
+        <p>
+          在本校小程序「关于」页连点 5 次版本号，长按复制
+          OpenID。绑定后可在首页连点 3 次校名进入编辑模式。
+        </p>
+        <label
+          >OpenID（每行一个，最多三个，清空可全部解绑）<textarea
+            v-model="binding.text"
+            rows="4"
+            spellcheck="false"
+          />
+        </label>
+        <label
+          >输入当前登录账号 {{ props.username }} 的密码确认<input
+            type="password"
+            v-model="current"
+            required
+            autocomplete="current-password"
+        /></label>
+        <div class="row">
+          <button class="primary" :disabled="!dirty">保存绑定</button>
+          <button v-if="tab === '人员账号'" type="button" @click="reload">
+            返回账号列表
+          </button>
+        </div>
+      </form>
+      <template v-else-if="tab === '人员账号'">
         <form @submit.prevent="add">
           <div class="grid">
             <label
@@ -553,6 +630,14 @@ onUnmounted(() => window.removeEventListener("beforeunload", guard));
             >密码为 8 至 256
             位，须含大小写字母和数字。编辑员可直接发布与下架档案。</small
           >
+          <label
+            >微信 OpenID（选填，每行一个，最多三个）<textarea
+              rows="3"
+              spellcheck="false"
+              v-model="initialIds"
+              placeholder="关于页连点 5 次版本号，长按复制"
+            />
+          </label>
           <button class="primary">创建账号</button>
         </form>
         <div class="entry" v-for="u in accounts">
@@ -562,6 +647,7 @@ onUnmounted(() => window.removeEventListener("beforeunload", guard));
             }}
             ·
             {{ u.enabled ? "已启用" : "已停用" }}
+            <button @click="run(() => readBindings(u))">微信绑定</button>
             <button @click="update(u, true)">
               改为{{ u.role === "Admin" ? "编辑员" : "管理员" }}
             </button>

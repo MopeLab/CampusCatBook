@@ -143,7 +143,13 @@ API 服务返回的应用错误使用 `application/problem+json`。其中 `statu
 
 ## 后台管理接口
 
-以下路径相对 `/api/v1/admin`。后台会话 Cookie 为 `__Host-session`，防伪 Cookie 为 `__Host-csrf`。两者均为 Secure、HttpOnly、SameSite=Strict。后台写请求携带防伪 Cookie，并将接口返回的令牌设为 `X-CSRF`。登录和获取防伪令牌可在未登录时调用，其余接口需要后台会话。登录、退出或切换会话后，在下一次写请求前重新获取防伪令牌。
+以下路径相对 `/api/v1/admin`。后台会话 Cookie 为 `__Host-session`，防伪 Cookie 为 `__Host-csrf`。两者均为 Secure、HttpOnly、SameSite=Strict。后台写请求携带防伪 Cookie，并将接口返回的令牌设为 `X-CSRF`。登录和获取防伪令牌可在未登录时调用，其余接口需要后台会话，另支持下述受限微信编辑凭证。登录、退出或切换会话后，在下一次写请求前重新获取防伪令牌。
+
+### 微信编辑凭证与绑定
+
+- 小程序调用 `wx.login` 后向 `POST /api/v1/wechat/login` 提交一次性 `code`。仅服务端调用微信 code2Session。传 `identifyOnly: true` 只返回本人 `openId`。默认模式下，未绑定、停用、锁定或无权限返回 204，否则返回 `token`、`userId` 和秒数 `expiresIn`。未配置返回 503，凭证无效返回 401。登录每分钟全实例最多 30 次。
+- 一小时内可用 `Authorization: Bearer <token>` 访问 `/admin/cats`、`/admin/media` 及其子路径和 `/admin/school-cards`。按编辑员授权，无需 Cookie 或 CSRF。每次核验 AppID、绑定、账号、角色和安全戳。管理员也不能用此凭证操作账号、学校设置、学校标识或审计。小程序退出仅清除本机会话。
+- Web 后台 `GET /auth/openids` 返回 `version` 和 `openIds`。用 `PUT /auth/openids` 提交 `expectedVersion`、完整 `openIds` 和当前操作者的 `currentPassword`，成功返回 204，撤销目标账号旧会话。两个接口均默认本人，管理员可用查询参数 `userId` 指定目标。创建账号时也可提交 `openIds`。每个 AppID 下每账号最多三个，区分大小写，空数组解绑，版本冲突或已绑定他人返回 409。使用 Identity 的现有外部登录表，无需迁移。强制重置管理员也会清除其微信绑定。
 
 ### 登录与会话
 

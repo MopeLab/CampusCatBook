@@ -11,6 +11,8 @@ x-api: &api
   environment:
     ConnectionStrings__Db: Host=db;Database=cats;Username=cats;Timeout=5;GSS Encryption Mode=Disable
     DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    WeChat__AppId: ${WX_APPID:-}
+    WeChat__Secret: ${WX_SECRET:-}
     MediaRoot: /photos
     ImageOss__Bucket: ${OSS_BUCKET:-}
     ImageOss__Region: ${OSS_REGION:-}
