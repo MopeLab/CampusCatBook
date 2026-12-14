@@ -31,7 +31,7 @@
             <view>{{calendar.year}}年 {{calendar.weekday}}</view>
             <view wx:if="{{calendar.lunar}}">农历{{calendar.lunar}}</view>
           </view>
-          <image class="peek" src="/assets/home/calico.svg" mode="aspectFit" aria-hidden="true"/>
+          <view class="peek"><calico-cat/></view>
         </view>
         <view wx:if="{{featured || state === 'loading'}}" class="featured-card" bindtap="openFeatured" hover-class="{{featured ? 'is-pressed' : 'none'}}" aria-role="{{featured ? 'button' : 'text'}}" aria-label="{{featured ? '查看' + featured.name + '的档案' + (featured.showAdoptable ? '，待领养' : '') : '正在加载今日猫猫'}}">
           <view id="cover-{{featured.id}}" class="featured-cover {{flightStyle && archive.id === featured.id ? 'archive-flight-source' : ''}}">

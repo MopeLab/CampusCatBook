@@ -50,13 +50,21 @@ for (const path of [
   "assets/coats/unknown.png",
   "assets/home/categories.png",
   "assets/home/random.png",
-  "assets/home/calico.svg",
+  "components/calico/head.svg",
+  "components/calico/paw.svg",
+  "components/calico/wave.svg",
+  "components/calico/heart.svg",
+  "components/calico/spark.svg",
   ...assetFolders.flatMap((folder) =>
     readdirSync(source + folder)
       .filter((name) => /\.(jpg|png)$/.test(name))
       .map((name) => folder + "/" + name),
   ),
-  ...[...app.pages, "components/cat-detail/cat-detail"].flatMap((page) => {
+  ...[
+    ...app.pages,
+    "components/cat-detail/cat-detail",
+    "components/calico/calico",
+  ].flatMap((page) => {
     const styles = page + ".wxss";
     return [
       page + ".json",

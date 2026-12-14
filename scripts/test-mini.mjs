@@ -1080,3 +1080,52 @@ ok(relatedImage, jpeg);
 await lanFailure;
 assert.equal(page.data["relations[0].src"], "data:image/jpeg;base64,/9j/2Q==");
 console.log("OSS 分类和详情直接使用签名链接，失败帧向 API 刷新链接");
+
+// A new gesture cancels the old reset. Hiding and detaching must release timers.
+const calicoTimers = new Set();
+let calico;
+runInNewContext(
+  readFileSync(
+    new URL("../miniprogram/dist/components/calico/calico.js", import.meta.url),
+    "utf8",
+  ),
+  {
+    Component(definition) {
+      calico = definition;
+    },
+    setTimeout(callback) {
+      calicoTimers.add(callback);
+      return callback;
+    },
+    clearTimeout(timer) {
+      calicoTimers.delete(timer);
+    },
+  },
+);
+const mascot = {
+  ...calico.methods,
+  data: { ...calico.data },
+  setData(patch) {
+    Object.assign(this.data, patch);
+  },
+};
+mascot.tap();
+assert.equal(mascot.data.pose, "wink");
+mascot.tap();
+assert.equal(mascot.data.pose, "wave");
+mascot.pet();
+assert.equal(mascot.data.pose, "nuzzle");
+assert.equal(calicoTimers.size, 1);
+const [resetCat] = calicoTimers;
+resetCat();
+assert.equal(mascot.data.pose, "");
+mascot.tap();
+assert.equal(mascot.data.pose, "peek");
+calico.pageLifetimes.hide.call(mascot);
+assert.equal(mascot.data.pose, "");
+assert.equal(calicoTimers.size, 0);
+mascot.tap();
+assert.equal(mascot.data.pose, "wink");
+calico.lifetimes.detached.call(mascot);
+assert.equal(calicoTimers.size, 0);
+console.log("三花猫轻点轮换、长按、动作复位和离页清理检查通过");

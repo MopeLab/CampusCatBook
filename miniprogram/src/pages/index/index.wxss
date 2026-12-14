@@ -42,7 +42,6 @@
   padding: 14rpx 26rpx;
   background: var(--accent);
   color: var(--on-accent);
-  pointer-events: none;
 }
 .date-title {
   font-size: 44rpx;

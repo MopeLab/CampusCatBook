@@ -3,7 +3,9 @@
   <view style="height:{{navTop + navHeight}}px" aria-hidden="true"/>
   <scroll-view scroll-y type="list" class="page-scroll">
     <view class="screen">
-      <view class="about-band"><image class="about-cat" mode="aspectFit" src="/assets/home/calico.svg" aria-hidden="true"/></view>
+      <view class="about-band">
+        <view class="about-cat"><calico-cat/></view>
+      </view>
       <view class="panel school-card about-copy">
         <view class="about-card-heading brand">
           <view wx:if="{{configPending || logoPending}}" class="school-logo bone" aria-hidden="true"><view class="sweep"/></view>
