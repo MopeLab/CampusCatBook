@@ -38,15 +38,21 @@ Page({
     ...archiveData,
     navTop: 24,
     navHeight: 44,
-    schoolName: "",
-    logo: "",
+    configPending: !school(),
+    logoPending: false,
+    revealBrand: false,
+    revealLogo: false,
+    revealFeatured: false,
+    coverPending: false,
+    schoolName: school()?.schoolName || "",
+    logo: cachedLogo(school()?.logoId),
     notice: null as ReturnType<typeof renderSchoolCard> | null,
     calendar: today(),
     featured: null as Featured | null,
     randomLoading: false,
     state: "loading",
   },
-  sequence: 0,
+  coverRequest: undefined as Promise<string> | undefined,
   midnight: 0,
   alive: true,
   retried: false,
@@ -57,12 +63,16 @@ Page({
     this.setData({ ...navigationMetrics(), webview: this.renderer === "webview" });
   },
   onShow() {
+    const initial = school();
     this.applyConfig();
     void refresh().then(
       () => {
-        if (this.alive) this.applyConfig();
+        if (this.alive && school() !== initial) this.applyConfig();
       },
-      () => {},
+      () => {
+        if (this.alive && this.data.configPending)
+          this.setData({ configPending: false, revealBrand: true });
+      },
     );
     this.updateToday();
   },
@@ -85,23 +95,30 @@ Page({
   applyConfig() {
     const config = school();
     const logoId = config?.logoId;
+    const logo = cachedLogo(logoId);
     if (logoId)
       void loadLogo(logoId).then(
         (logo) => {
           if (
             this.alive &&
             school()?.logoId === logoId &&
-            this.data.logo !== logo
+            (this.data.logo !== logo || this.data.logoPending)
           )
-            this.setData({ logo });
+            this.setData({ logo, logoPending: false, revealLogo: true });
         },
-        () => {},
+        () => {
+          if (this.alive && school()?.logoId === logoId)
+            this.setData({ logoPending: false });
+        },
       );
     const featured = this.data.featured;
     this.setData({
       ...appearance(),
       schoolName: config?.schoolName || "",
-      logo: cachedLogo(logoId),
+      configPending: !config,
+      revealBrand: !!config && this.data.configPending,
+      logo,
+      logoPending: !!logoId && !logo,
       notice: config?.notice ? renderSchoolCard(config.notice) : null,
       featured: featured && { ...featured, ...cardLabels(featured) },
     });
@@ -122,30 +139,20 @@ Page({
   },
   async loadFeatured() {
     if (this.featuredRequest) return;
-    const seq = ++this.sequence;
     if (this.data.state === "error") this.setData({ state: "loading" });
     if (this.data.state === "loading") {
       const saved = cachedToday(this.data.calendar.key);
-      if (saved) this.showFeatured(saved.cat);
+      if (saved) this.showFeatured(saved.cat, true);
     }
     const pending = request<TodayCat>("/cats/today");
     this.featuredRequest = pending;
     try {
       const { status, data } = await pending.response;
       if (this.featuredRequest !== pending) return;
-      if (status !== 200 || !validToday(data)) throw Error();
+      if (status !== 200 || !validToday(data) || data.date !== this.data.calendar.key)
+        throw Error();
       saveToday(data);
       this.showFeatured(data.cat);
-      const cat = this.data.featured;
-      const coverId = cat && photoCoverId(cat.coverId);
-      if (cat && !cat.src && coverId) {
-        void lanCover(coverId).then(
-          (cover) => {
-            if (seq === this.sequence) this.setData({ "featured.src": cover });
-          },
-          () => {},
-        );
-      }
     } catch {
       if (this.featuredRequest === pending && this.data.state === "loading")
         this.setData({ state: "error" });
@@ -153,9 +160,10 @@ Page({
       if (this.featuredRequest === pending) this.featuredRequest = undefined;
     }
   },
-  showFeatured(cat: CatCard | null) {
+  showFeatured(cat: CatCard | null, cached = false) {
     if (!cat) {
-      this.setData({ featured: null, state: "empty" });
+      this.coverRequest = undefined;
+      this.setData({ featured: null, state: "empty", coverPending: false });
       return;
     }
     this.retried = false;
@@ -163,13 +171,42 @@ Page({
     const src =
       cardImage(cat) ||
       (previous?.coverId === cat.coverId ? previous.src : "");
-    this.setData({ featured: { ...cat, ...cardLabels(cat), src }, state: "ready" });
+    const coverId = photoCoverId(cat.coverId);
+    this.setData({
+      featured: { ...cat, ...cardLabels(cat), src },
+      state: "ready",
+      revealFeatured: !cached && !previous,
+      coverPending: !!coverId &&
+        (previous?.coverId !== coverId || this.data.coverPending || !previous.src),
+    });
+    // A cached card and its refresh can share the same in-flight LAN image.
+    if (src || previous?.coverId !== coverId) this.coverRequest = undefined;
+    if (coverId && !src && !this.coverRequest)
+      void this.resolveCover(lanCover(coverId));
+  },
+  async resolveCover(pending: Promise<string>) {
+    this.coverRequest = pending;
+    try {
+      const src = await pending;
+      if (this.coverRequest === pending) this.setData({ "featured.src": src });
+    } catch {
+      if (this.coverRequest === pending) this.setData({ coverPending: false });
+    } finally {
+      if (this.coverRequest === pending) this.coverRequest = undefined;
+    }
+  },
+  coverLoaded(e: WechatMiniprogram.CustomEvent) {
+    if (this.data.coverPending && this.data.featured?.src === e.currentTarget.dataset.src)
+      this.setData({ coverPending: false });
   },
   cancelFeatured() {
     const pending = this.featuredRequest;
     this.featuredRequest = undefined;
     pending?.abort();
-    ++this.sequence;
+    if (this.coverRequest) {
+      this.coverRequest = undefined;
+      this.setData({ coverPending: false });
+    }
   },
   coverError(e: WechatMiniprogram.CustomEvent) {
     const cat = this.data.featured;
@@ -177,15 +214,12 @@ Page({
     const coverId = photoCoverId(cat.coverId);
     if (!coverId) return;
     this.setData({ "featured.src": "" });
-    if (!cat.coverUrl || this.retried) return;
+    if (!cat.coverUrl || this.retried) {
+      this.setData({ coverPending: false });
+      return;
+    }
     this.retried = true;
-    const seq = this.sequence;
-    void imageLink(coverId, "card").then(
-      (src) => {
-        if (seq === this.sequence) this.setData({ "featured.src": src });
-      },
-      () => {},
-    );
+    void this.resolveCover(imageLink(coverId, "card"));
   },
   openFeatured() {
     const cat = this.data.featured;

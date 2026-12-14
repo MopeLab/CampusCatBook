@@ -6,7 +6,8 @@
     <view class="category-heading">
       <view class="title" aria-role="heading">分类</view>
       <view class="category-pickers">
-      <picker class="campus-picker" range="{{campuses}}" range-key="name" value="{{campus}}" bindchange="selectCampus" aria-label="切换校区，当前{{campuses[campus].name}}">
+      <view wx:if="{{configPending}}" class="bone campus-line" aria-label="正在加载校区"><view class="sweep"/></view>
+      <picker wx:else class="campus-picker" range="{{campuses}}" range-key="name" value="{{campus}}" bindchange="selectCampus" aria-label="切换校区，当前{{campuses[campus].name}}">
         <view class="campus-picker-inner">
           <text class="category-picker-text" max-lines="1" overflow="ellipsis">{{campuses[campus].name}}</text><view class="campus-chevron" aria-hidden="true"/>
         </view>
@@ -43,10 +44,13 @@
         </view>
         <view class="coat-label">{{item.label}}</view>
       </view>
+      <block wx:if="{{!coatsKnown && state === 'loading'}}">
+        <view wx:for="{{[1,2,3,4,5,6,7]}}" wx:key="*this" class="bone coat-line" aria-hidden="true"><view class="sweep"/></view>
+      </block>
     </view>
     <button class="button-plain" size="mini" plain wx:if="{{configError}}" bindtap="config">重试学校配置</button>
   </view>
-  <view wx:if="{{state === 'ready'}}" class="cards">
+  <view wx:if="{{state === 'ready'}}" class="cards reveal">
     <view wx:for="{{items}}" wx:key="id" class="card" hover-class="card-pressed" aria-role="button" aria-label="查看{{item.name}}的档案，{{item.campus}} {{item.coat}} {{item.lifeLabel}}{{item.showAdoptable ? '，待领养' : ''}}" data-id="{{item.id}}" bindtap="openCat">
       <view id="cover-{{item.id}}" class="card-cover {{flightStyle && archive.id === item.id ? 'archive-flight-source' : ''}}">
         <image wx:if="{{item.src}}" src="{{item.src}}" data-index="{{index}}" data-src="{{item.src}}" mode="aspectFit" lazy-load="{{!lanCovers || !!item.coverUrl}}" binderror="coverError"/>
@@ -54,11 +58,22 @@
       </view>
       <view class="card-body">
         <view class="card-heading"><view class="card-name">{{item.name}}</view><view wx:if="{{item.lifeLabel}}" class="card-status">{{item.lifeLabel}}</view></view>
-        <view class="muted">{{item.campus || '校区待更新'}} · {{item.coat || '花色待更新'}}</view>
+        <view wx:if="{{configPending && !item.campus}}" class="muted card-meta-pending">
+          <view class="bone campus-name-line"/><text wx:if="{{item.coat}}"> · {{item.coat}}</text>
+        </view>
+        <view wx:else class="muted">{{item.campus || '校区待更新'}} · {{item.coat || '花色待更新'}}</view>
       </view>
     </view>
   </view>
-  <view wx:elif="{{state === 'loading'}}" class="panel state-panel">正在读取档案…</view>
+  <view wx:elif="{{state === 'loading'}}" class="cards" aria-label="正在加载猫咪档案">
+    <view wx:for="{{[1,2,3,4,5,6]}}" wx:key="*this" class="card" aria-hidden="true">
+      <view class="card-cover"><view class="sweep"/></view>
+      <view class="card-body">
+        <view class="bone card-name-line"><view class="sweep"/></view>
+        <view class="bone card-meta-line"><view class="sweep"/></view>
+      </view>
+    </view>
+  </view>
   <view wx:elif="{{state === 'empty'}}" class="panel state-panel">还没有公开档案</view>
   <view wx:elif="{{state === 'filtered'}}" class="panel state-panel">没有匹配的猫咪<button class="button-plain" plain bindtap="clear">清空筛选</button></view>
   <view wx:else class="panel state-panel">网络连接失败<button class="button-plain" plain bindtap="retry">重试</button></view>

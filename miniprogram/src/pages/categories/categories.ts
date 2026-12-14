@@ -57,7 +57,9 @@ function describe(card: CatCard, coats: (CoatOption | typeof allCoats)[]) {
 Page({
   data: {
     webview: false,
-    style: "",
+    style: appearance().style,
+    configPending: !school(),
+    coatsKnown: false,
     navTop: 24,
     navHeight: 44,
     scrollTop: 0,
@@ -138,7 +140,7 @@ Page({
         if (this.alive) this.applyConfig();
       },
       () => {
-        if (this.alive) this.setData({ configError: true });
+        if (this.alive) this.setData({ configError: true, configPending: false });
       },
     );
   },
@@ -147,21 +149,26 @@ Page({
       d = this.data;
     const campuses = [d.campuses[0], ...(c?.campuses || [])];
     const campus = campuses.findIndex((x) => x.id === d.campuses[d.campus].id);
+    const labelsPatch: Record<string, string> = {};
+    if (campus >= 0) {
+      d.items.forEach((item, i) => {
+        const text = labels(item, d.coats);
+        if (item.campus !== text.campus) labelsPatch["items[" + i + "].campus"] = text.campus;
+        if (item.coat !== text.coat) labelsPatch["items[" + i + "].coat"] = text.coat;
+      });
+    }
     this.setData({
+      ...labelsPatch,
       style: appearance().style,
+      configPending: !c,
       campuses,
       campus: Math.max(0, campus),
       configError: false,
     });
     if (campus < 0) {
-      this.setData({ coat: "", coats: [allCoats] });
+      this.setData({ coat: "", coatsKnown: false, coats: [allCoats] });
       this.reset();
-    } else
-      d.items.forEach((item, i) => {
-        const text = labels(item, d.coats);
-        if (item.campus !== text.campus || item.coat !== text.coat)
-          this.setData({ ["items[" + i + "]"]: { ...item, ...text } });
-      });
+    }
   },
   focusSearch() {
     this.dismissArchive();
@@ -191,7 +198,7 @@ Page({
   selectCampus(e: WechatMiniprogram.PickerChange) {
     const campus = Number(e.detail.value);
     if (!this.data.campuses[campus] || campus === this.data.campus) return;
-    this.setData({ campus, coat: "", coats: [allCoats] });
+    this.setData({ campus, coat: "", coatsKnown: false, coats: [allCoats] });
     this.reset();
   },
   changeStatus(e: WechatMiniprogram.PickerChange) {
@@ -212,7 +219,10 @@ Page({
   },
   clear() {
     const coats = this.data.campus ? [allCoats] : this.data.coats;
-    this.setData({ keyword: "", campus: 0, statusIndex: 0, coat: "", coats });
+    this.setData({
+      keyword: "", campus: 0, statusIndex: 0, coat: "", coats,
+      coatsKnown: !this.data.campus && this.data.coatsKnown,
+    });
     this.reset();
   },
   scroll(e: WechatMiniprogram.CustomEvent<{ scrollTop: number }>) {
@@ -275,7 +285,7 @@ Page({
           available &&
           !available.some((c) => c.code === query.coatColor)
         ) {
-          this.setData({ coat: "", coats });
+          this.setData({ coat: "", coats, coatsKnown: true });
           this.reset();
           return;
         }
@@ -285,6 +295,7 @@ Page({
         if (first) {
           patch.items = cards;
           patch.coats = coats;
+          patch.coatsKnown = true;
         } else
           cards.forEach((card, i) => {
             patch["items[" + (d.items.length + i) + "]"] = card;
@@ -303,7 +314,8 @@ Page({
           });
           this.loadCovers();
         }
-        if (cards.some((card) => !card.campus || !card.coat)) this.config();
+        if (!d.configPending && !d.configError && cards.some((card) => !card.campus || !card.coat))
+          this.config();
       })
       .catch(() => {
         if (seq === this.sequence)

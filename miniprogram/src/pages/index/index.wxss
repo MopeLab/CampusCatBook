@@ -1,4 +1,5 @@
 .home-heading {
+  min-height: 113rpx;
   margin: 12rpx 32rpx 22rpx;
 }
 .eyebrow {
@@ -86,6 +87,9 @@
   transition: opacity 150ms ease-out;
 }
 .featured-description {
+  display: flex;
+  flex-direction: column;
+  min-height: 99rpx;
   flex: 1;
   min-width: 0;
   word-break: break-all;
@@ -187,7 +191,6 @@ button.home-action[disabled] {
   width: 68rpx;
   height: 68rpx;
 }
-.home-action,
 .home-search,
 .home-action-icon {
   transition: transform 180ms ease-out;
@@ -223,6 +226,47 @@ button.home-action[disabled] {
   .web-motion .home-action,
   .web-motion .home-action-pressed .home-action-icon {
     transform: none;
+    transition: none;
+  }
+}
+
+.school-line {
+  width: 36%;
+  height: 24rpx;
+  margin-bottom: 18rpx;
+}
+.title-line {
+  width: 75%;
+  height: 50rpx;
+}
+.featured-cover image {
+  transition: opacity 180ms ease-out;
+}
+.cover-wait {
+  opacity: 0;
+}
+.date-band,
+.good {
+  transition: background-color 200ms ease-out, color 200ms ease-out;
+}
+.home-action {
+  transition: transform 180ms ease-out, background-color 200ms ease-out;
+}
+.featured-name-line {
+  width: 46%;
+  height: 38rpx;
+  margin: 8rpx 0 9rpx;
+}
+.featured-meta-line {
+  width: 68%;
+  height: 24rpx;
+  margin: 12rpx 0 8rpx;
+}
+@media (prefers-reduced-motion: reduce) {
+  .web-motion .date-band,
+  .web-motion .home-action,
+  .web-motion .good,
+  .web-motion .featured-cover image {
     transition: none;
   }
 }

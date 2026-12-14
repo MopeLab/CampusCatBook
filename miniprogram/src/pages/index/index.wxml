@@ -4,11 +4,16 @@
   <scroll-view id="archive-list" scroll-y type="list" class="page-scroll {{archiveLeaving ? 'archive-list-returning' : flightStyle ? 'archive-list-opening' : ''}}">
     <view class="screen">
       <view class="home-heading brand">
-        <view class="brand-text">
+        <view wx:if="{{configPending}}" class="brand-text" aria-label="正在加载学校信息">
+          <view class="bone school-line"><view class="sweep"/></view>
+          <view class="bone title-line"><view class="sweep"/></view>
+        </view>
+        <view wx:else class="brand-text {{revealBrand ? 'reveal' : ''}}">
           <view wx:if="{{schoolName && schoolName !== name}}" class="eyebrow">{{schoolName}}</view>
           <view class="title" aria-role="heading">{{name}}</view>
         </view>
-        <image wx:if="{{logo}}" class="school-logo" src="{{logo}}" mode="aspectFill" aria-hidden="true"/>
+        <view wx:if="{{configPending || logoPending}}" class="school-logo bone" aria-hidden="true"><view class="sweep"/></view>
+        <image wx:elif="{{logo}}" class="school-logo {{revealLogo ? 'reveal' : ''}}" src="{{logo}}" mode="aspectFill" aria-hidden="true"/>
       </view>
 
       <button class="cat-search home-search" bindtap="openSearch" hover-class="home-search-pressed" hover-start-time="0" hover-stay-time="100" aria-label="搜索猫咪名字或别名">
@@ -28,22 +33,24 @@
           </view>
           <image class="peek" src="/assets/home/calico.svg" mode="aspectFit" aria-hidden="true"/>
         </view>
-        <view wx:if="{{featured}}" class="featured-card" bindtap="openFeatured" hover-class="is-pressed" aria-role="button" aria-label="查看{{featured.name}}的档案{{featured.showAdoptable ? '，待领养' : ''}}">
+        <view wx:if="{{featured || state === 'loading'}}" class="featured-card" bindtap="openFeatured" hover-class="{{featured ? 'is-pressed' : 'none'}}" aria-role="{{featured ? 'button' : 'text'}}" aria-label="{{featured ? '查看' + featured.name + '的档案' + (featured.showAdoptable ? '，待领养' : '') : '正在加载今日猫猫'}}">
           <view id="cover-{{featured.id}}" class="featured-cover {{flightStyle && archive.id === featured.id ? 'archive-flight-source' : ''}}">
-            <image wx:if="{{featured.src}}" src="{{featured.src}}" mode="aspectFit" data-src="{{featured.src}}" binderror="coverError"/>
+            <view wx:if="{{!featured || coverPending}}" class="sweep"/>
+            <image wx:if="{{featured.src}}" class="{{coverPending ? 'cover-wait' : revealFeatured && !featured.coverId ? 'reveal' : ''}}" bindload="coverLoaded" src="{{featured.src}}" mode="aspectFit" data-src="{{featured.src}}" binderror="coverError"/>
             <text wx:if="{{featured.showAdoptable}}" class="cover-adoptable" aria-hidden="true">待领养</text>
           </view>
           <view class="featured-summary">
             <view class="featured-description">
-              <view class="featured-name">{{featured.name}}</view>
-              <view wx:if="{{featured.campus || featured.coat}}" class="muted">{{featured.campus}}{{featured.campus && featured.coat ? ' · ' : ''}}{{featured.coat}}</view>
+              <view wx:if="{{!featured}}" class="bone featured-name-line"><view class="sweep"/></view>
+              <view wx:else class="featured-name {{revealFeatured ? 'reveal' : ''}}">{{featured.name}}</view>
+              <view wx:if="{{!featured || configPending}}" class="bone featured-meta-line"><view class="sweep"/></view>
+              <view wx:elif="{{featured.campus || featured.coat}}" class="muted {{revealFeatured || revealBrand ? 'reveal' : ''}}">{{featured.campus}}{{featured.campus && featured.coat ? ' · ' : ''}}{{featured.coat}}</view>
             </view>
             <view class="today-link"><view>今日猫猫</view><view class="featured-chevron" aria-hidden="true"/></view>
           </view>
         </view>
         <view wx:else class="feature-state">
-          <view wx:if="{{state === 'loading'}}">正在读取猫咪档案…</view>
-          <view wx:elif="{{state === 'empty'}}">暂无健康状态的公开档案</view>
+          <view wx:if="{{state === 'empty'}}">暂无健康状态的公开档案</view>
           <view wx:else>暂时无法读取档案<button class="button-plain" plain bindtap="loadFeatured">重试</button></view>
         </view>
         <view class="almanac">

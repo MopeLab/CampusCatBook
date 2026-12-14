@@ -270,6 +270,8 @@ await import("../miniprogram/dist/pages/categories/categories.js");
 page.onLoad();
 page.onShow();
 const old = requests.shift();
+assert.equal(page.data.configPending, false);
+assert.equal(page.data.coatsKnown, false);
 ok(requests.shift(), null, 304);
 const [orangeCoat, unknownCoat] = f.page.availableCoats;
 const coatCodes = () => page.data.coats.map(({ code }) => code);
@@ -305,6 +307,8 @@ assert.equal(
 continuation.fail();
 await tick();
 assert.equal(page.data.more, "error");
+assert.equal(page.data.coatsKnown, true);
+assert.equal(page.data.state, "ready");
 assert.equal(page.data.cursor, "abc");
 page.onShow();
 ok(requests.shift(), null, 304);
@@ -559,12 +563,22 @@ ok(homeConfig, { ...f.config, notice, logoId, imageProvider: "oss" });
 const feature = (cat) => ({ date: page.data.calendar.key, cat });
 ok(homeCats, feature(f.page.items[0]));
 await tick();
+assert.equal(page.data.configPending, false);
+assert.equal(page.data.logoPending, true);
+assert.equal(page.data.coverPending, true);
 const logoRequest = requests.shift();
 assert.match(logoRequest.url, new RegExp(`/media/${logoId}/logo$`));
 const logoBytes = Uint8Array.of(0x89, 0x50, 0x4e, 0x47).buffer;
 ok(logoRequest, logoBytes);
 await tick();
 assert.equal(page.data.logo, "data:image/png;base64,iVBORw==");
+assert.equal(page.data.logoPending, false);
+page.coverLoaded({ currentTarget: { dataset: { src: "stale" } } });
+assert.equal(page.data.coverPending, true);
+page.coverLoaded({
+  currentTarget: { dataset: { src: page.data.featured.src } },
+});
+assert.equal(page.data.coverPending, false);
 const { cachedLogo, loadLogo } =
   await import("../miniprogram/dist/school-logo.js");
 assert.equal(await loadLogo(logoId), cachedLogo(logoId));
@@ -653,6 +667,7 @@ const featuredWithoutPhoto = page.loadFeatured();
 ok(requests.shift(), feature({ ...f.page.items[0], coverId: null }));
 await featuredWithoutPhoto;
 assert.equal(page.data.featured.src, "/assets/covers/orange.jpg");
+assert.equal(page.data.coverPending, false);
 
 // Even with a saved card, a different date starts empty and can be retried.
 const calendar = page.data.calendar;
@@ -777,6 +792,62 @@ assert.equal(page.data.logo, "");
 console.log("展示卡片格式、换行、缓存与弱网回退检查通过");
 
 const require = createRequire(import.meta.url);
+// Cold launch with malformed storage. Today's card can arrive before its labels.
+const homePath = "../miniprogram/dist/pages/index/index.js";
+const apiPath = "../miniprogram/dist/api.js";
+const logoPath = "../miniprogram/dist/school-logo.js";
+const coldBase = "https://cold.example.invalid/api/v1";
+require("../miniprogram/dist/env.js").base = coldBase;
+homeStorage.set("school-v1:" + coldBase, {
+  config: { ...f.config, campuses: [null] },
+  etag: "obsolete",
+});
+homeStorage.set("school-logo-v1:" + coldBase, [null]);
+for (const path of [homePath, apiPath, logoPath])
+  delete require.cache[require.resolve(path)];
+require(homePath);
+page.onLoad();
+page.onShow();
+const [coldConfig, coldToday] = requests.splice(0);
+assert.equal(coldConfig.header["If-None-Match"], undefined);
+assert.equal(page.data.configPending, true);
+assert.match(page.data.style, /#236552/);
+ok(coldToday, feature({ ...f.page.items[0], coverId: null }));
+await tick();
+assert.equal(page.data.state, "ready");
+assert.equal(page.data.configPending, true);
+assert.equal(page.data.featured.campus, "");
+coldConfig.fail();
+await tick();
+assert.equal(page.data.configPending, false);
+assert.equal(page.data.name, "校猫志");
+page.onShow();
+const [recoverConfig, wrongDay] = requests.splice(0);
+ok(recoverConfig, { ...f.config, logoId, primaryColor: "#AE3F57" });
+ok(wrongDay, { date: "2000-01-01", cat: null });
+await tick();
+assert.equal(page.data.featured.campus, f.config.campuses[0].name);
+assert.match(page.data.style, /#AE3F57/);
+assert.equal(page.data.logoPending, true);
+requests.shift().fail();
+await tick();
+assert.equal(page.data.logoPending, false);
+page.onUnload();
+delete require.cache[require.resolve(homePath)];
+require(homePath);
+page.onLoad();
+page.onShow();
+assert.equal(page.data.configPending, false);
+assert.equal(page.data.revealBrand, false);
+assert.equal(page.data.revealFeatured, false);
+assert.equal(page.data.state, "ready");
+assert.match(page.data.style, /#AE3F57/);
+for (const pending of requests.splice(0)) pending.fail();
+await tick();
+assert.equal(page.data.state, "ready");
+page.onUnload();
+console.log("冷启动、损坏缓存、分段加载、跨日响应和离线主题回退检查通过");
+
 const categoryPath = "../miniprogram/dist/pages/categories/categories.js";
 const lanBase = "http://192.168.1.2:8090/api/v1";
 require("../miniprogram/dist/env.js").base = lanBase;
@@ -792,6 +863,8 @@ assert.deepEqual(
   page.data.items.map(({ src }) => src),
   ["", ""],
 );
+assert.equal(page.data.configPending, true);
+assert.equal(page.data.coatsKnown, true);
 const [schoolConfig, firstCover, staleCover] = requests.splice(0);
 assert.deepEqual(coatCodes(), ["", "orange", "unknown"]);
 assert.equal(page.data.items[0].coat, orangeCoat.label);
@@ -806,7 +879,9 @@ await tick();
 assert.equal(page.data["items[0].src"], "data:image/jpeg;base64,/9j/2Q==");
 ok(schoolConfig, f.config);
 await tick();
+assert.equal(page.data.configPending, false);
 page.clear();
+assert.equal(page.data.coatsKnown, true);
 ok(staleCover, jpeg);
 await tick();
 assert.equal(page.data["items[1].src"], undefined);
