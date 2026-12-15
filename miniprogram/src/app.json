@@ -3,7 +3,8 @@
     "pages/index/index",
     "pages/categories/categories",
     "pages/about/about",
-    "pages/cat/detail"
+    "pages/cat/detail",
+    "pages/editor/editor"
   ],
   "tabBar": {
     "custom": false,

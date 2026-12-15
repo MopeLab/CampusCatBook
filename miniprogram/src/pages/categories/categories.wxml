@@ -28,6 +28,7 @@
       <view wx:if="{{keyword}}" class="erase" bindtap="clearKeyword" aria-role="button" aria-label="清空搜索"><view class="cross-a"/><view class="cross-b"/></view>
       <view class="cat-search-ring" aria-hidden="true"/>
     </view>
+    <button wx:if="{{editing}}" class="edit-link" bindtap="manage">管理档案 · 草稿与下架</button>
     <view class="category-filter-label">
       <view>花色</view>
       <view class="clear-filters" hover-class="is-pressed" wx:if="{{keyword || campus || coat || statusIndex}}" bindtap="clear" aria-role="button">清空筛选</view>
@@ -89,5 +90,6 @@
   </view>
   </view>
   </scroll-view>
+  <button wx:if="{{editing && !archive}}" class="add-cat" aria-label="新建猫咪档案" bindtap="addCat">＋</button>
   <include src="../../archive-transition.wxml"/>
 </view>

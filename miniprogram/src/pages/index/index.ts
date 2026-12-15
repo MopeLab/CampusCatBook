@@ -1,3 +1,4 @@
+import { editorId, edit, burst, identify, logout, confirmAction, message } from "../../editor";
 import {
   appearance,
   cachedToday,
@@ -33,6 +34,7 @@ type Featured = CatCard & ReturnType<typeof cardLabels> & { src: string };
 
 Page({
   data: {
+    editing: false,
     webview: false,
     ...appearance(),
     ...archiveData,
@@ -62,7 +64,21 @@ Page({
   onLoad() {
     this.setData({ ...navigationMetrics(), webview: this.renderer === "webview" });
   },
+  schoolTap: burst(3),
+  async enter() {
+    if (editorId()) {
+      if (await confirmAction("退出编辑模式？","未提交的本机草稿会保留。","退出")) logout();
+      return;
+    }
+    if (!this.schoolTap()) return;
+    try {
+      await identify(false);
+      this.setData({ editing: !!editorId() });
+    } catch (e) { message(e); }
+  },
+  noticeEdit() { edit("notice"); },
   onShow() {
+    this.setData({ editing: !!editorId() });
     const initial = school();
     this.applyConfig();
     void refresh().then(

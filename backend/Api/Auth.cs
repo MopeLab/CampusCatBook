@@ -47,6 +47,8 @@ public static class Auth
 
     public static void Configure(IServiceCollection services)
     {
+        services.AddHttpClient<WeChatExchange>(client => client.Timeout = TimeSpan.FromSeconds(6))
+            .RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddIdentity<User, IdentityRole<Guid>>(o =>
         {
             o.Password.RequiredLength = MinPasswordLength;
@@ -65,7 +67,7 @@ public static class Auth
         services.AddRateLimiter(o =>
         {
             o.RejectionStatusCode = 429;
-            foreach (var policy in new[] { "login", "upload" })
+            foreach (var policy in new[] { "login", "upload", "wechat" })
                 o.AddFixedWindowLimiter(policy, l => { l.Window = TimeSpan.FromMinutes(1); l.PermitLimit = 30; });
         });
     }
@@ -94,11 +96,13 @@ public static class Auth
         });
         app.UseStatusCodePages(c => Error(c.HttpContext, c.HttpContext.Response.StatusCode).ExecuteAsync(c.HttpContext));
         app.UseAuthentication();
+        app.MapPost("/api/v1/wechat/login", WeChat.Login).RequireRateLimiting("wechat");
+        app.Use(WeChat.Authenticate);
         app.UseAuthorization();
         app.UseRateLimiter();
         app.Use(async (ctx, next) =>
         {
-            if (ctx.Request.Path.StartsWithSegments("/api/v1/admin") &&
+            if (ctx.User.Identity?.AuthenticationType != WeChat.Scheme && ctx.Request.Path.StartsWithSegments("/api/v1/admin") &&
                 !HttpMethods.IsGet(ctx.Request.Method) && !HttpMethods.IsHead(ctx.Request.Method) &&
                 (!ctx.Request.Headers.ContainsKey("X-CSRF") ||
                  !await ctx.RequestServices.GetRequiredService<IAntiforgery>().IsRequestValidAsync(ctx)))

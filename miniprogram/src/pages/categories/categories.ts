@@ -1,3 +1,4 @@
+import { editorId, edit, catalogRevision } from "../../editor";
 import {
   appearance,
   cardImage,
@@ -56,6 +57,7 @@ function describe(card: CatCard, coats: (CoatOption | typeof allCoats)[]) {
 }
 Page({
   data: {
+    editing: false,
     webview: false,
     style: appearance().style,
     configPending: !school(),
@@ -98,7 +100,15 @@ Page({
     this.coverQueue = [];
     this.setData({ ...navigationMetrics(), webview: this.renderer === "webview" });
   },
+  revision: 0,
+  addCat() { edit(); },
+  manage() { edit("list"); },
   onShow() {
+    this.setData({ editing: !!editorId() });
+    if (this.revision !== catalogRevision) {
+      this.revision = catalogRevision;
+      this.listStarted = false;
+    }
     this.visible = true;
     const fromHomeSearch = takeCatalogSearchFocus();
     if (fromHomeSearch) this.selectStatus(0);

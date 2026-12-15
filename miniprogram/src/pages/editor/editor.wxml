@@ -1,0 +1,194 @@
+<import src="../../school-card-body.wxml"/>
+<view class="sheet" style="{{style}}">
+  <view wx:if="{{!ready}}" class="box">
+    {{error || '正在读取…'}}
+    <button wx:if="{{error}}" bindtap="load">重试</button>
+  </view>
+  <block wx:elif="{{mode === 'list'}}">
+    <view class="box">
+      <view class="line">
+        <input placeholder="主名或别名" value="{{query}}" bindinput="keyword" confirm-type="search" bindconfirm="search"/>
+        <button class="solid" bindtap="search">搜索</button>
+      </view>
+      <view class="line">
+        <picker range="{{filterNames}}" value="{{filter}}" data-key="filter" bindchange="filterBy"><view class="picker-line"><view class="picker-value">{{filterNames[filter]}}</view><view class="campus-chevron"/></view></picker>
+        <picker range="{{campuses}}" range-key="name" value="{{campus}}" data-key="campus" bindchange="filterBy"><view class="picker-line"><view class="picker-value">{{campuses[campus].name}}</view><view class="campus-chevron"/></view></picker>
+      </view>
+    </view>
+    <view class="box">
+      <view wx:if="{{error}}" class="small">{{error}}<button bindtap="search">重试</button></view>
+      <view class="record" wx:for="{{rows}}" wx:key="id" bindtap="open" data-id="{{item.id}}" hover-class="is-pressed">
+        <view class="grow"><view class="strong">{{item.name || '未命名'}}</view>
+          <view class="small">{{campusNames[item.liveCampusId] || ''}} {{item.editor || ''}}</view>
+        </view>
+        <text>{{states[item.status]}}{{item.status === 'published' && item.hasDraft ? ' · 有草稿' : ''}}  ›</text>
+      </view>
+      <view class="small" wx:if="{{busy || (!error && !rows.length)}}">{{busy ? '读取中…' : '没有匹配的档案'}}</view>
+      <button wx:if="{{more}}" bindtap="moreRows">加载更多</button>
+    </view>
+  </block>
+  <block wx:else>
+    <view class="meta">{{status || (mode === 'cat' ? '尚未发布' : '学校展示卡片')}}<text>{{hint || (version ? '版本 ' + version : '自动保留本机草稿')}}</text></view>
+    <view wx:if="{{conflict}}" class="box">本机草稿基于旧版本，请复制需要保留的内容后重新读取。<button bindtap="discard">放弃草稿，读取新版</button></view>
+    <block wx:if="{{mode === 'cat'}}">
+      <block wx:if="{{preview}}">
+        <view class="box review">
+          <swiper wx:if="{{form.photoIds.length}}" indicator-dots>
+            <swiper-item wx:for="{{form.photoIds}}" wx:key="*this"><image src="{{photos[item]}}" mode="aspectFit" data-id="{{item}}" bindtap="zoom"/></swiper-item>
+          </swiper>
+          <view class="heading">{{form.name || '未命名'}}</view>
+          <text wx:for="{{form.aliases}}" wx:key="index">{{item}}　</text>
+          <view>{{campusNames[form.campusId] || '未选校区'}} · {{coatNames[form.coatColor] || '未选花色'}} {{genders[form.gender] || ''}}</view>
+          <view>{{lifeStatuses[form.lifeStatus].label}} {{form.statusDate || ''}} {{form.adoptable ? '待领养' : ''}}</view>
+          <view>{{form.statusNote || ''}}</view>
+          <view>{{neuterStatuses[form.neuterStatus]}} {{form.neuterDate || ''}}</view>
+          <view wx:if="{{form.marks}}">辨认特征 · {{form.marks}}</view>
+          <view wx:if="{{form.location}}">出没地点 · {{form.location}}</view>
+          <view wx:if="{{form.temperament}}">性格 · {{form.temperament}}</view>
+          <view wx:if="{{form.bio}}">简介 · {{form.bio}}</view>
+          <view wx:if="{{form.notes}}">备注 · {{form.notes}}</view>
+          <view wx:for="{{form.customFields}}" wx:key="index">{{item.label}} · {{item.value}}</view>
+          <view wx:for="{{form.relations}}" wx:key="targetCatId">{{item.label || roles[item.type]}} · {{names[item.targetCatId]}}</view>
+          <view wx:for="{{incoming}}" wx:key="targetCatId">{{item.label || roles[item.type]}} · {{item.name}}</view>
+        </view>
+        <view class="small">未公开的关联对象及空字段不会向访客展示。发布前会先提交服务器草稿。</view>
+      </block>
+      <block wx:else>
+        <view class="tabs">
+          <view wx:for="{{tabs}}" wx:key="*this" class="{{tab === index ? 'active' : ''}}" bindtap="tab" data-i="{{index}}">{{item}}{{index === 1 ? ' ' + form.photoIds.length : ''}}</view>
+        </view>
+        <block wx:if="{{tab === 0}}">
+          <view class="box">
+            <view class="label name-label"><text>主名 *</text><text class="required-note">* 发布时必填</text></view>
+            <input class="name" value="{{form.name}}" maxlength="40" placeholder="猫猫叫什么？" data-path="form.name" bindinput="input"/>
+            <view class="label">别名</view>
+            <view wx:for="{{form.aliases}}" wx:key="index" class="line">
+              <input value="{{item}}" maxlength="40" data-path="form.aliases[{{index}}]" bindinput="input" placeholder="输入别名"/>
+              <button data-key="aliases" data-i="{{index}}" bindtap="rearrange">移除</button>
+            </view>
+            <button wx:if="{{form.aliases.length < 12}}" bindtap="addAlias">＋ 添加别名</button>
+            <view class="label">校区 *</view>
+            <picker range="{{campuses}}" range-key="name" value="{{campus}}" data-key="campusId" bindchange="choose"><view class="picker-line"><view class="picker-value">{{campusNames[form.campusId] || (form.campusId ? '原校区已停用' : '请选择校区')}}</view><view class="campus-chevron"/></view></picker>
+            <view class="label">花色 *</view>
+            <view class="chips">
+              <view wx:for="{{coats}}" wx:key="code" class="{{form.coatColor === item.code ? 'active' : ''}}" data-key="coatColor" data-value="{{form.coatColor === item.code ? '' : item.code}}" bindtap="option">{{item.label}}</view>
+            </view>
+            <block wx:for="{{coats}}" wx:key="code"><view class="small" wx:if="{{form.coatColor === item.code}}">{{item.guide}}</view></block>
+            <view class="label">性别</view>
+            <view class="chips"><view wx:for="{{genderKeys}}" wx:key="*this" class="{{(form.gender || '') === item ? 'active' : ''}}" data-key="gender" data-value="{{item}}" bindtap="option">{{genders[item] || '留空'}}</view></view>
+          </view>
+          <view class="box">
+            <view class="label">当前状态</view>
+            <view class="chips"><view wx:for="{{statusOptions}}" wx:key="*this" class="{{form.lifeStatus === item ? 'active' : ''}}" data-key="lifeStatus" data-value="{{item}}" bindtap="option">{{lifeStatuses[item].label}}</view></view>
+            <block wx:if="{{form.lifeStatus !== 'healthy'}}">
+              <view class="line">
+                <picker mode="date" value="{{form.statusDate}}" data-key="statusDate" bindchange="choose"><view class="picker-line"><view class="picker-value">{{form.statusDate || lifeStatuses[form.lifeStatus].date}}</view><view class="campus-chevron"/></view></picker>
+                <button wx:if="{{form.statusDate}}" data-key="statusDate" bindtap="option">清空</button>
+              </view>
+              <textarea auto-height maxlength="200" placeholder="{{lifeStatuses[form.lifeStatus].note}}" value="{{form.statusNote}}" data-path="form.statusNote" bindinput="input"/>
+            </block>
+            <view class="record" wx:if="{{form.lifeStatus !== 'adopted' && form.lifeStatus !== 'deceased'}}">待领养<switch checked="{{form.adoptable}}" color="{{primary}}" bindchange="adopt"/></view>
+            <view class="label">绝育情况</view>
+            <view class="chips"><view wx:for="{{neuterKeys}}" wx:key="*this" class="{{form.neuterStatus === item ? 'active' : ''}}" data-key="neuterStatus" data-value="{{item}}" bindtap="option">{{neuterStatuses[item]}}</view></view>
+            <view wx:if="{{form.neuterStatus === 'neutered'}}" class="line">
+              <picker mode="date" value="{{form.neuterDate}}" data-key="neuterDate" bindchange="choose"><view class="picker-line"><view class="picker-value">{{form.neuterDate || '绝育日期'}}</view><view class="campus-chevron"/></view></picker>
+              <button wx:if="{{form.neuterDate}}" data-key="neuterDate" bindtap="option">清空</button>
+            </view>
+          </view>
+          <view class="box">
+            <view class="label">辨认特征</view>
+            <textarea auto-height maxlength="200" value="{{form.marks}}" placeholder="一眼认出它的小细节" data-path="form.marks" bindinput="input"/>
+            <view class="label">出没地点</view>
+            <textarea auto-height maxlength="200" value="{{form.location}}" placeholder="常在哪儿遇见它？" data-path="form.location" bindinput="input"/>
+            <view class="label">性格</view>
+            <textarea auto-height maxlength="200" value="{{form.temperament}}" placeholder="输入性格或选用已有描述" data-path="form.temperament" bindinput="input"/>
+            <picker wx:if="{{temperaments.length}}" range="{{temperaments}}" data-key="temperament" bindchange="choose"><view class="picker-line"><view class="picker-value">从本校常用性格填入</view><view class="campus-chevron"/></view></picker>
+            <view class="label">简介</view>
+            <textarea auto-height maxlength="2000" value="{{form.bio}}" placeholder="写下它的故事" data-path="form.bio" bindinput="input"/>
+          </view>
+        </block>
+        <view wx:elif="{{tab === 1}}" class="box">
+          <view class="label">照片 · {{form.photoIds.length}} / 12</view>
+          <view class="small">首张为封面，点击可放大。每张最多 10 MiB，不上传时使用花色插画。</view>
+          <view wx:for="{{form.photoIds}}" wx:key="*this" class="photo">
+            <image wx:if="{{photos[item]}}" src="{{photos[item]}}" data-id="{{item}}" bindtap="zoom" mode="aspectFit"/>
+            <button wx:else data-id="{{item}}" bindtap="zoom">查看照片 {{index+1}}</button>
+            <view class="line">
+              <text wx:if="{{!index}}" class="grow">封面</text>
+              <button wx:if="{{index}}" data-i="{{index}}" data-key="photoIds" data-action="cover" bindtap="rearrange">设封面</button>
+              <button wx:if="{{index}}" data-i="{{index}}" data-key="photoIds" data-action="up" bindtap="rearrange">前移</button>
+              <button data-i="{{index}}" data-key="photoIds" bindtap="rearrange">移除</button>
+            </view>
+          </view>
+          <button wx:if="{{form.photoIds.length < 12}}" bindtap="pick">＋ 选择照片</button>
+        </view>
+        <view wx:elif="{{tab === 2}}" class="box">
+          <view class="label">关联猫咪</view>
+          <view class="small">先选对方在本页的称呼，再看箭头右侧的反向称呼。</view>
+          <view wx:for="{{form.relations}}" wx:key="targetCatId" class="entry">
+            <view class="record">{{names[item.targetCatId] || '未命名'}}<button data-key="relations" data-i="{{index}}" bindtap="rearrange">移除</button></view>
+            <picker range="{{pairNames}}" value="{{pairIndexes[item.targetCatId]}}" data-i="{{index}}" bindchange="relation"><view class="picker-line"><view class="picker-value">{{roles[item.type]}} ↔ {{roles[item.reverseType]}}</view><view class="campus-chevron"/></view></picker>
+            <block wx:if="{{item.type === 'custom'}}">
+              <view class="label">关系名称 *</view>
+              <input maxlength="40" value="{{item.label}}" placeholder="这边的称呼" data-path="form.relations[{{index}}].label" bindinput="input"/>
+              <input maxlength="40" value="{{item.reverseLabel}}" placeholder="反向称呼，留空沿用" data-path="form.relations[{{index}}].reverseLabel" bindinput="input"/>
+            </block>
+          </view>
+          <view wx:for="{{incoming}}" wx:key="targetCatId" class="small">{{item.name}} · {{item.label || roles[item.type]}}（{{item.ownerCatId ? '由对方维护' : '自动推导'}}）</view>
+          <view class="line"><input value="{{query}}" placeholder="主名或别名" bindinput="keyword" bindconfirm="search"/><button bindtap="search">查找</button></view>
+          <picker wx:for="{{targets}}" wx:key="id" range="{{pairNames}}" data-target="{{item}}" bindchange="relation"><view class="picker-line"><view class="picker-value">＋ {{item.name || '未命名'}} · {{campusNames[item.campusId] || '校区未定'}}<view class="small">{{item.id}}</view></view><view class="campus-chevron"/></view></picker>
+        </view>
+        <view wx:else class="box">
+          <view class="label">公开备注</view>
+          <textarea maxlength="500" auto-height value="{{form.notes}}" data-path="form.notes" bindinput="input" placeholder="会随档案公开"/>
+          <view class="label">自定义字段</view>
+          <view class="entry" wx:for="{{form.customFields}}" wx:key="index">
+            <view class="label">字段名称 *</view>
+            <view class="line">
+              <input maxlength="40" value="{{item.label}}" data-path="form.customFields[{{index}}].label" bindinput="input" placeholder="字段名"/>
+              <button wx:if="{{index}}" data-key="customFields" data-i="{{index}}" data-action="up" bindtap="rearrange">前移</button>
+              <button data-key="customFields" data-i="{{index}}" bindtap="rearrange">移除</button>
+            </view>
+            <textarea auto-height maxlength="500" value="{{item.value}}" data-path="form.customFields[{{index}}].value" bindinput="input" placeholder="内容留空时不公开"/>
+          </view>
+          <button wx:if="{{form.customFields.length < 12}}" bindtap="addField">＋ 添加字段</button>
+        </view>
+        <button wx:if="{{published && !dirty}}" class="danger" bindtap="save" data-action="unpublish">下架档案</button>
+      </block>
+    </block>
+    <view wx:else class="box">
+      <view wx:if="{{preview}}">
+        <image wx:if="{{logoSrc && mode === 'about'}}" class="logo" src="{{logoSrc}}"/>
+        <view class="heading">{{card.title}}</view>
+        <template is="school-card-body" data="{{card: rendered}}"/>
+        <view wx:if="{{!rendered.nodes.length && mode === 'notice'}}" class="small">正文为空，首页将隐藏此卡片。</view>
+      </view>
+      <block wx:else>
+        <block wx:if="{{mode === 'about'}}">
+          <view class="label">关于标识</view>
+          <image wx:if="{{logoSrc}}" class="logo" src="{{logoSrc}}"/>
+          <view class="chips">
+            <view class="{{logo.mode === 'school' ? 'active' : ''}}" data-mode="school" bindtap="logoMode">沿用学校</view>
+            <view class="{{logo.mode === 'none' ? 'active' : ''}}" data-mode="none" bindtap="logoMode">隐藏</view>
+            <view class="{{logo.mode === 'custom' ? 'active' : ''}}" bindtap="pick">上传标识</view>
+          </view>
+        </block>
+        <view class="label">标题</view>
+        <input maxlength="60" value="{{card.title}}" data-path="card.title" bindinput="input"/>
+        <view class="label">正文</view>
+        <view class="chips toolbar">
+          <view wx:for="{{markKeys}}" wx:key="*this" class="{{formats[item] ? 'active' : ''}}" data-mark="{{item}}" bindtap="format">{{markLabels[index]}}</view>
+        </view>
+        <editor id="body" placeholder="输入正文，可选中文字调整格式" bindready="editorReady" bindinput="body" bindstatuschange="formats"/>
+        <view class="small">最多 4000 字{{mode === 'notice' ? ' · 清空正文可隐藏注意事项' : ''}}</view>
+      </block>
+    </view>
+    <button wx:if="{{dirty && !conflict && !preview}}" class="danger" bindtap="discard">放弃本机修改</button>
+    <view wx:if="{{!conflict}}" class="bar">
+      <button wx:if="{{mode === 'cat' && !preview}}" bindtap="save" data-action="draft">提交草稿</button>
+      <button class="{{preview ? '' : 'solid'}}" bindtap="preview">{{preview ? '继续编辑' : '预览发布'}}</button>
+      <button wx:if="{{preview}}" class="solid" bindtap="save" data-action="publish">确认发布</button>
+    </view>
+    <view wx:if="{{busy}}" class="veil" catchtouchmove="true"><view>处理中…</view></view>
+  </block>
+</view>

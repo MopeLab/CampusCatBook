@@ -23,6 +23,12 @@ module.exports = { apiBase: "https://cats.example.com/api/v1" };
 
 如果 Windows 文件资源管理器隐藏文件后缀，可以开启「查看 → 显示 → 文件扩展名」，确认保存后没有多出 `.txt`。把 `https://cats.example.com/api/v1/config` 中的域名换成你的域名，在浏览器打开并确认能看到图鉴配置。
 
+## 启用手机编辑（可选）
+
+在部署服务器的 `.env` 填入同一小程序的 `WX_APPID` 和 `WX_SECRET`（AppSecret），按原部署方式重新创建 API 容器。直接运行 API 时使用 `WeChat__AppId` 和 `WeChat__Secret`。服务器需要能访问 `https://api.weixin.qq.com`。AppSecret 只放在服务器，切勿写入小程序、网页、请求日志或 Git。留空不影响访客浏览和后台密码登录。
+
+[微信登录流程](https://developers.weixin.qq.com/miniprogram/dev/framework/open-ability/login.html)只在主动触发时执行。向编辑成员说明 OpenID 的绑定用途、保存和解绑方式，按学校实际做法更新隐私说明。上线前用本校真实账号验证绑定、撤销和照片上传。
+
 ## 在微信后台设置服务器域名
 
 登录[微信公众平台](https://mp.weixin.qq.com/)并切换到目标小程序。进入「开发 → 开发设置 → 服务器域名」，按页面提示验证身份后填写。
@@ -30,9 +36,10 @@ module.exports = { apiBase: "https://cats.example.com/api/v1" };
 | 微信设置项              | 应填写的值                                                                  |
 | ----------------------- | --------------------------------------------------------------------------- |
 | `request` 合法域名      | 图鉴 API 的 HTTPS 地址，例如 `https://cats.example.com`                     |
+| `uploadFile` 合法域名 | 启用手机编辑时填写同一图鉴 API 的 HTTPS 域名 |
 | `downloadFile` 合法域名 | 同一个 HTTPS 地址。启用 OSS 时，还要添加小程序实际下载照片所用的 HTTPS 域名 |
 
-微信这里只接受源地址。去掉 `/api/v1`、`/admin/` 等路径。使用默认 HTTPS 端口时省略 `:443`。正式版请使用向公网提供有效证书的域名。管理后台里的照片上传由浏览器完成，校猫志的小程序只读取公开资料，不需要为它开通上传域名。 [微信小程序网络配置](https://developers.weixin.qq.com/miniprogram/dev/framework/ability/network.html)
+微信这里只接受源地址。去掉 `/api/v1`、`/admin/` 等路径。使用默认 HTTPS 端口时省略 `:443`。正式版请使用向公网提供有效证书的域名。只开放浏览时可以省略上传域名。 [微信小程序网络配置](https://developers.weixin.qq.com/miniprogram/dev/framework/ability/network.html)
 
 ## 安装开发者工具并导入
 

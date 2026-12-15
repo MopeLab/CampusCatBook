@@ -4,7 +4,7 @@ using User = Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>;
 
 public static class Accounts
 {
-    public record Create(string Username, string Password, string Role);
+    public record Create(string Username, string Password, string Role, string[]? OpenIds = null);
     public record Update(long ExpectedVersion, string Role, bool Enabled);
     public record PasswordChange(string CurrentPassword, string NewPassword);
     static bool ValidRole(string role) => role is "Admin" or "Editor";
@@ -12,6 +12,8 @@ public static class Accounts
 
     public static void Map(RouteGroupBuilder staff)
     {
+        staff.MapGet("/auth/openids", ReadBindings);
+        staff.MapPut("/auth/openids", UpdateBindings).RequireRateLimiting("login");
         staff.MapPost("/auth/change-password", ChangePassword).RequireRateLimiting("login");
         var owner = staff.MapGroup("").RequireAuthorization("owner");
         owner.MapGet("/users", (Store db) => Users(db).ToListAsync());
@@ -46,9 +48,67 @@ public static class Accounts
         var user = new User { UserName = input.Username.Trim() };
         if (!(await users.CreateAsync(user, input.Password)).Succeeded || !(await users.AddToRoleAsync(user, input.Role)).Succeeded)
             return Auth.Error(ctx, 400, title: "账号重复、格式无效或密码强度不足");
+        if (input.OpenIds is { Length: > 0 } ids && await Bind(db, ctx, user.Id, ids) is IResult error)
+            return error;
         await Log(db, ctx, user, "user.create", true);
         await tx.CommitAsync();
         return Results.Json(new { id = user.Id }, statusCode: 201);
+    }
+
+    public record Bindings(long ExpectedVersion, string[] OpenIds, string? CurrentPassword = null);
+    static string Provider(HttpContext ctx) => WeChat.Provider(ctx.RequestServices.GetRequiredService<IConfiguration>());
+
+    static async Task<IResult> ReadBindings(Guid? userId, Store db, HttpContext ctx)
+    {
+        var id = userId ?? Catalog.Actor(ctx);
+        if (id != Catalog.Actor(ctx) && !ctx.User.IsInRole("Admin")) return Auth.Error(ctx, 403);
+        var provider = Provider(ctx);
+        var row = await db.Users.Where(u => u.Id == id).Select(u => new
+        {
+            version = EF.Property<long>(u, "AccountVersion"),
+            openIds = db.UserLogins.Where(l => l.UserId == u.Id && l.LoginProvider == provider)
+                .OrderBy(l => l.ProviderKey).Select(l => l.ProviderKey).ToArray()
+        }).SingleOrDefaultAsync();
+        return row == null ? Auth.Error(ctx, 404) : Results.Ok(row);
+    }
+
+    static async Task<IResult?> Bind(Store db, HttpContext ctx, Guid id, string[]? ids)
+    {
+        var provider = Provider(ctx);
+        if (ids == null || ids.Length > 3 || !ids.All(WeChat.Valid) || ids.Distinct().Count() != ids.Length)
+            return Auth.Error(ctx, 400, title: "请填写最多三个不同的有效 OpenID");
+        if (provider == "WeChat:") return Auth.Error(ctx, 503, title: "请先配置小程序 AppID");
+        var logins = db.UserLogins.Where(l => l.LoginProvider == provider);
+        if (await logins.AnyAsync(l => l.UserId != id && ids.Contains(l.ProviderKey)))
+            return Auth.Error(ctx, 409, title: "OpenID 已绑定其他账号");
+        var existing = await logins.Where(l => l.UserId == id).ToArrayAsync();
+        db.UserLogins.RemoveRange(existing.Where(l => !ids.Contains(l.ProviderKey)));
+        foreach (var key in ids.Except(existing.Select(l => l.ProviderKey)))
+            db.UserLogins.Add(new() { LoginProvider = provider, ProviderKey = key, UserId = id });
+        return null;
+    }
+
+    static async Task<IResult> UpdateBindings(Guid? userId, Bindings input, Store db, HttpContext ctx, UserManager<User> users)
+    {
+        var actor = Catalog.Actor(ctx);
+        var id = userId ?? actor;
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(71801)");
+        var caller = await db.Users.SingleAsync(u => u.Id == actor);
+        await db.Entry(caller).ReloadAsync();
+        if (db.Entry(caller).Property<bool>("Disabled").CurrentValue ||
+            (actor != id && !await users.IsInRoleAsync(caller, "Admin"))) return Auth.Error(ctx, 403);
+        if (!PasswordOk(input.CurrentPassword) || !await users.CheckPasswordAsync(caller, input.CurrentPassword!))
+            return Auth.Error(ctx, 400, title: "请核对当前登录账号的密码");
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Id == id);
+        if (user == null) return Auth.Error(ctx, 404);
+        if (db.Entry(user).Property<long>("AccountVersion").CurrentValue != input.ExpectedVersion)
+            return Auth.Error(ctx, 409, title: "账号已更新，请重新读取绑定");
+        if (await Bind(db, ctx, id, input.OpenIds) is IResult error) return error;
+        if (!(await users.UpdateSecurityStampAsync(user)).Succeeded) return Auth.Error(ctx, 409);
+        await Log(db, ctx, user, "user.wechat");
+        await tx.CommitAsync();
+        return Results.NoContent();
     }
 
     static async Task<IResult> Edit(Guid id, Update input, Store db, HttpContext ctx, UserManager<User> users)

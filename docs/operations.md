@@ -51,7 +51,7 @@ dc logs api
 
 ## 重置管理员
 
-在目标实例执行以下命令。命令会输出 `admin` 的新随机密码。已有同名账号时保留其 ID，启用账号、解除锁定、恢复管理员权限，并撤销旧会话。其他账号继续使用原有凭证和会话。
+在目标实例执行以下命令。命令会输出 `admin` 的新随机密码。已有同名账号时保留其 ID，启用账号、解除锁定、恢复管理员权限，撤销旧会话并移除该账号的微信绑定。其他账号继续使用原有凭证和会话。
 
 ```sh
 dc exec -T api dotnet Api.dll init-admin
@@ -64,6 +64,8 @@ dc exec -T api dotnet Api.dll init-admin
 1. 解压与服务器同版本的 `campuscatbook-mini-vX.Y.Z.zip`。
 2. 在 `project.config.json` 中将 `appid` 改为负责人注册的小程序 AppID。在 `school.config.js` 中将 `apiBase` 改为图鉴的 HTTPS API 地址，例如 `https://cats.example.com/api/v1`。
 3. 将包含这两个文件的目录导入微信开发者工具。在微信公众平台登记实际使用的 HTTPS 请求和下载域名。
+
+若要在手机上编辑，在服务器 `.env` 设置同一小程序的 `WX_APPID` 和 `WX_SECRET`，重新创建 API 容器。仅服务端持有 AppSecret，允许出站访问 `api.weixin.qq.com`，避免记录包含密钥的请求 URL。把 API 的 HTTPS 域名同时登记为 request、uploadFile 和 downloadFile 合法域名。旧部署须先更新 Compose 配置。原生环境变量为 `WeChat__AppId` 和 `WeChat__Secret`。绑定和使用方法见[日常编辑](content/docs/maintain/editing.mdx)。
 
 用 iOS 和 Android 手机启用域名校验，分别检查首页搜索、「随机传送」、分类组合筛选、卡片展开与返回、相册翻页与放大、弱网重试、群聊分享冷启动及已下架链接。记录手机系统、微信和基础库版本。真机测试通过后上传代码，提交审核，通过后在微信公众平台发布。
 

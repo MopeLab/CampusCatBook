@@ -1,3 +1,4 @@
+import { editorId, edit } from "../../editor";
 import {
   appearance,
   cardLabels,
@@ -65,6 +66,7 @@ Component({
     leaving: Boolean,
   },
   data: {
+    editing: false,
     webview: false,
     cat: null as Detail | null,
     aliases: "",
@@ -93,6 +95,7 @@ Component({
   },
   lifetimes: {
     attached() {
+      this.setData({editing: !!editorId()});
       const { preview, initialDetail, catId } = this.data;
       this.setData({
         ...navigationMetrics(),
@@ -119,6 +122,7 @@ Component({
   },
   pageLifetimes: {
     show() {
+      this.setData({editing: !!editorId()});
       if (!this.data.leaving && !activeLoads.has(this)) this.load();
     },
     hide() {
@@ -127,6 +131,7 @@ Component({
     },
   },
   methods: {
+    editCat() { edit(this.data.catId); },
     edgeTouchStart(e: WechatMiniprogram.TouchEvent) {
       this.cancelEdgeTouch();
       const [touch] = e.touches;

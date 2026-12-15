@@ -86,6 +86,7 @@
               </view>
             </view>
             <view class="detail-actions">
+              <button wx:if="{{editing}}" class="detail-button edit-cat" bindtap="editCat">编辑档案</button>
               <button class="detail-button" hover-class="is-pressed" open-type="share">分享档案</button>
             </view>
           </view>

@@ -30,6 +30,7 @@ const navigation = [
     admin: true,
     path: "M3 10a9 9 0 1 1 1 7M2 5v6h6m4-4v6l4 2",
   },
+  { name: "微信绑定", path: "M8 5H5v14h14V5h-3M9 4h6v4H9zM8 14l3 2 5-5" },
   { name: "修改密码", path: "M4 10h16v11H4zM7 10V7a5 5 0 0 1 10 0v3m-5 4v3" },
 ];
 const workspace = ref<{ leave(): boolean }>();
@@ -126,8 +127,9 @@ onMounted(() => session("check"));
       </nav>
       <div class="account">
         <div>
-          <strong>{{ staff }}</strong
-          ><small>{{ admin ? "管理员" : "编辑员" }}</small>
+          <strong>{{ staff }}</strong><small>{{
+            admin ? "管理员" : "编辑员"
+          }}</small>
         </div>
         <button :disabled="busy" @click="session('logout')">退出登录</button>
       </div>

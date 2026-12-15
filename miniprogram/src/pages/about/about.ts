@@ -1,3 +1,4 @@
+import { editorId, edit, burst, identify, message } from "../../editor";
 import { appearance, navigationMetrics, refresh, school } from "../../api";
 import { build } from "../../env";
 import { defaultAbout, renderSchoolCard } from "../../school-cards";
@@ -5,6 +6,8 @@ import { cachedLogo, loadLogo } from "../../school-logo";
 
 Page({
   data: {
+    editing: false,
+    openId: "",
     navTop: 24,
     navHeight: 44,
     style: appearance().style,
@@ -21,7 +24,19 @@ Page({
   onLoad() {
     this.setData({ ...navigationMetrics(), webview: this.renderer === "webview" });
   },
+  versionTap: burst(5),
+  async revealId() {
+    if (!this.versionTap()) return;
+    try {
+      const openId = await identify(true);
+      if (openId) this.setData({ openId });
+    } catch(e) { message(e); }
+  },
+  copyId() { if(this.data.openId) wx.setClipboardData({data: this.data.openId}); },
+  onHide() { this.setData({openId: ""}); },
+  aboutEdit() { edit("about"); },
   onShow() {
+    this.setData({ editing: !!editorId() });
     const initial = school();
     this.applyConfig();
     void refresh().then(

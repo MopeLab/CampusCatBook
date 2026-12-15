@@ -30,6 +30,8 @@ public static class AdminInitialization
         }
         else
         {
+            // A recovery reset must also remove alternative credentials.
+            db.UserLogins.RemoveRange(db.UserLogins.Where(l => l.UserId == user.Id && l.LoginProvider.StartsWith("WeChat:")));
             user.AccessFailedCount = 0;
             user.LockoutEnd = null;
             var entry = db.Entry(user);

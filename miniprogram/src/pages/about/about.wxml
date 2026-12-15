@@ -20,12 +20,14 @@
         </view>
         <view wx:else class="{{revealCopy ? 'reveal' : ''}}">
           <template is="school-card-body" data="{{card: about}}"/>
+          <button wx:if="{{editing}}" class="edit-link" bindtap="aboutEdit">编辑关于卡片</button>
         </view>
       </view>
     </view>
   </scroll-view>
   <view class="about-footer">
-    <view>Version {{build.version}}</view>
+    <view wx:if="{{openId}}" class="edit-link" bindlongpress="copyId">OpenID · 长按复制<view>{{openId}}</view></view>
+    <view bindtap="revealId">Version {{build.version}}</view>
     <view>Commit {{build.commit}} · {{build.branch}}</view>
     <view class="footer-divider" aria-hidden="true"/>
     <view>Licensed under the MIT License</view>

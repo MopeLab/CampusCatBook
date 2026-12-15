@@ -9,8 +9,9 @@
           <view class="bone title-line"><view class="sweep"/></view>
         </view>
         <view wx:else class="brand-text {{revealBrand ? 'reveal' : ''}}">
-          <view wx:if="{{schoolName && schoolName !== name}}" class="eyebrow">{{schoolName}}</view>
-          <view class="title" aria-role="heading">{{name}}</view>
+          <view wx:if="{{schoolName && schoolName !== name}}" class="eyebrow" bindtap="enter">{{schoolName}}{{editing ? " · 编辑模式" : ""}}</view>
+          <view wx:if="{{schoolName && schoolName !== name}}" class="title" aria-role="heading">{{name}}</view>
+          <view wx:else class="title" aria-role="heading" bindtap="enter">{{name}}{{editing ? ' · 编辑模式' : ''}}</view>
         </view>
         <view wx:if="{{configPending || logoPending}}" class="school-logo bone" aria-hidden="true"><view class="sweep"/></view>
         <image wx:elif="{{logo}}" class="school-logo {{revealLogo ? 'reveal' : ''}}" src="{{logo}}" mode="aspectFill" aria-hidden="true"/>
@@ -73,9 +74,10 @@
         </button>
       </view>
 
-      <view wx:if="{{notice}}" class="panel school-card">
-        <view class="school-card-title" aria-role="heading">{{notice.title}}</view>
-        <template is="school-card-body" data="{{card: notice}}"/>
+      <view wx:if="{{notice || editing}}" class="panel school-card">
+        <view class="school-card-title" aria-role="heading">{{notice.title || '注意事项'}}</view>
+        <template wx:if="{{notice}}" is="school-card-body" data="{{card: notice}}"/>
+        <button wx:if="{{editing}}" class="edit-link" bindtap="noticeEdit">{{notice ? '编辑注意事项' : '添加注意事项'}}</button>
       </view>
     </view>
   </scroll-view>
