@@ -11,6 +11,11 @@ import { useNotice } from "./useNotice";
 import calico from "../miniprogram/src/assets/home/calico.svg";
 import { palette, presets, variables } from "../miniprogram/src/theme";
 import type { components } from "../generated/api";
+import {
+  kinds,
+  diagnosticText,
+  type SubmissionPage,
+} from "../miniprogram/src/submissions";
 import LogoUpload from "./LogoUpload.vue";
 const SchoolCardEditor = defineAsyncComponent(
   () => import("./SchoolCardEditor.vue"),
@@ -221,6 +226,31 @@ async function imageSettings(save = false) {
       : await request<ImageSettings>("/admin/image-settings");
   baseline.value = JSON.stringify(images.value);
 }
+const inbox = ref<SubmissionPage>();
+async function submissions(before?: number) {
+  const page = await request<SubmissionPage>(
+    "/admin/submissions" + (before ? "?before=" + before : ""),
+  );
+  if (before && inbox.value) page.items.unshift(...inbox.value.items);
+  inbox.value = page;
+}
+function contactImage(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file) return;
+  if (file.size > 10 * 1024 * 1024) {
+    error.value = "联系图片不能超过 10 MiB";
+    return;
+  }
+  run(async () => {
+    const data = new FormData();
+    data.append("file", file);
+    data.append("purpose", "contact");
+    const { id } = await request<{ id: string }>("/admin/media", "POST", data);
+    if (cards.value) cards.value.contact.imageId = id;
+  }, "图片已上传，保存卡片后生效");
+}
 async function schoolCards(save = false) {
   const value = cards.value;
   cards.value =
@@ -230,6 +260,7 @@ async function schoolCards(save = false) {
           notice: value.notice,
           about: value.about,
           aboutLogo: value.aboutLogo,
+          contact: value.contact,
         })
       : await request("/admin/school-cards");
   baseline.value = JSON.stringify(cards.value);
@@ -286,6 +317,7 @@ async function query(start = 0) {
 function reload() {
   if (!leave()) return;
   if (props.tab === "学校设置") run(() => school());
+  if (props.tab === "反馈与投稿") run(() => submissions());
   if (props.tab === "展示卡片") run(() => schoolCards());
   if (props.tab === "图片存储") run(() => imageSettings());
   binding.value = undefined;
@@ -307,6 +339,46 @@ onUnmounted(() => window.removeEventListener("beforeunload", guard));
         重新读取
       </button>
     </div>
+    <section v-if="inbox" class="inbox">
+      <p v-if="!inbox.items.length">暂时没有收到反馈或投稿。</p>
+      <article v-for="record in inbox.items" :key="record.id" class="entry">
+        <div class="row">
+          <strong>{{ kinds[record.kind] }}</strong>
+          <small>{{
+            new Date(record.createdAt).toLocaleString("zh-CN")
+          }}</small>
+        </div>
+        <h3>{{ record.title || "目击地点 · " + record.location }}</h3>
+        <p v-if="record.content">{{ record.content }}</p>
+        <div v-if="record.images.length" class="row">
+          <a
+            v-for="(id, index) in record.images"
+            :key="id"
+            :href="'/api/v1/admin/submissions/images/' + id"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <img
+              loading="lazy"
+              :src="'/api/v1/admin/submissions/images/' + id"
+              :alt="'查看附件 ' + (index + 1)"
+            />
+          </a>
+        </div>
+        <p v-if="record.contact">联系方式 · {{ record.contact }}</p>
+        <details v-if="record.diagnostics">
+          <summary>诊断信息</summary>
+          <p>{{ diagnosticText(record.diagnostics) }}</p>
+        </details>
+      </article>
+      <button
+        v-if="inbox.next"
+        :disabled="busy"
+        @click="run(() => submissions(inbox?.next ?? undefined))"
+      >
+        加载更早的记录
+      </button>
+    </section>
     <fieldset :disabled="busy">
       <form
         v-if="cards"
@@ -350,6 +422,39 @@ onUnmounted(() => window.removeEventListener("beforeunload", guard));
             />
           </div>
         </SchoolCardEditor>
+        <section class="entry contact">
+          <h2>联系我们</h2>
+          <small>内容将公开显示在关于页。全部留空时隐藏卡片。</small>
+          <label
+            >联系说明<textarea
+              rows="4"
+              maxlength="2000"
+              v-model="cards.contact.text"
+              placeholder="例如，说明接收消息的时间和方式"
+            />
+          </label>
+          <label
+            >点击可复制的文字<input
+              maxlength="256"
+              v-model="cards.contact.copyText"
+              placeholder="邮箱、微信号或群号"
+          /></label>
+          <label
+            >联系图片（可选，保留原比例）<input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              @change="contactImage"
+          /></label>
+          <div class="row" v-if="cards.contact.imageId">
+            <img
+              :src="'/api/v1/admin/media/' + cards.contact.imageId + '/contact'"
+              alt="联系图片预览"
+            />
+            <button type="button" @click="cards.contact.imageId = null">
+              移除图片
+            </button>
+          </div>
+        </section>
         <button class="primary" :disabled="!dirty || !validCards">
           保存卡片
         </button>
@@ -904,6 +1009,40 @@ figcaption {
 .about-logo-settings {
   margin: 2px 0;
   align-items: flex-end;
+}
+.inbox,
+.inbox article,
+.contact {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.inbox {
+  gap: 28px;
+}
+.inbox strong {
+  color: var(--accent);
+}
+.inbox p {
+  white-space: pre-wrap;
+  line-height: 1.8;
+}
+.inbox summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.inbox img {
+  width: 104px;
+  height: 104px;
+  border-radius: 14px;
+  object-fit: cover;
+}
+.contact img {
+  max-width: 100%;
+  width: 220px;
+  max-height: 270px;
+  object-fit: contain;
 }
 .entry {
   border-top: 1px solid var(--line);

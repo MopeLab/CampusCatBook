@@ -9,6 +9,7 @@ const navigation = [
     name: "猫咪档案",
     path: "M3 19V5l5 3q4-2 8 0l5-3v14q-9 5-18 0Z M8 13v1m8-1v1m-5 2h2",
   },
+  { name: "反馈与投稿", path: "M3 5h18v14H3zM3 6l9 7 9-7" },
   { name: "展示卡片", path: "M3 6h18v14H3zM7 3h10M7 11h10M7 15h6" },
   {
     name: "学校设置",
