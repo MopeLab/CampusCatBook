@@ -58,7 +58,9 @@ globalThis.wx = {
       if (o.method === "PUT") {
         assert.deepEqual(o.data.about, f.config.about);
         assert.equal(o.data.expectedVersion, 5);
-        assert.equal(o.data.notice.title, "新标题");
+        if (o.data.contact)
+          assert.equal(o.data.contact.copyText, "club@example.edu");
+        else assert.equal(o.data.notice.title, "新标题");
         return reply({ ...o.data, version: 6 });
       }
       return reply({
@@ -159,6 +161,15 @@ notice.change({ card: { title: "新标题", body: [] } });
 await notice.save({ currentTarget: { dataset: { action: "publish" } } });
 assert.equal(notice.data.version, 6);
 assert.equal(storage.has(draftKey("notice")), false);
+const about = await open("about");
+about.change({
+  contact: { text: "社团", copyText: "club@example.edu", imageId: null },
+});
+about.onHide();
+const resumed = await open("about");
+assert.equal(resumed.data.contact.copyText, "club@example.edu");
+await resumed.save({ currentTarget: { dataset: { action: "publish" } } });
+assert.equal(requests.at(-1)[2].contact.copyText, "club@example.edu");
 const fresh = await open();
 fresh.change({
   form: {

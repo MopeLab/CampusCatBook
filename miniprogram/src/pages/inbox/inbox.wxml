@@ -1,0 +1,17 @@
+<view class="sheet" style="{{style}}">
+  <view class="meta">按提交时间倒序排列<button bindtap="refresh" disabled="{{busy}}">刷新</button></view>
+  <view wx:for="{{rows}}" wx:key="id" class="box">
+    <view class="meta"><text>{{item.label}}</text>{{item.time}}</view>
+    <text class="strong" user-select>{{item.title || '目击地点 · ' + item.location}}</text>
+    <view wx:if="{{item.content}}" class="body"><text user-select>{{item.content}}</text></view>
+    <view class="chips" wx:if="{{item.images.length}}">
+      <button wx:for="{{item.images}}" wx:for-item="id" wx:key="*this" data-id="{{id}}" bindtap="preview">{{downloading === id ? '读取中…' : '图片 ' + (index+1)}}</button>
+    </view>
+    <view wx:if="{{item.contact}}" class="body"><text user-select>联系方式 · {{item.contact}}</text></view>
+    <view wx:if="{{item.info}}" class="body small">诊断信息<view>{{item.info}}</view></view>
+  </view>
+  <view wx:if="{{error}}" class="box">{{error}}<button bindtap="more">重试</button></view>
+  <view wx:elif="{{busy}}" class="small">正在读取…</view>
+  <button wx:elif="{{next}}" bindtap="more">加载更早的记录</button>
+  <view wx:else class="small">{{rows.length ? '已显示全部记录' : '暂时没有收到反馈或投稿'}}</view>
+</view>

@@ -59,3 +59,20 @@
   margin: 20rpx auto;
   background: var(--line);
 }
+
+.contact-text { white-space: pre-wrap; word-break: break-all; }
+.contact-image { display: block; width: 100%; height: 350rpx; margin: 22rpx auto 0; }
+.actions, .actions button, .copy-contact { display: flex; flex-direction: row; align-items: center; }
+.actions { margin: 24rpx 32rpx 0; gap: 20rpx; }
+.actions button, .copy-contact {
+  background: var(--accent-soft); color: var(--ink); border-radius: 30rpx;
+  justify-content: center; gap: 14rpx; font-size: 30rpx; font-weight: 600;
+  margin: 0; padding: 12rpx 6rpx; min-height: 116rpx; box-sizing: border-box;
+}
+.actions button { width: 0; min-width: 0; flex: 1; }
+.actions image { width: 68rpx; height: 68rpx; }
+.copy-contact { margin-top: 22rpx; padding: 20rpx 24rpx; width: 100%; min-height: 90rpx; line-height: 1.5; }
+.copy-contact view { flex: 1; text-align: left; word-break: break-all; }
+.copy-contact text { color: var(--accent-strong); font-size: 26rpx; }
+
+.screen .inbox-link { margin: 20rpx 32rpx 0; width: auto; }

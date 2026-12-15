@@ -20,9 +20,20 @@
         </view>
         <view wx:else class="{{revealCopy ? 'reveal' : ''}}">
           <template is="school-card-body" data="{{card: about}}"/>
-          <button wx:if="{{editing}}" class="edit-link" bindtap="aboutEdit">编辑关于卡片</button>
+          <button wx:if="{{editing}}" class="edit-link" bindtap="aboutEdit">编辑关于与联系方式</button>
         </view>
       </view>
+      <view wx:if="{{contact.text || contact.copyText || contactSrc}}" class="panel school-card">
+        <view class="school-card-title" aria-role="heading">联系我们</view>
+        <view wx:if="{{contact.text}}" class="school-card-body contact-text">{{contact.text}}</view>
+        <image wx:if="{{contactSrc}}" class="contact-image" mode="aspectFit" src="{{contactSrc}}" show-menu-by-longpress bindtap="previewContact" aria-label="查看联系图片"/>
+        <button wx:if="{{contact.copyText}}" class="copy-contact" bindtap="copyContact"><view>{{contact.copyText}}</view><text>复制</text></button>
+      </view>
+      <view class="actions">
+        <button bindtap="feedback" hover-class="is-pressed"><image src="/assets/home/feedback.svg"/>意见反馈</button>
+        <button bindtap="sighting" hover-class="is-pressed"><image src="/assets/home/sighting.svg"/>猫猫投稿</button>
+      </view>
+      <button wx:if="{{editing}}" class="edit-link inbox-link" bindtap="inbox">查看投稿</button>
     </view>
   </scroll-view>
   <view class="about-footer">

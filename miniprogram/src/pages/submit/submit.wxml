@@ -1,0 +1,42 @@
+<view class="sheet" style="{{style}}">
+  <view class="box">
+    <view class="label">反馈类型</view>
+    <radio-group wx:if="{{cat}}" bindchange="radio">
+      <label><radio value="known" checked="{{kind === 'known'}}"/>已收编猫猫照片投稿</label>
+      <label><radio value="unknown" checked="{{kind === 'unknown'}}"/>我不知道这是谁</label>
+    </radio-group>
+    <picker wx:else range="{{categories}}" value="{{typeIndex}}" bindchange="category">
+      <view class="picker-line"><view class="picker-value">{{categories[typeIndex]}}</view><view class="campus-chevron"/></view>
+    </picker>
+    <block wx:if="{{cat}}">
+      <view class="label">目击地点 *</view>
+      <input placeholder="例如，图书馆南门旁的草坪" maxlength="200" data-field="location" bindinput="input" value="{{location}}"/>
+    </block>
+    <block wx:else>
+      <view class="label">标题 *</view>
+      <input placeholder="一句话概括你的意见" maxlength="100" data-field="title" bindinput="input" value="{{title}}"/>
+    </block>
+    <view class="label">{{cat ? '备注（选填）' : '内容 *'}}</view>
+    <textarea maxlength="4000" data-field="content" bindinput="input" value="{{content}}" placeholder="{{cat ? '可以写下目击时间、猫猫的特征或名字' : '请描述具体情况或你的建议'}}"/>
+    <view class="small count">{{content.length}} / 4000</view>
+    <view class="label">图片（选填） · {{paths.length}} / 9</view>
+    <view class="small">每张小于 10 MB，最多 2400 万像素，支持单帧 JPG、PNG、WebP。</view>
+    <view class="photos">
+      <view wx:for="{{paths}}" wx:key="index" class="tile">
+        <image src="{{item}}" mode="aspectFill" data-path="{{item}}" bindtap="preview"/>
+        <button class="remove" data-index="{{index}}" bindtap="remove" aria-label="移除第{{index+1}}张图片">×</button>
+      </view>
+      <button wx:if="{{paths.length < 9}}" bindtap="choose" class="add" aria-label="添加图片">＋</button>
+    </view>
+    <view class="label">联系方式（选填）</view>
+    <input maxlength="200" placeholder="微信、QQ、手机号或邮箱" value="{{contact}}" data-field="contact" bindinput="input"/>
+    <view class="line" wx:if="{{kind === 'app'}}">
+      <checkbox-group bindchange="toggle"><label><checkbox value="yes" checked="{{include}}"/>上传诊断信息</label></checkbox-group>
+      <text class="link" bindtap="previewInfo">预览诊断信息</text>
+    </view>
+  </view>
+  <view class="small">仅管理员和编辑员可查看，请勿上传无关个人信息。</view>
+  <view wx:if="{{error}}" class="warning">{{error}}</view>
+  <button class="solid submit" bindtap="submit" disabled="{{busy}}">{{cat ? '提交投稿' : '提交反馈'}}</button>
+  <view wx:if="{{busy}}" class="veil" catchtouchmove="true"><view>{{progress}}</view></view>
+</view>

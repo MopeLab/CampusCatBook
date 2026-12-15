@@ -1,0 +1,15 @@
+@import "../editor/editor.wxss";
+.sheet { padding-bottom: calc(50rpx + env(safe-area-inset-bottom)); }
+.sheet textarea { height: 235rpx; }
+label { display:flex; align-items:center; min-height:88rpx; }
+radio,checkbox { transform:scale(.84); margin-right:8rpx; }
+.count { text-align:right; }
+.photos { margin-top:20rpx; display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:14rpx; }
+.tile { position:relative; }
+.tile image,.sheet .add { display:block; height:180rpx; }
+.sheet .add { font-size:54rpx; line-height:180rpx; }
+.sheet .remove { position:absolute; right:0; top:0; border-radius:0 20rpx; color:white; background:rgba(0,0,0,.65); width:66rpx; min-height:66rpx; font-size:36rpx; padding:0; }
+.line { flex-wrap:wrap; font-size:26rpx; justify-content:space-between; }
+.link { text-decoration:underline; color:var(--accent-strong); padding:16rpx 0; }
+.warning { color:#a63937; margin-top:20rpx; }
+.sheet .submit { min-height:100rpx; margin-top:26rpx; border-radius:60rpx; }

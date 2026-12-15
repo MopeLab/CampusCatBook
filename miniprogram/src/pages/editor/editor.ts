@@ -109,6 +109,7 @@ type Local = {
   names: Record<string, string>;
   card: S["SchoolCard"];
   logo: Cards["aboutLogo"];
+  contact?: Cards["contact"];
   time: number;
 };
 type Op = { insert: unknown; attributes?: Record<string, unknown> };
@@ -177,6 +178,8 @@ Page({
     pairIndexes: {} as Record<string, number>,
     card: { title: "", body: [] } as S["SchoolCard"],
     logo: { mode: "school", id: null } as Cards["aboutLogo"],
+    contact: { text: "", copyText: "", imageId: null } as Cards["contact"],
+    contactSrc: "",
     logoSrc: "",
     schoolLogo: "",
     markKeys: marks,
@@ -275,6 +278,7 @@ Page({
           card: cards[mode],
           version: cards.version,
           logo: cards.aboutLogo,
+          contact: cards.contact ?? this.data.contact,
           schoolLogo: cards.schoolLogoId || "",
         });
       }
@@ -296,6 +300,7 @@ Page({
             names: local.names,
             card: local.card,
             logo: local.logo,
+            contact: local.contact ?? this.data.contact,
             dirty: true,
             conflict,
             hint: "已恢复本机草稿",
@@ -332,6 +337,12 @@ Page({
       });
       for (const photo of this.data.form.photoIds) this.photo(photo);
       this.showLogo();
+      const imageId = this.data.contact.imageId;
+      if (mode === "about" && imageId)
+        void thumbnail(imageId, "contact").then((contactSrc) => {
+          if (this.alive && imageId === this.data.contact.imageId)
+            this.setData({ contactSrc });
+        }, message);
     } catch (e) {
       this.setData({
         error: e instanceof Error ? e.message : "加载失败，请重试",
@@ -370,6 +381,7 @@ Page({
         names,
         card,
         logo,
+        contact: this.data.contact,
         time: Date.now(),
       });
       if (this.alive) this.setData({ hint: "已存本机 · 尚未提交" });
@@ -581,6 +593,30 @@ Page({
     this.change({ logo: { mode: e.currentTarget.dataset.mode, id: null } });
     this.showLogo();
   },
+  removeContact() {
+    this.change({ "contact.imageId": null, contactSrc: "" });
+  },
+  async pickContact() {
+    if (this.data.busy) return;
+    try {
+      const { tempFiles } = await wx.chooseMedia({
+        count: 1,
+        mediaType: ["image"],
+      });
+      this.setData({ busy: true });
+      const contactSrc = tempFiles[0].tempFilePath;
+      const id = await upload(contactSrc, "contact");
+      if (this.alive) {
+        this.setData({ "contact.imageId": id, contactSrc, dirty: true });
+        this.persist();
+      }
+    } catch (e) {
+      if (!String((e as { errMsg?: string }).errMsg).includes("cancel"))
+        message(e);
+    } finally {
+      if (this.alive) this.setData({ busy: false });
+    }
+  },
   async pick() {
     if (this.data.busy) return;
     const logo = this.data.mode === "about";
@@ -705,6 +741,7 @@ Page({
           about,
           [mode]: this.data.card,
           aboutLogo: logo,
+          ...(mode === "about" ? { contact: this.data.contact } : {}),
         });
         this.cards = value;
         this.setData({ version: value.version });

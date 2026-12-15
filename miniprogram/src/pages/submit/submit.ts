@@ -1,0 +1,213 @@
+import { appearance } from "../../api";
+import { base, build } from "../../env";
+import { message, send } from "../../editor";
+import {
+  kinds,
+  diagnosticText,
+  type Diagnostics,
+  type Submission,
+} from "../../submissions";
+
+function diagnosticInfo(renderer: string): Diagnostics {
+  const device = wx.getDeviceInfo();
+  const app = wx.getAppBaseInfo();
+  return {
+    brand: device.brand,
+    model: device.model,
+    system: device.system,
+    platform: device.platform,
+    wechat: app.version,
+    sdk: app.SDKVersion,
+    version: wx.getAccountInfoSync().miniProgram.version || build.version,
+    renderer,
+  };
+}
+function uploadImage(filePath: string) {
+  return new Promise<string>((resolve, reject) => {
+    wx.uploadFile({
+      url: base + "/submissions/images",
+      name: "file",
+      filePath,
+      success(r) {
+        try {
+          const data = JSON.parse(r.data);
+          if (r.statusCode === 200 && data.id) resolve(data.id);
+          else reject(Error(data.title || "上传失败，请重试"));
+        } catch {
+          reject(Error("上传失败，请重试"));
+        }
+      },
+      fail: reject,
+    });
+  });
+}
+const types = ["work", "app", "other"] as const;
+type Change = WechatMiniprogram.CustomEvent<{ value: string }>;
+Page({
+  data: {
+    style: appearance().style,
+    cat: false,
+    typeIndex: 0,
+    categories: types.map((key) => kinds[key]),
+    kind: "work" as Submission["kind"],
+    title: "",
+    content: "",
+    location: "",
+    contact: "",
+    include: false,
+    paths: [] as string[],
+    busy: false,
+    progress: "",
+    error: "",
+  },
+  info: null as Diagnostics | null,
+  alive: true,
+  onLoad(options) {
+    if (options.type === "cat") {
+      this.setData({ cat: true, kind: "known" });
+      wx.setNavigationBarTitle({ title: "猫猫目击投稿" });
+    }
+  },
+  onUnload() {
+    this.alive = false;
+  },
+  category(e: Change) {
+    const typeIndex = Number(e.detail.value);
+    this.info = null;
+    this.setData({ typeIndex, kind: types[typeIndex], include: false });
+  },
+  radio(e: Change) {
+    this.setData({ kind: e.detail.value === "known" ? "known" : "unknown" });
+  },
+  input(e: Change) {
+    this.setData({ [e.currentTarget.dataset.field]: e.detail.value });
+  },
+  toggle(e: WechatMiniprogram.CustomEvent<{ value: string[] }>) {
+    this.setData({ include: e.detail.value.length > 0 });
+  },
+  diagnostics() {
+    if (!this.info) {
+      const stack = getCurrentPages();
+      const origin = stack[stack.length - 2];
+      this.info = diagnosticInfo(
+        origin?.route === "pages/about/about"
+          ? origin.renderer || this.renderer
+          : this.renderer,
+      );
+    }
+    return this.info;
+  },
+  previewInfo() {
+    if (this.data.kind !== "app") return;
+    try {
+      wx.showModal({
+        title: "诊断信息预览",
+        content: diagnosticText(this.diagnostics()).replace(/\n/g, "　|　"),
+        showCancel: false,
+        confirmText: "知道了",
+      });
+    } catch {
+      message(Error("无法读取诊断信息"));
+    }
+  },
+  async choose() {
+    const count = 9 - this.data.paths.length;
+    if (!count || this.data.busy) return;
+    try {
+      const { tempFiles } = await wx.chooseMedia({
+        count,
+        mediaType: ["image"],
+        sizeType: ["original"],
+      });
+      const files = tempFiles.filter(
+        (f) => f.size > 0 && f.size < 10 * 1024 * 1024,
+      );
+      this.setData({
+        paths: [...this.data.paths, ...files.map((f) => f.tempFilePath)].slice(
+          0,
+          9,
+        ),
+        error:
+          files.length === tempFiles.length
+            ? ""
+            : "已跳过空文件或达到 10 MB 的图片。",
+      });
+    } catch (e) {
+      if (!String((e as { errMsg?: string }).errMsg).includes("cancel"))
+        message(e);
+    }
+  },
+  remove(e: WechatMiniprogram.TouchEvent) {
+    if (!this.data.busy)
+      this.setData({
+        paths: this.data.paths.filter(
+          (_, i) => i !== Number(e.currentTarget.dataset.index),
+        ),
+      });
+  },
+  preview(e: WechatMiniprogram.TouchEvent) {
+    wx.previewImage({
+      urls: this.data.paths,
+      current: e.currentTarget.dataset.path,
+    });
+  },
+  async submit() {
+    const {
+      busy,
+      cat,
+      kind,
+      title,
+      location,
+      content,
+      contact,
+      paths,
+      include,
+    } = this.data;
+    if (busy) return;
+    if (cat ? !location.trim() : !title.trim() || !content.trim())
+      return message(Error(cat ? "请填写目击地点" : "请填写标题和内容"));
+    this.setData({ busy: true, error: "" });
+    try {
+      const diagnostics =
+        kind === "app" && include ? this.diagnostics() : undefined;
+      const images: string[] = [];
+      for (const path of paths) {
+        this.setData({
+          progress: "正在上传 " + (images.length + 1) + " / " + paths.length,
+        });
+        images.push(await uploadImage(path));
+        if (!this.alive) return;
+      }
+      this.setData({ progress: "正在提交…" });
+      await send(
+        "/submissions",
+        "POST",
+        {
+          kind,
+          title,
+          location,
+          content,
+          contact,
+          images,
+          ...(diagnostics ? { diagnostics } : {}),
+        },
+        false,
+      );
+      if (this.alive)
+        wx.showModal({
+          title: "提交成功",
+          content: cat
+            ? "谢谢你分享猫猫的行踪！"
+            : "谢谢你的意见，我们会认真阅读。",
+          showCancel: false,
+          complete: () => wx.switchTab({ url: "/pages/about/about" }),
+        });
+    } catch (e) {
+      if (this.alive)
+        this.setData({
+          busy: false,
+          error: e instanceof Error ? e.message : "网络异常，请稍后重试",
+        });
+    }
+  },
+});

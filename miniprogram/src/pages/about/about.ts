@@ -1,12 +1,14 @@
 import { editorId, edit, burst, identify, message } from "../../editor";
 import { appearance, navigationMetrics, refresh, school } from "../../api";
-import { build } from "../../env";
+import { base, build } from "../../env";
 import { defaultAbout, renderSchoolCard } from "../../school-cards";
 import { cachedLogo, loadLogo } from "../../school-logo";
 
 Page({
   data: {
     editing: false,
+    contact: school()?.contact ?? null,
+    contactSrc: "",
     openId: "",
     navTop: 24,
     navHeight: 44,
@@ -22,7 +24,10 @@ Page({
   },
   alive: true,
   onLoad() {
-    this.setData({ ...navigationMetrics(), webview: this.renderer === "webview" });
+    this.setData({
+      ...navigationMetrics(),
+      webview: this.renderer === "webview",
+    });
   },
   versionTap: burst(5),
   async revealId() {
@@ -30,11 +35,35 @@ Page({
     try {
       const openId = await identify(true);
       if (openId) this.setData({ openId });
-    } catch(e) { message(e); }
+    } catch (e) {
+      message(e);
+    }
   },
-  copyId() { if(this.data.openId) wx.setClipboardData({data: this.data.openId}); },
-  onHide() { this.setData({openId: ""}); },
-  aboutEdit() { edit("about"); },
+  copyId() {
+    if (this.data.openId) wx.setClipboardData({ data: this.data.openId });
+  },
+  onHide() {
+    this.setData({ openId: "" });
+  },
+  copyContact() {
+    const data = this.data.contact?.copyText;
+    if (data) wx.setClipboardData({ data });
+  },
+  previewContact() {
+    wx.previewImage({ urls: [this.data.contactSrc] });
+  },
+  feedback() {
+    wx.navigateTo({ url: "/pages/submit/submit" });
+  },
+  sighting() {
+    wx.navigateTo({ url: "/pages/submit/submit?type=cat" });
+  },
+  inbox() {
+    if (editorId()) wx.navigateTo({ url: "/pages/inbox/inbox" });
+  },
+  aboutEdit() {
+    edit("about");
+  },
   onShow() {
     this.setData({ editing: !!editorId() });
     const initial = school();
@@ -59,6 +88,10 @@ Page({
     const logo = cachedLogo(id);
     this.setData({
       style: appearance().style,
+      contact: config?.contact ?? null,
+      contactSrc: config?.contact?.imageId
+        ? base + "/media/" + config.contact.imageId + "/contact"
+        : "",
       about: renderSchoolCard(config?.about ?? defaultAbout),
       configPending: !config,
       revealCopy: !!config && this.data.configPending,

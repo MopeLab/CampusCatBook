@@ -50,6 +50,8 @@ for (const path of [
   "assets/coats/unknown.png",
   "assets/home/categories.png",
   "assets/home/random.png",
+  "assets/home/feedback.svg",
+  "assets/home/sighting.svg",
   "components/calico/head.svg",
   "components/calico/paw.svg",
   "components/calico/wave.svg",

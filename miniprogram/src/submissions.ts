@@ -19,7 +19,7 @@ const fields = {
   wechat: "微信版本",
   sdk: "基础库版本",
   version: "小程序版本",
-  renderer: "渲染器",
+  renderer: "关于页渲染器",
 };
 export function diagnosticText(info?: Diagnostics | null) {
   return (Object.keys(fields) as (keyof Diagnostics)[])
