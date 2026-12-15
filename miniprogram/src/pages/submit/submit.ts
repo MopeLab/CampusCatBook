@@ -3,15 +3,51 @@ import { base, build } from "../../env";
 import { message, send } from "../../editor";
 import {
   kinds,
-  diagnosticRows,
+  diagnosticGroups,
   type Diagnostics,
   type Submission,
 } from "../../submissions";
 
-function diagnosticInfo(renderer: string): Diagnostics {
+async function networkType() {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const timeout = new Promise<string>((resolve) => {
+      timer = setTimeout(() => resolve("unknown"), 1500);
+    });
+    return await Promise.race([
+      wx.getNetworkType().then(({ networkType }) => networkType || "unknown"),
+      timeout,
+    ]);
+  } catch {
+    return "unknown";
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
+async function diagnosticInfo(renderer: string): Promise<Diagnostics> {
   const device = wx.getDeviceInfo();
   const app = wx.getAppBaseInfo();
-  return {
+  const win = wx.getWindowInfo?.();
+  const safe = win?.safeArea;
+  const metrics = {
+    screenWidth: win?.screenWidth,
+    screenHeight: win?.screenHeight,
+    windowWidth: win?.windowWidth,
+    windowHeight: win?.windowHeight,
+    pixelRatio: win?.pixelRatio,
+    statusBarHeight: win?.statusBarHeight,
+    screenTop: win?.screenTop,
+    safeAreaLeft: safe?.left,
+    safeAreaTop: safe?.top,
+    safeAreaRight: safe?.right,
+    safeAreaBottom: safe?.bottom,
+    safeAreaWidth: safe?.width,
+    safeAreaHeight: safe?.height,
+    fontSizeSetting: app.fontSizeSetting,
+    fontSizeScaleFactor: app.fontSizeScaleFactor,
+  };
+  const info: Diagnostics = {
     brand: device.brand,
     model: device.model,
     system: device.system,
@@ -20,7 +56,12 @@ function diagnosticInfo(renderer: string): Diagnostics {
     sdk: app.SDKVersion,
     version: wx.getAccountInfoSync().miniProgram.version || build.version,
     renderer,
+    networkType: await networkType(),
   };
+  for (const key of Object.keys(metrics) as (keyof typeof metrics)[]) {
+    if (Number.isFinite(metrics[key])) info[key] = String(metrics[key]);
+  }
+  return info;
 }
 function uploadImage(filePath: string) {
   return new Promise<string>((resolve, reject) => {
@@ -56,14 +97,14 @@ Page({
     contact: "",
     include: false,
     previewOpen: false,
-    deviceRows: [] as ReturnType<typeof diagnosticRows>,
-    appRows: [] as ReturnType<typeof diagnosticRows>,
+    groups: [] as ReturnType<typeof diagnosticGroups>,
+    reading: false,
     paths: [] as string[],
     busy: false,
     progress: "",
     error: "",
   },
-  info: null as Diagnostics | null,
+  info: null as Promise<Diagnostics> | null,
   alive: true,
   onLoad(options) {
     if (options.type === "cat") {
@@ -77,7 +118,13 @@ Page({
   category(e: Change) {
     const typeIndex = Number(e.detail.value);
     this.info = null;
-    this.setData({ typeIndex, kind: types[typeIndex], include: false });
+    this.setData({
+      typeIndex,
+      kind: types[typeIndex],
+      include: false,
+      groups: [],
+      reading: false,
+    });
   },
   radio(e: Change) {
     this.setData({ kind: e.detail.value === "known" ? "known" : "unknown" });
@@ -103,18 +150,20 @@ Page({
   closePreview() {
     this.setData({ previewOpen: false });
   },
-  previewInfo() {
-    if (this.data.kind !== "app") return;
+  async previewInfo() {
+    if (this.data.kind !== "app" || this.data.reading || this.data.busy) return;
+    this.setData({ reading: true });
+    const snapshot = this.diagnostics();
     try {
-      const rows = diagnosticRows(this.diagnostics());
-      const device = new Set(["brand", "model", "system", "platform"]);
-      this.setData({
-        previewOpen: true,
-        deviceRows: rows.filter(({ key }) => device.has(key)),
-        appRows: rows.filter(({ key }) => !device.has(key)),
-      });
+      const groups = diagnosticGroups(await snapshot);
+      if (this.alive && snapshot === this.info)
+        this.setData({ previewOpen: true, groups, reading: false });
     } catch {
-      message(Error("无法读取诊断信息"));
+      if (this.alive && snapshot === this.info) {
+        this.info = null;
+        this.setData({ reading: false });
+        message(Error("无法读取诊断信息"));
+      }
     }
   },
   async choose() {
@@ -170,13 +219,14 @@ Page({
       paths,
       include,
     } = this.data;
-    if (busy) return;
+    if (busy || this.data.reading) return;
     if (cat ? !location.trim() : !title.trim() || !content.trim())
       return message(Error(cat ? "请填写目击地点" : "请填写标题和内容"));
     this.setData({ busy: true, error: "" });
     try {
       const diagnostics =
-        kind === "app" && include ? this.diagnostics() : undefined;
+        kind === "app" && include ? await this.diagnostics() : undefined;
+      if (!this.alive) return;
       const images: string[] = [];
       for (const path of paths) {
         this.setData({

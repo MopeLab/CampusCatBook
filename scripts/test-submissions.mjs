@@ -25,7 +25,35 @@ globalThis.wx = {
       deviceId: "excluded",
     };
   },
-  getAppBaseInfo: () => ({ version: "8", SDKVersion: "3" }),
+  getAppBaseInfo: () => ({
+    version: "8",
+    SDKVersion: "3",
+    fontSizeSetting: 16,
+    fontSizeScaleFactor: 1.2,
+  }),
+  getNetworkType: async () => ({
+    networkType: "wifi",
+    ssid: "excluded",
+    signalStrength: -50,
+    hasSystemProxy: true,
+  }),
+  getWindowInfo: () => ({
+    screenWidth: 390,
+    screenHeight: 844,
+    windowWidth: 390,
+    windowHeight: 753,
+    pixelRatio: 3,
+    screenTop: 91,
+    statusBarHeight: 47,
+    safeArea: {
+      left: 0,
+      right: 390,
+      top: 47,
+      bottom: 810,
+      width: 390,
+      height: 763,
+    },
+  }),
   getAccountInfoSync: () => ({
     miniProgram: { version: "2", appId: "excluded" },
   }),
@@ -70,17 +98,24 @@ assert.equal(requests.length, 0);
 p.category(change("1"));
 assert.equal(p.data.include, false);
 assert.equal(calls, 0);
-p.previewInfo();
+await p.previewInfo();
 assert(p.data.previewOpen);
-assert.equal(p.data.deviceRows.length, 4);
-assert.equal(p.data.appRows.length, 4);
-const preview = Object.fromEntries(
-  [...p.data.deviceRows, ...p.data.appRows].map(({ key, value }) => [
-    key,
-    value,
-  ]),
+assert.deepEqual(
+  p.data.groups.map((group) => group.rows.length),
+  [5, 6, 7, 6],
 );
+const rows = p.data.groups.flatMap((group) => group.rows);
+assert.equal(rows.find((row) => row.key === "screenWidth").display, "390 px");
+assert.equal(rows.find((row) => row.key === "networkType").display, "Wi-Fi");
+const preview = Object.fromEntries(rows.map(({ key, value }) => [key, value]));
 assert.equal(preview.renderer, "skyline");
+assert.equal(preview.networkType, "wifi");
+assert.equal(preview.pixelRatio, "3");
+assert.equal(preview.safeAreaLeft, "0");
+assert.equal(preview.safeAreaBottom, "810");
+assert.equal(preview.windowHeight, "753");
+assert.equal(preview.fontSizeScaleFactor, "1.2");
+assert(!("signalStrength" in preview || "hasSystemProxy" in preview));
 assert(!JSON.stringify(preview).includes("excluded"));
 p.closePreview();
 assert(!p.data.previewOpen);
@@ -101,6 +136,23 @@ assert.deepEqual(requests[0].data.images, p.data.paths);
 assert.deepEqual(requests[0].header, {});
 assert.deepEqual(requests[0].data.diagnostics, preview);
 assert(!JSON.stringify(requests[0].data).includes("excluded"));
+wx.getNetworkType = async () => {
+  throw Error("unavailable");
+};
+wx.getWindowInfo = () => ({ screenWidth: 320, screenHeight: 600 });
+const partial = open();
+partial.category(change("1"));
+await partial.previewInfo();
+assert.equal(partial.data.groups.length, 3);
+assert.equal((await partial.diagnostics()).networkType, "unknown");
+assert(!("safeAreaWidth" in (await partial.diagnostics())));
+const changing = open();
+changing.category(change("1"));
+const late = changing.previewInfo();
+changing.category(change("0"));
+await late;
+assert(!changing.data.previewOpen);
+assert(!changing.data.reading);
 const other = open();
 other.category(change("1"));
 other.toggle(change(["yes"]));

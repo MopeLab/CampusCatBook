@@ -4,7 +4,7 @@
     <view class="diagnostic-table">
       <view wx:for="{{rows}}" wx:key="key" class="diagnostic-row">
         <text>{{item.label}}</text>
-        <text class="diagnostic-value" user-select>{{item.value}}</text>
+        <text class="diagnostic-value" user-select>{{item.display}}</text>
       </view>
     </view>
   </view>
@@ -43,19 +43,20 @@
     <input maxlength="200" placeholder="微信、QQ、手机号或邮箱" value="{{contact}}" data-field="contact" bindinput="input"/>
     <view class="line" wx:if="{{kind === 'app'}}">
       <checkbox-group bindchange="toggle"><label><checkbox value="yes" checked="{{include}}"/>上传诊断信息</label></checkbox-group>
-      <text class="link" bindtap="previewInfo">预览诊断信息</text>
+      <text class="link" bindtap="previewInfo">{{reading ? '正在读取…' : '预览诊断信息'}}</text>
     </view>
   </view>
   <view class="small">仅管理员和编辑员可查看，请勿上传无关个人信息。</view>
   <view wx:if="{{error}}" class="warning">{{error}}</view>
-  <button class="solid submit" bindtap="submit" disabled="{{busy}}">{{cat ? '提交投稿' : '提交反馈'}}</button>
+  <button class="solid submit" bindtap="submit" disabled="{{busy || reading}}">{{cat ? '提交投稿' : '提交反馈'}}</button>
   <page-container show="{{previewOpen}}" position="bottom" custom-style="border-radius: 40rpx 40rpx 0 0; overflow: hidden;" bind:clickoverlay="closePreview" bind:afterleave="closePreview">
     <view class="diagnostic-panel" style="{{style}}">
       <view class="diagnostic-title" aria-role="heading">诊断信息预览</view>
       <view class="small">仅在勾选「上传诊断信息」并提交反馈后发送。</view>
       <scroll-view scroll-y class="diagnostic-scroll">
-        <template is="diagnostic-group" data="{{heading: '设备与系统', rows: deviceRows}}"/>
-        <template is="diagnostic-group" data="{{heading: '微信与小程序', rows: appRows}}"/>
+        <block wx:for="{{groups}}" wx:key="heading">
+          <template is="diagnostic-group" data="{{heading: item.heading, rows: item.rows}}"/>
+        </block>
       </scroll-view>
       <button class="solid submit" bindtap="closePreview">知道了</button>
     </view>
