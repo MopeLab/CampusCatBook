@@ -261,7 +261,7 @@
     },
     "/media/{id}/{size}": {
       "get": {
-        "description": "标识始终同源返回 PNG，支持 ETag 和 24 小时私有缓存。猫照可重定向到 OSS。",
+        "description": "标识始终同源返回 PNG，支持 ETag 和 24 小时私有缓存。猫照可重定向到 OSS。 contact 用于本地联系图片（JPEG），公开读取仅限当前引用。",
         "parameters": [
           {
             "name": "If-None-Match",
@@ -273,10 +273,7 @@
             "name": "id",
             "in": "path",
             "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
+            "schema": { "type": "string", "format": "uuid" }
           },
           {
             "name": "size",
@@ -284,17 +281,14 @@
             "required": true,
             "schema": {
               "type": "string",
-              "enum": ["card", "detail", "share", "logo"]
+              "enum": ["card", "detail", "share", "logo", "contact"]
             }
           }
         ],
         "responses": {
           "200": {
             "description": "成功",
-            "content": {
-              "image/jpeg": {},
-              "image/png": {}
-            }
+            "content": { "image/jpeg": {}, "image/png": {} }
           },
           "307": {
             "description": "重定向到短时签名 OSS 链接",
@@ -324,7 +318,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "enum": ["card", "detail", "share", "logo"]
+              "enum": ["card", "detail", "share", "logo", "contact"]
             }
           }
         ],
@@ -345,7 +339,8 @@
           "400": { "$ref": "#/components/responses/BadRequest" },
           "404": { "$ref": "#/components/responses/NotFound" },
           "503": { "$ref": "#/components/responses/Unavailable" }
-        }
+        },
+        "description": " contact 用于本地联系图片（JPEG），公开读取仅限当前引用。"
       }
     },
     "/admin/audit-events": {
@@ -912,9 +907,9 @@
                   "file": { "type": "string", "format": "binary" },
                   "purpose": {
                     "type": "string",
-                    "enum": ["cat", "logo", "about-logo"],
+                    "enum": ["cat", "logo", "about-logo", "contact"],
                     "default": "cat",
-                    "description": "cat 为猫照。logo 仅管理员可用于学校标识。about-logo 为管理员和编辑员可上传的关于标识。"
+                    "description": "cat 为猫照。logo 仅管理员可用于学校标识。about-logo 为管理员和编辑员可上传的关于标识。 contact 用于联系我们，保留比例，最长边 1280 像素。"
                   }
                 }
               }
@@ -964,7 +959,7 @@
     "/admin/media/{id}/{size}": {
       "get": {
         "summary": "预览后台媒体",
-        "description": "后台可预览未发布的猫照。管理员可预览学校与关于标识。编辑员可预览自己上传的关于标识或当前启用的独立关于标识。",
+        "description": "后台可预览未发布的猫照。管理员可预览学校与关于标识。编辑员可预览自己上传的关于标识或当前启用的独立关于标识。 contact 用于本地联系图片（JPEG），公开读取仅限当前引用。",
         "security": [{ "AdminSession": [] }, { "MiniEditor": [] }],
         "parameters": [
           {
@@ -978,7 +973,7 @@
             "in": "path",
             "schema": {
               "type": "string",
-              "enum": ["card", "detail", "share", "logo"]
+              "enum": ["card", "detail", "share", "logo", "contact"]
             },
             "required": true
           }
@@ -1348,6 +1343,109 @@
           "default": { "$ref": "#/components/responses/Problem" }
         }
       }
+    },
+    "/submissions/images": {
+      "post": {
+        "summary": "暂存一张访客图片",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" }
+                  },
+                  "required": ["id"]
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Problem" }
+        },
+        "description": "匿名。单帧 JPEG、PNG、WebP，小于 10 MiB，最多 2400 万像素。返回 15 分钟内单次使用的 ID。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "file": { "type": "string", "format": "binary" }
+                },
+                "required": ["file"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/submissions": {
+      "post": {
+        "summary": "提交意见反馈或猫猫目击",
+        "responses": {
+          "204": { "description": "已保存" },
+          "default": { "$ref": "#/components/responses/Problem" }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SubmissionInput" }
+            }
+          }
+        },
+        "description": "匿名。work 工作意见、app 小程序、other 其他须填写 title 和 content，仅 app 可选 diagnostics。known 已收编、unknown 不认识须填写 location，content 为可选备注。images 按上传顺序传入暂存 ID。"
+      }
+    },
+    "/admin/submissions": {
+      "get": {
+        "summary": "按新到旧查看反馈和投稿",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SubmissionPage" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Problem" }
+        },
+        "security": [{ "AdminSession": [] }, { "MiniEditor": [] }],
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "schema": { "type": "integer", "format": "int64" },
+            "description": "上一页的 next，空值表示到末尾。每页最多 20 条。"
+          }
+        ]
+      }
+    },
+    "/admin/submissions/images/{id}": {
+      "get": {
+        "summary": "读取私有投稿图片",
+        "responses": {
+          "200": {
+            "description": "禁止缓存的 JPEG",
+            "content": { "image/jpeg": {} }
+          },
+          "default": { "$ref": "#/components/responses/Problem" }
+        },
+        "security": [{ "AdminSession": [] }, { "MiniEditor": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -1421,23 +1519,12 @@
             "minimum": 1,
             "maximum": 9007199254740991
           },
-          "schoolName": {
-            "type": "string",
-            "minLength": 1
-          },
-          "displayName": {
-            "type": "string",
-            "minLength": 1
-          },
+          "schoolName": { "type": "string", "minLength": 1 },
+          "displayName": { "type": "string", "minLength": 1 },
           "logoId": {
             "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
+              { "type": "string", "format": "uuid" },
+              { "type": "null" }
             ]
           },
           "theme": { "$ref": "#/components/schemas/SchoolTheme" },
@@ -1449,14 +1536,8 @@
               "additionalProperties": false,
               "required": ["id", "name"],
               "properties": {
-                "id": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "name": {
-                  "type": "string",
-                  "minLength": 1
-                }
+                "id": { "type": "string", "format": "uuid" },
+                "name": { "type": "string", "minLength": 1 }
               }
             }
           },
@@ -1481,7 +1562,8 @@
                 }
               }
             }
-          }
+          },
+          "contact": { "$ref": "#/components/schemas/ContactCard" }
         }
       },
       "SchoolCard": {
@@ -1518,7 +1600,14 @@
       "SchoolCards": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["version", "notice", "about", "schoolLogoId", "aboutLogo"],
+        "required": [
+          "version",
+          "notice",
+          "about",
+          "schoolLogoId",
+          "aboutLogo",
+          "contact"
+        ],
         "properties": {
           "version": { "type": "integer", "minimum": 1 },
           "notice": { "$ref": "#/components/schemas/SchoolCard" },
@@ -1529,7 +1618,8 @@
               { "type": "null" }
             ]
           },
-          "aboutLogo": { "$ref": "#/components/schemas/AboutLogo" }
+          "aboutLogo": { "$ref": "#/components/schemas/AboutLogo" },
+          "contact": { "$ref": "#/components/schemas/ContactCard" }
         }
       },
       "SchoolCardsInput": {
@@ -1540,7 +1630,8 @@
           "expectedVersion": { "type": "integer", "minimum": 1 },
           "notice": { "$ref": "#/components/schemas/SchoolCard" },
           "about": { "$ref": "#/components/schemas/SchoolCard" },
-          "aboutLogo": { "$ref": "#/components/schemas/AboutLogo" }
+          "aboutLogo": { "$ref": "#/components/schemas/AboutLogo" },
+          "contact": { "$ref": "#/components/schemas/ContactCard" }
         }
       },
       "AboutLogo": {
@@ -2163,23 +2254,14 @@
         "additionalProperties": false,
         "required": ["type", "title", "status", "code", "traceId", "errors"],
         "properties": {
-          "type": {
-            "type": "string",
-            "enum": ["about:blank"]
-          },
-          "title": {
-            "type": "string",
-            "minLength": 1
-          },
+          "type": { "type": "string", "enum": ["about:blank"] },
+          "title": { "type": "string", "minLength": 1 },
           "status": {
             "type": "integer",
             "minimum": 400,
             "maximum": 599
           },
-          "code": {
-            "type": "string",
-            "minLength": 1
-          },
+          "code": { "type": "string", "minLength": 1 },
           "traceId": {
             "type": "string",
             "minLength": 1
@@ -2561,6 +2643,118 @@
             "maxLength": 256
           }
         }
+      },
+      "ContactCard": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "text": { "type": "string", "maxLength": 2000 },
+          "copyText": { "type": "string", "maxLength": 256 },
+          "imageId": {
+            "anyOf": [
+              { "type": "string", "format": "uuid" },
+              { "type": "null" }
+            ]
+          }
+        },
+        "required": ["text", "copyText", "imageId"]
+      },
+      "Diagnostics": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "brand": { "type": "string", "maxLength": 128 },
+          "model": { "type": "string", "maxLength": 128 },
+          "system": { "type": "string", "maxLength": 128 },
+          "platform": { "type": "string", "maxLength": 128 },
+          "wechat": { "type": "string", "maxLength": 128 },
+          "sdk": { "type": "string", "maxLength": 128 },
+          "version": { "type": "string", "maxLength": 128 },
+          "renderer": { "type": "string", "maxLength": 128 }
+        }
+      },
+      "SubmissionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["work", "app", "other", "known", "unknown"]
+          },
+          "title": { "type": "string", "maxLength": 100 },
+          "content": { "type": "string", "maxLength": 4000 },
+          "location": { "type": "string", "maxLength": 200 },
+          "contact": { "type": "string", "maxLength": 200 },
+          "images": {
+            "type": "array",
+            "items": { "type": "string", "format": "uuid" },
+            "uniqueItems": true,
+            "maxItems": 9
+          },
+          "diagnostics": {
+            "anyOf": [
+              { "$ref": "#/components/schemas/Diagnostics" },
+              { "type": "null" }
+            ]
+          }
+        },
+        "required": ["kind"]
+      },
+      "Submission": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "integer", "format": "int64" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "kind": {
+            "type": "string",
+            "enum": ["work", "app", "other", "known", "unknown"]
+          },
+          "title": { "type": "string", "maxLength": 100 },
+          "content": { "type": "string", "maxLength": 4000 },
+          "location": { "type": "string", "maxLength": 200 },
+          "contact": { "type": "string", "maxLength": 200 },
+          "images": {
+            "type": "array",
+            "items": { "type": "string", "format": "uuid" },
+            "uniqueItems": true,
+            "maxItems": 9
+          },
+          "diagnostics": {
+            "anyOf": [
+              { "$ref": "#/components/schemas/Diagnostics" },
+              { "type": "null" }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "createdAt",
+          "kind",
+          "title",
+          "content",
+          "location",
+          "contact",
+          "images",
+          "diagnostics"
+        ]
+      },
+      "SubmissionPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "next": {
+            "anyOf": [
+              { "type": "integer", "format": "int64" },
+              { "type": "null" }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Submission" }
+          }
+        },
+        "required": ["next", "items"]
       }
     },
     "securitySchemes": {

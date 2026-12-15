@@ -76,7 +76,7 @@ public static class WeChat
         var path = ctx.Request.Path;
         if (!header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ||
             !(path.StartsWithSegments("/api/v1/admin/cats") || path.StartsWithSegments("/api/v1/admin/media") ||
-              path.StartsWithSegments("/api/v1/admin/school-cards")))
+              path.StartsWithSegments("/api/v1/admin/submissions") || path.StartsWithSegments("/api/v1/admin/school-cards")))
         {
             await next(ctx);
             return;

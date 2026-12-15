@@ -148,7 +148,7 @@ API 服务返回的应用错误使用 `application/problem+json`。其中 `statu
 ### 微信编辑凭证与绑定
 
 - 小程序调用 `wx.login` 后向 `POST /api/v1/wechat/login` 提交一次性 `code`。仅服务端调用微信 code2Session。传 `identifyOnly: true` 只返回本人 `openId`。默认模式下，未绑定、停用、锁定或无权限返回 204，否则返回 `token`、`userId` 和秒数 `expiresIn`。未配置返回 503，凭证无效返回 401。登录每分钟全实例最多 30 次。
-- 一小时内可用 `Authorization: Bearer <token>` 访问 `/admin/cats`、`/admin/media` 及其子路径和 `/admin/school-cards`。按编辑员授权，无需 Cookie 或 CSRF。每次核验 AppID、绑定、账号、角色和安全戳。管理员也不能用此凭证操作账号、学校设置、学校标识或审计。小程序退出仅清除本机会话。
+- 一小时内可用 `Authorization: Bearer <token>` 访问 `/admin/cats`、`/admin/media` 及其子路径、`/admin/submissions` 及其图片、`/admin/school-cards`。按编辑员授权，无需 Cookie 或 CSRF。每次核验 AppID、绑定、账号、角色和安全戳。管理员也不能用此凭证操作账号、学校设置、学校标识或审计。小程序退出仅清除本机会话。
 - Web 后台 `GET /auth/openids` 返回 `version` 和 `openIds`。用 `PUT /auth/openids` 提交 `expectedVersion`、完整 `openIds` 和当前操作者的 `currentPassword`，成功返回 204，撤销目标账号旧会话。两个接口均默认本人，管理员可用查询参数 `userId` 指定目标。创建账号时也可提交 `openIds`。每个 AppID 下每账号最多三个，区分大小写，空数组解绑，版本冲突或已绑定他人返回 409。使用 Identity 的现有外部登录表，无需迁移。强制重置管理员也会清除其微信绑定。
 
 ### 登录与会话
@@ -215,3 +215,11 @@ API 服务返回的应用错误使用 `application/problem+json`。其中 `statu
 | ------------------- | -------------------------------------------------------------------------------------------- |
 | `GET /health/live`  | API 进程能响应时返回 200，响应体为空。                                                       |
 | `GET /health/ready` | 数据库可连接、没有待应用迁移且本地媒体目录可写时返回 200，响应体为空。条件未满足时返回 503。 |
+
+## 联系我们与访客投稿
+
+`GET /config` 和 `GET /admin/school-cards` 的 `contact` 包含说明 `text`（2000 字）、可复制文字 `copyText`（256 字）及可空的 `imageId`。两种角色可通过 `POST /admin/media` 上传 `purpose=contact`，保存卡片时提交完整 contact，省略则保留旧配置。图片按原比例重编码为最长边 1280 像素的 JPEG，固定写入 photos 卷。`GET /media/{id}/contact` 仅公开当前图片，后台也可预览本人上传的图片。
+
+- 匿名 `POST /submissions/images` 每次用 multipart 字段 file 上传一张小于 10 MiB 的单帧 JPEG、PNG 或 WebP，最多 2400 万像素。校验实际解码结果、按方向重绘、去元数据，最长边 1800 像素。返回的随机 ID 仅可使用一次，15 分钟失效。单实例内存暂存上限 64 MiB、256 张，重启失效，失效后重新上传。上传与提交各限每实例每分钟 30 次。
+- 匿名 `POST /submissions` 传入 kind，work、app、other 要求 title 和 content，known、unknown 要求 location，备注使用 content。可附 contact、按顺序排列的 images（最多 9 个不同 ID）。仅 app 接受自愿提供的 diagnostics，字段见 OpenAPI。成功返回 204。记录入 PostgreSQL，照片仅写入 photos 私有卷，独立于猫照存储设置。
+- 管理员或编辑员通过 `GET /admin/submissions?before=…` 倒序读取，首屏省略 before，后续使用 next，null 表示结束。图片通过 `GET /admin/submissions/images/{id}` 鉴权读取。两者均禁止缓存。不得直接映射媒体卷，备份和清理须同时考虑投稿记录、联系方式与附件。

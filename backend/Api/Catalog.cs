@@ -184,7 +184,7 @@ public static partial class Catalog
         var notice = SchoolCards.Notice(s);
         return Results.Ok(new { s.Version, s.SchoolName, s.DisplayName, s.LogoId, s.Theme, s.PrimaryColor, s.ImageProvider,
             campuses, coatColors, notice = notice.Body.Any(run => !string.IsNullOrWhiteSpace(run.Text)) ? notice : null,
-            about = SchoolCards.About(s), aboutLogoId = s.AboutLogoId ?? (s.UseSchoolLogoOnAbout ? s.LogoId : null) });
+            contact = SchoolCards.ContactCard(s), about = SchoolCards.About(s), aboutLogoId = s.AboutLogoId ?? (s.UseSchoolLogoOnAbout ? s.LogoId : null) });
     }
 
     static async Task<IResult> Change(Store db, Guid id, long expected, HttpContext ctx, Func<Cat, Task<IResult?>> apply)

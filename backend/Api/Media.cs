@@ -28,7 +28,9 @@ public static class Media
 
     public static void Map(WebApplication app, RouteGroupBuilder admin)
     {
-        admin.MapPost("/media", Upload).RequireRateLimiting("upload");
+        app.MapPost("/api/v1/submissions/images", (Store db, Storage store, ImageStorage images, HttpContext ctx, Submissions.Pending pending) =>
+            Upload(db, store, images, ctx, pending)).RequireRateLimiting("visitor-photo");
+        admin.MapPost("/media", (Store db, Storage store, ImageStorage images, HttpContext ctx) => Upload(db, store, images, ctx)).RequireRateLimiting("upload");
         admin.MapGet("/media/{id}/{size}", (Guid id, string size, Store db, ImageStorage images, HttpContext ctx) =>
             Read(id, size, db, images, ctx, true));
         app.MapGet("/api/v1/media/{id}/{size}", (Guid id, string size, Store db, ImageStorage images, HttpContext ctx) =>
@@ -46,6 +48,15 @@ public static class Media
         var ct = ctx.RequestAborted;
         var bundled = !staff && id == LegacyCoverId && Sizes.ContainsKey(size);
         if (size == "logo") return await ReadLogo(id, db, images.LocalStore, ctx, staff, link);
+        if (size == "contact")
+        {
+            var actor = staff ? Catalog.Actor(ctx) : Guid.Empty;
+            if (!await db.Assets.AnyAsync(a => a.Id == id && a.Purpose == "contact" &&
+                ((staff && a.Author == actor) || db.Set<Settings>().Any(s => s.ContactImageId == id)), ct))
+                return Auth.Error(ctx, 404);
+            if (link) return Results.Ok(new { url = $"/api/v1/media/{id}/contact" });
+            return images.LocalStore.Read(id, "contact.jpg", "image/jpeg", "no-store", ctx);
+        }
         if (!Sizes.ContainsKey(size)) return Auth.Error(ctx, 400, field: "size");
         if (!bundled && !await db.Assets.AnyAsync(a => a.Id == id && a.Purpose == "cat" &&
             (staff || db.Revisions.Any(r => r.Live && r.Photos.Any(p => p.AssetId == a.Id))), ct))
@@ -97,7 +108,7 @@ public static class Media
         return store.Read(id, FileName("logo"), "image/png", staff ? "no-store" : LogoCache, ctx);
     }
 
-    static async Task<IResult> Upload(Store db, Storage store, ImageStorage images, HttpContext ctx)
+    static async Task<IResult> Upload(Store db, Storage store, ImageStorage images, HttpContext ctx, Submissions.Pending? pending = null)
     {
         if (!ctx.Request.HasFormContentType) return Auth.Error(ctx, 400, field: "file");
         if (!await Worker.WaitAsync(0)) return Auth.Error(ctx, 429);
@@ -106,20 +117,25 @@ public static class Media
         try
         {
             var form = await ctx.Request.ReadFormAsync(ctx.RequestAborted);
-            var purpose = form.ContainsKey("purpose") ? form["purpose"].ToString() : "cat";
+            var purpose = pending != null ? "submission" : form.ContainsKey("purpose") ? form["purpose"].ToString() : "cat";
             if (purpose == "logo" && !ctx.User.IsInRole("Admin")) return Auth.Error(ctx, 403);
             var isLogo = IsLogo(purpose);
             if (form.Files.Count != 1 || form.Files.GetFile("file") is not IFormFile file || file.Length == 0 ||
-                (purpose != "cat" && !isLogo)) return Auth.Error(ctx, 400, field: "file");
-            if (file.Length > MaxBytes) return Auth.Error(ctx, 413);
+                (pending == null && purpose is not ("cat" or "contact") && !isLogo)) return Auth.Error(ctx, 400, field: "file");
+            if (file.Length > MaxBytes || (pending != null && file.Length == MaxBytes)) return Auth.Error(ctx, 413);
             using var buffer = new MemoryStream((int)file.Length);
             await file.CopyToAsync(buffer, ctx.RequestAborted);
             Directory.CreateDirectory(temp);
-            var asset = Encode(buffer.GetBuffer(), temp, id, Catalog.Actor(ctx), purpose);
+            var asset = Encode(buffer.GetBuffer(), temp, id, pending == null ? Catalog.Actor(ctx) : Guid.Empty, purpose);
             if (asset == null) return Auth.Error(ctx, 400, title: isLogo ? "请上传已裁切为正方形的有效标识图片" :
                 "请选择有效的单帧 JPEG、PNG 或 WebP 照片，最多 2400 万像素", field: "file");
+            if (pending != null)
+            {
+                var jpeg = await File.ReadAllBytesAsync(Path.Combine(temp, "detail.jpg"), ctx.RequestAborted);
+                return pending.Add(id, jpeg) ? Results.Ok(new { id }) : Auth.Error(ctx, 429);
+            }
             await using var tx = await db.Database.BeginTransactionAsync(ctx.RequestAborted);
-            var provider = isLogo ? images.LocalStore :
+            var provider = isLogo || purpose == "contact" ? images.LocalStore :
                 images.Select((await ImageStorage.CurrentForWrite(db, ctx.RequestAborted)).ImageProvider);
             if (provider == null) return Auth.Error(ctx, 503, "image_provider_unavailable", "图片存储暂不可用");
             await provider.Write(id, temp, ctx.RequestAborted);
@@ -127,7 +143,7 @@ public static class Media
             db.Assets.Add(asset);
             await db.SaveChangesAsync(ctx.RequestAborted);
             await tx.CommitAsync(ctx.RequestAborted);
-            return Results.Created("/api/v1/admin/media/" + id + "/" + (isLogo ? "logo" : "detail"), new { id });
+            return Results.Created("/api/v1/admin/media/" + id + "/" + (isLogo ? "logo" : purpose == "contact" ? "contact" : "detail"), new { id });
         }
         catch (InvalidDataException) { return Auth.Error(ctx, 400, field: "file"); }
         finally
@@ -168,7 +184,14 @@ public static class Media
         bool swap = orientation >= 5;
         int width = swap ? h : w, height = swap ? w : h;
         long total = 0;
-        foreach (var (size, limit) in isLogo ? new Dictionary<string, int> { ["logo"] = LogoSize } : Sizes)
+        Dictionary<string, int> variants = purpose switch
+        {
+            "contact" => new() { ["contact"] = 1280 },
+            "submission" => new() { ["detail"] = 1800 },
+            _ when isLogo => new() { ["logo"] = LogoSize },
+            _ => Sizes
+        };
+        foreach (var (size, limit) in variants)
         {
             float scale = Math.Min(1f, (float)limit / Math.Max(width, height));
             int x = Math.Max(1, (int)Math.Round(width * scale)), y = Math.Max(1, (int)Math.Round(height * scale));

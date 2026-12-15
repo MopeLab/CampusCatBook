@@ -67,7 +67,7 @@ public static class Auth
         services.AddRateLimiter(o =>
         {
             o.RejectionStatusCode = 429;
-            foreach (var policy in new[] { "login", "upload", "wechat" })
+            foreach (var policy in new[] { "login", "upload", "wechat", "visitor-photo", "submit" })
                 o.AddFixedWindowLimiter(policy, l => { l.Window = TimeSpan.FromMinutes(1); l.PermitLimit = 30; });
         });
     }

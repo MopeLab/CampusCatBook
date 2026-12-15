@@ -26,6 +26,7 @@ builder.Services.AddDbContext<Store>((services, options) =>
     if (config["DB_PASSWORD"] is string password) connection.Password = password;
     options.UseNpgsql(connection.ConnectionString);
 });
+builder.Services.AddSingleton<Submissions.Pending>();
 builder.Services.AddSingleton<Storage>();
 builder.Services.AddSingleton<ImageStorage>();
 builder.Services.AddSingleton(TimeProvider.System);
@@ -59,6 +60,7 @@ if (app.Configuration["ProxyAddress"] is string proxy)
 var admin = Auth.Map(app);
 Catalog.Map(app, admin);
 Media.Map(app, admin);
+Submissions.Map(app, admin);
 
 app.MapGet("/health/live", () => Results.Ok());
 app.MapGet("/health/ready", async (Store db, Storage storage, CancellationToken ct) =>

@@ -123,7 +123,15 @@ public partial class Flow
         var publicLogo = $"/api/v1/media/{id}/logo";
         Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync(publicLogo)).StatusCode);
         (await staff.GetAsync(upload.Headers.Location!)).EnsureSuccessStatusCode();
-        var withLogo = new { expectedVersion = version + 1, notice, about, aboutLogo = new { mode = "custom", id } };
+        using var contactForm = new MultipartFormDataContent();
+        contactForm.Add(new StringContent("contact"), "purpose");
+        contactForm.Add(new ByteArrayContent(png.ToArray()), "file", "qr.png");
+        var qr = await staff.PostAsync(Admin + "/media", contactForm);
+        var imageId = (await qr.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<Dictionary<string, Guid>>())!["id"];
+        var contact = new { text = "联系猫协", copyText = "cat", imageId };
+        var path = $"/api/v1/media/{imageId}/contact";
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync(path)).StatusCode);
+        var withLogo = new { expectedVersion = version + 1, notice, about, contact, aboutLogo = new { mode = "custom", id } };
         (await staff.PutAsJsonAsync(url, withLogo)).EnsureSuccessStatusCode();
         var withCustomLogo = (await anonymous.GetFromJsonAsync<JsonObject>(configUrl))!;
         Assert.Null(withCustomLogo["logoId"]);
@@ -134,6 +142,8 @@ public partial class Flow
             aboutLogo = new { mode = "none", id = (Guid?)null } };
         (await staff.PutAsJsonAsync(url, remove)).EnsureSuccessStatusCode();
         var hidden = (await anonymous.GetFromJsonAsync<JsonObject>(configUrl))!;
+        Assert.True(JsonNode.DeepEquals(JsonSerializer.SerializeToNode(contact), hidden["contact"]));
+        Assert.Equal("image/jpeg", (await anonymous.GetAsync(path)).Content.Headers.ContentType!.MediaType);
         Assert.Null(hidden["notice"]);
         Assert.Null(hidden["aboutLogoId"]);
         Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync(publicLogo)).StatusCode);

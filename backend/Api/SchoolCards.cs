@@ -20,7 +20,9 @@ internal static class SchoolCards
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Marks = null);
     internal sealed record Card(string Title, Run[] Body);
     internal sealed record LogoChoice(string Mode, Guid? Id);
-    internal sealed record Input(long ExpectedVersion, Card Notice, Card About, LogoChoice? AboutLogo);
+    internal sealed record Input(long ExpectedVersion, Card Notice, Card About, LogoChoice? AboutLogo, Contact? Contact);
+    internal sealed record Contact(string Text, string CopyText, Guid? ImageId);
+    internal static Contact ContactCard(Settings s) => new(s.ContactText, s.CopyText, s.ContactImageId);
 
     public static void Map(RouteGroupBuilder staff)
     {
@@ -35,7 +37,7 @@ internal static class SchoolCards
     static object View(Settings settings) => new
     {
         settings.Version, notice = Notice(settings), about = About(settings),
-        schoolLogoId = settings.LogoId,
+        contact = ContactCard(settings), schoolLogoId = settings.LogoId,
         aboutLogo = new LogoChoice(settings.AboutLogoId != null ? "custom" : settings.UseSchoolLogoOnAbout ? "school" : "none", settings.AboutLogoId)
     };
 
@@ -74,9 +76,19 @@ internal static class SchoolCards
                 return Auth.Error(ctx, 400, title: "关于标识不可用，请重新上传", field: "aboutLogo");
         }
 
+        var contact = input.Contact ?? ContactCard(settings);
+        if (contact.Text is not { Length: <= 2000 } || contact.CopyText is not { Length: <= 256 } ||
+            contact.Text.Contains('\0') || contact.CopyText.Contains('\0'))
+            return Auth.Error(ctx, 400, title: "联系说明最多 2000 字，可复制文字最多 256 字", field: "contact");
+        if (contact.ImageId is Guid image && image != settings.ContactImageId &&
+            (!await db.Assets.AnyAsync(a => a.Id == image && a.Purpose == "contact" && a.Author == actor, ct) ||
+             !await images.LocalStore.Exists(image, "contact.jpg", ct)))
+            return Auth.Error(ctx, 400, title: "联系图片不可用，请重新上传", field: "contact");
+
         var next = settings with
         {
             Version = settings.Version + 1,
+            ContactText = contact.Text.Trim(), CopyText = contact.CopyText.Trim(), ContactImageId = contact.ImageId,
             NoticeTitle = input.Notice.Title.Trim(),
             NoticeBody = SerializeBody(input.Notice),
             AboutTitle = input.About.Title.Trim(),
