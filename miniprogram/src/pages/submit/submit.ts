@@ -254,8 +254,8 @@ Page({
         wx.showModal({
           title: "提交成功",
           content: cat
-            ? "谢谢你分享猫猫的行踪！"
-            : "谢谢你的意见，我们会认真阅读。",
+            ? "感谢您提供的信息！我们会认真阅读。"
+            : "谢谢您的建议！我们会认真阅读。",
           showCancel: false,
           complete: () => wx.switchTab({ url: "/pages/about/about" }),
         });
