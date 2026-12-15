@@ -1,3 +1,14 @@
+<template name="diagnostic-group">
+  <view wx:if="{{rows.length}}" class="diagnostic-group">
+    <view class="group-title">{{heading}}</view>
+    <view class="diagnostic-table">
+      <view wx:for="{{rows}}" wx:key="key" class="diagnostic-row">
+        <text>{{item.label}}</text>
+        <text class="diagnostic-value" user-select>{{item.value}}</text>
+      </view>
+    </view>
+  </view>
+</template>
 <view class="sheet" style="{{style}}">
   <view class="box">
     <view class="label">反馈类型</view>
@@ -38,5 +49,16 @@
   <view class="small">仅管理员和编辑员可查看，请勿上传无关个人信息。</view>
   <view wx:if="{{error}}" class="warning">{{error}}</view>
   <button class="solid submit" bindtap="submit" disabled="{{busy}}">{{cat ? '提交投稿' : '提交反馈'}}</button>
+  <page-container show="{{previewOpen}}" position="bottom" custom-style="border-radius: 40rpx 40rpx 0 0; overflow: hidden;" bind:clickoverlay="closePreview" bind:afterleave="closePreview">
+    <view class="diagnostic-panel" style="{{style}}">
+      <view class="diagnostic-title" aria-role="heading">诊断信息预览</view>
+      <view class="small">仅在勾选「上传诊断信息」并提交反馈后发送。</view>
+      <scroll-view scroll-y class="diagnostic-scroll">
+        <template is="diagnostic-group" data="{{heading: '设备与系统', rows: deviceRows}}"/>
+        <template is="diagnostic-group" data="{{heading: '微信与小程序', rows: appRows}}"/>
+      </scroll-view>
+      <button class="solid submit" bindtap="closePreview">知道了</button>
+    </view>
+  </page-container>
   <view wx:if="{{busy}}" class="veil" catchtouchmove="true"><view>{{progress}}</view></view>
 </view>

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 let definition,
-  modal,
   calls = 0,
   fail = false;
 const requests = [],
@@ -30,9 +29,7 @@ globalThis.wx = {
   getAccountInfoSync: () => ({
     miniProgram: { version: "2", appId: "excluded" },
   }),
-  showModal(o) {
-    modal = o;
-  },
+  showModal() {},
   request(o) {
     requests.push(o);
     o.success({ statusCode: 204 });
@@ -74,8 +71,20 @@ p.category(change("1"));
 assert.equal(p.data.include, false);
 assert.equal(calls, 0);
 p.previewInfo();
-assert.match(modal.content, /skyline/);
-assert(!modal.content.includes("excluded"));
+assert(p.data.previewOpen);
+assert.equal(p.data.deviceRows.length, 4);
+assert.equal(p.data.appRows.length, 4);
+const preview = Object.fromEntries(
+  [...p.data.deviceRows, ...p.data.appRows].map(({ key, value }) => [
+    key,
+    value,
+  ]),
+);
+assert.equal(preview.renderer, "skyline");
+assert(!JSON.stringify(preview).includes("excluded"));
+p.closePreview();
+assert(!p.data.previewOpen);
+assert(!p.data.include);
 p.toggle(change(["yes"]));
 p.setData({ title: "标题", content: "正文" });
 await p.choose();
@@ -90,7 +99,7 @@ assert.equal(calls, 1);
 assert.deepEqual(uploads, ["img1", "img2", "img1", "img2"]);
 assert.deepEqual(requests[0].data.images, p.data.paths);
 assert.deepEqual(requests[0].header, {});
-assert.equal(requests[0].data.diagnostics.renderer, "skyline");
+assert.deepEqual(requests[0].data.diagnostics, preview);
 assert(!JSON.stringify(requests[0].data).includes("excluded"));
 const other = open();
 other.category(change("1"));

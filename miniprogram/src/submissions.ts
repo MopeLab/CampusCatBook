@@ -21,9 +21,14 @@ const fields = {
   version: "小程序版本",
   renderer: "关于页渲染器",
 };
-export function diagnosticText(info?: Diagnostics | null) {
+export function diagnosticRows(info?: Diagnostics | null) {
   return (Object.keys(fields) as (keyof Diagnostics)[])
     .filter((key) => info?.[key])
-    .map((key) => fields[key] + " · " + info![key])
+    .map((key) => ({ key, label: fields[key], value: info![key]! }));
+}
+
+export function diagnosticText(info?: Diagnostics | null) {
+  return diagnosticRows(info)
+    .map(({ label, value }) => label + " · " + value)
     .join("\n");
 }

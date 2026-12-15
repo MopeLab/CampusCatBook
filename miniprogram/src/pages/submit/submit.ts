@@ -3,7 +3,7 @@ import { base, build } from "../../env";
 import { message, send } from "../../editor";
 import {
   kinds,
-  diagnosticText,
+  diagnosticRows,
   type Diagnostics,
   type Submission,
 } from "../../submissions";
@@ -55,6 +55,9 @@ Page({
     location: "",
     contact: "",
     include: false,
+    previewOpen: false,
+    deviceRows: [] as ReturnType<typeof diagnosticRows>,
+    appRows: [] as ReturnType<typeof diagnosticRows>,
     paths: [] as string[],
     busy: false,
     progress: "",
@@ -97,14 +100,18 @@ Page({
     }
     return this.info;
   },
+  closePreview() {
+    this.setData({ previewOpen: false });
+  },
   previewInfo() {
     if (this.data.kind !== "app") return;
     try {
-      wx.showModal({
-        title: "诊断信息预览",
-        content: diagnosticText(this.diagnostics()).replace(/\n/g, "　|　"),
-        showCancel: false,
-        confirmText: "知道了",
+      const rows = diagnosticRows(this.diagnostics());
+      const device = new Set(["brand", "model", "system", "platform"]);
+      this.setData({
+        previewOpen: true,
+        deviceRows: rows.filter(({ key }) => device.has(key)),
+        appRows: rows.filter(({ key }) => !device.has(key)),
       });
     } catch {
       message(Error("无法读取诊断信息"));
