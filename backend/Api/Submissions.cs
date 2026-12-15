@@ -40,7 +40,13 @@ internal static class Submissions
     internal record Input(string Kind, string? Title, string? Content, string? Location, string? Contact,
         Dictionary<string, string>? Diagnostics, Guid[]? Images);
 
-    static readonly string[] Fields = ["brand", "model", "system", "platform", "wechat", "sdk", "version", "renderer"];
+    static readonly string[] Fields =
+    [
+        "brand", "model", "system", "platform", "wechat", "sdk", "version", "renderer",
+        "networkType", "screenWidth", "screenHeight", "pixelRatio", "windowWidth", "windowHeight",
+        "screenTop", "statusBarHeight", "safeAreaWidth", "safeAreaHeight", "safeAreaLeft", "safeAreaTop",
+        "safeAreaRight", "safeAreaBottom", "fontSizeSetting", "fontSizeScaleFactor"
+    ];
 
     public static void Map(WebApplication app, RouteGroupBuilder admin)
     {

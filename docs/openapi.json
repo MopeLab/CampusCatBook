@@ -2670,7 +2670,87 @@
           "wechat": { "type": "string", "maxLength": 128 },
           "sdk": { "type": "string", "maxLength": 128 },
           "version": { "type": "string", "maxLength": 128 },
-          "renderer": { "type": "string", "maxLength": 128 }
+          "renderer": { "type": "string", "maxLength": 128 },
+          "networkType": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "微信返回的连接类型"
+          },
+          "screenWidth": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "屏幕宽度，单位 px"
+          },
+          "screenHeight": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "屏幕高度，单位 px"
+          },
+          "pixelRatio": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "设备像素比，倍数"
+          },
+          "windowWidth": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "可用窗口宽度，单位 px"
+          },
+          "windowHeight": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "可用窗口高度，单位 px"
+          },
+          "screenTop": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "窗口顶部 Y 坐标，单位 px"
+          },
+          "statusBarHeight": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "状态栏高度，单位 px"
+          },
+          "safeAreaWidth": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "安全区域宽度，单位 px，竖屏正方向"
+          },
+          "safeAreaHeight": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "安全区域高度，单位 px，竖屏正方向"
+          },
+          "safeAreaLeft": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "安全区域左边界，单位 px，竖屏正方向"
+          },
+          "safeAreaTop": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "安全区域上边界，单位 px，竖屏正方向"
+          },
+          "safeAreaRight": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "安全区域右边界，单位 px，竖屏正方向"
+          },
+          "safeAreaBottom": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "安全区域下边界，单位 px，竖屏正方向"
+          },
+          "fontSizeSetting": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "微信字号，单位 px"
+          },
+          "fontSizeScaleFactor": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "字体缩放比例，倍数"
+          }
         }
       },
       "SubmissionInput": {

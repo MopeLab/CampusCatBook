@@ -27,11 +27,17 @@ public partial class Flow
         var upload = (await Send(png.ToArray())).EnsureSuccessStatusCode();
         var id = (await upload.Content.ReadFromJsonAsync<Dictionary<string, Guid>>())!["id"];
         var input = new { kind = "app", title = "页面", content = "换行", contact = "QQ", images = new[] { id },
-            diagnostics = new { renderer = "skyline" } };
+            diagnostics = new {
+                renderer = "skyline", networkType = "wifi", screenWidth = "390", screenHeight = "844", pixelRatio = "3",
+                windowWidth = "390", windowHeight = "753", screenTop = "91", statusBarHeight = "47",
+                safeAreaWidth = "390", safeAreaHeight = "763", safeAreaLeft = "0", safeAreaTop = "47",
+                safeAreaRight = "390", safeAreaBottom = "810", fontSizeSetting = "16", fontSizeScaleFactor = "1"
+            } };
         foreach (var bad in new object[] {
             input with { kind = "other" }, input with { images = [id, id] },
             input with { images = Enumerable.Range(0, 10).Select(_ => Guid.NewGuid()).ToArray() },
             new { input.kind, input.title, input.content, diagnostics = new { openId = "private" } },
+            new { input.kind, input.title, input.content, diagnostics = new { ssid = "private" } },
             new { kind = "known" }, new { kind = "other", title = "缺正文" } })
             Assert.Equal(HttpStatusCode.BadRequest, (await guest.PostAsJsonAsync(path, bad)).StatusCode);
         (await guest.PostAsJsonAsync(path, input)).EnsureSuccessStatusCode();
@@ -43,7 +49,8 @@ public partial class Flow
         await SignIn();
         var list = (await client.GetFromJsonAsync<JsonObject>(inbox))!["items"]!;
         Assert.Equal("图书馆", list[0]!["location"]!.ToString());
-        Assert.Equal("skyline", list[1]!["diagnostics"]!["renderer"]!.ToString());
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(input.diagnostics)),
+            list[1]!["diagnostics"]));
         var result = await client.GetAsync(photo);
         Assert.True(result.Headers.CacheControl!.NoStore);
         using var image = SKBitmap.Decode(await result.Content.ReadAsByteArrayAsync());
