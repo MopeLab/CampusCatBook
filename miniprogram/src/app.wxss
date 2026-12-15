@@ -377,8 +377,7 @@ button::after,
 }
 
 .about-footer {
-  flex: none;
-  padding: 18rpx 28rpx 28rpx;
+  padding: 36rpx 28rpx 0;
   color: var(--muted, #4c5f58);
   font-size: 22rpx;
   line-height: 1.5;
