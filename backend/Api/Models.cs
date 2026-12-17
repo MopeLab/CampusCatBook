@@ -6,6 +6,7 @@ public sealed record Settings(int Id, long Version, string SchoolName, string Di
     public string ImageProvider { get; init; } = ImageStorage.Local;
     public bool ImageCacheEnabled { get; init; } = true;
     public int ImageCacheSeconds { get; init; } = ImageStorage.DefaultCacheSeconds;
+    public string AboutFooter { get; init; } = "";
     public string? CardSections { get; init; }
     public string NoticeTitle { get; init; } = SchoolCards.DefaultNoticeTitle;
     public string NoticeBody { get; init; } = "[]";
@@ -94,6 +95,7 @@ public sealed partial class Store
         m.Entity<Settings>().Property(s => s.ImageProvider).HasDefaultValue(ImageStorage.Local);
         m.Entity<Settings>().Property(s => s.ImageCacheSeconds).HasDefaultValue(ImageStorage.DefaultCacheSeconds);
         m.Entity<Settings>().Property(s => s.ImageCacheEnabled).HasDefaultValue(true).HasSentinel(true);
+        m.Entity<Settings>().Property(s => s.AboutFooter).HasMaxLength(300).HasDefaultValue("");
         m.Entity<Settings>().Property(s => s.CardSections).HasColumnType("jsonb");
         m.Entity<Settings>().Property(s => s.NoticeTitle).HasMaxLength(60).HasDefaultValue(SchoolCards.DefaultNoticeTitle);
         m.Entity<Settings>().Property(s => s.NoticeBody).HasColumnType("jsonb").HasDefaultValue("[]");

@@ -182,7 +182,7 @@ public static partial class Catalog
         var campuses = await db.Campuses.Where(c => c.Enabled).OrderBy(c => c.Position).Select(c => new { c.Id, c.Name }).ToArrayAsync();
         var coatColors = await db.Coats.OrderBy(c => c.Position).Select(c => new { c.Code, c.Label, c.Guide }).ToArrayAsync();
         var notice = SchoolCards.Notice(s);
-        return Results.Ok(new { s.Version, s.SchoolName, s.DisplayName, s.LogoId, s.Theme, s.PrimaryColor, s.ImageProvider,
+        return Results.Ok(new { s.Version, s.SchoolName, s.DisplayName, s.AboutFooter, s.LogoId, s.Theme, s.PrimaryColor, s.ImageProvider,
             campuses, coatColors, sections = SchoolCards.Read(s), notice = notice.Body.Any(run => !string.IsNullOrWhiteSpace(run.Text)) ? notice : null,
             contact = SchoolCards.ContactCard(s), about = SchoolCards.About(s), aboutLogoId = s.AboutLogoId ?? (s.UseSchoolLogoOnAbout ? s.LogoId : null) });
     }

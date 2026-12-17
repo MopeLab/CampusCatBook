@@ -31,6 +31,10 @@
       <button wx:if="{{editing}}" class="edit-link inbox-link" bindtap="inbox">查看投稿</button>
       <view class="about-footer">
         <view wx:if="{{openId}}" class="edit-link" bindlongpress="copyId">OpenID · 长按复制<view>{{openId}}</view></view>
+        <block wx:if="{{aboutFooter.length}}">
+          <view wx:for="{{aboutFooter}}" wx:key="index" class="footer-note">{{item || '　'}}</view>
+          <view class="footer-divider" aria-hidden="true"/>
+        </block>
         <view bindtap="revealId">Version {{build.version}}</view>
         <view>Commit {{build.commit}} · {{build.branch}}</view>
         <view class="footer-divider" aria-hidden="true"/>

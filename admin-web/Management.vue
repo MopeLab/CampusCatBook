@@ -234,6 +234,7 @@ async function school(save = false) {
           expectedVersion: value.version,
           schoolName: value.schoolName,
           displayName: value.displayName,
+          aboutFooter: value.aboutFooter,
           logoId: value.logoId,
           theme: value.theme,
           primaryColor: value.primaryColor,
@@ -493,6 +494,19 @@ onUnmounted(() => window.removeEventListener("beforeunload", guard));
             >图鉴名称<input required v-model.trim="settings.displayName"
           /></label>
         </div>
+        <label>
+          关于页底部说明（选填）
+          <textarea
+            v-model="settings.aboutFooter"
+            rows="3"
+            maxlength="300"
+            placeholder="例如，图鉴由校内志愿者共同维护"
+          />
+          <small
+            >显示在版本号上方，支持换行，最多 300
+            字。留空时隐藏说明和分隔线。</small
+          >
+        </label>
         <div class="row">
           <LogoUpload
             label="学校标识"

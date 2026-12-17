@@ -10,11 +10,16 @@ import {
 } from "../../school-cards";
 import { cachedLogo, loadLogo } from "../../school-logo";
 
+function footerLines(value?: string) {
+  return value?.trim() ? value.trim().split("\n") : [];
+}
+
 Page({
   ...cardActions,
   data: {
     editing: false,
     cards: area(school(), "about").map(renderSchoolCard),
+    aboutFooter: footerLines(school()?.aboutFooter),
     openId: "",
     navTop: 24,
     navHeight: 44,
@@ -92,6 +97,7 @@ Page({
     const logo = cachedLogo(id);
     this.setData({
       style: appearance().style,
+      aboutFooter: footerLines(config?.aboutFooter),
       cards: area(config, "about").map(renderSchoolCard),
       about: config?.sections
         ? null

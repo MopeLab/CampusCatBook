@@ -1538,6 +1538,11 @@
             "type": "string",
             "minLength": 1
           },
+          "aboutFooter": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "关于页版本号上方的多行纯文本。默认空字符串，留空隐藏文字和分隔线。更新时省略保留原值。"
+          },
           "logoId": {
             "anyOf": [
               {
@@ -2534,6 +2539,11 @@
           "version": { "type": "integer", "minimum": 1 },
           "schoolName": { "type": "string", "minLength": 1, "maxLength": 100 },
           "displayName": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "aboutFooter": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "关于页版本号上方的多行纯文本。默认空字符串，留空隐藏文字和分隔线。更新时省略保留原值。"
+          },
           "logoId": {
             "type": ["string", "null"],
             "format": "uuid",
@@ -2582,6 +2592,11 @@
           "expectedVersion": { "type": "integer", "minimum": 1 },
           "schoolName": { "type": "string", "minLength": 1, "maxLength": 100 },
           "displayName": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "aboutFooter": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "关于页版本号上方的多行纯文本。默认空字符串，留空隐藏文字和分隔线。更新时省略保留原值。"
+          },
           "logoId": {
             "type": ["string", "null"],
             "format": "uuid",

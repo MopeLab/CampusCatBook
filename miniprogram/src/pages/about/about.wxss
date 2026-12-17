@@ -53,6 +53,10 @@
   line-height: 1.8;
   margin-top: 26rpx;
 }
+.footer-note {
+  white-space: pre-wrap;
+  word-break: break-all;
+}
 .footer-divider {
   height: 2rpx;
   width: 44rpx;

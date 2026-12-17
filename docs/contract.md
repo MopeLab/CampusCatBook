@@ -85,6 +85,8 @@
 
 `GET /config` 和 `GET /admin/school-cards` 返回 `sections`。小程序复用配置缓存与 ETag。升级时将非空注意事项、关于、非空联系方式按原顺序映射，保留图片和复制标记。首次按新格式保存后，兼容字段 `notice`、`about` 仅保留各区首张的普通富文本，`contact` 清空，旧格式写入返回 409。新请求不能混入旧字段。
 
+管理员通过 `PUT /admin/settings` 设置 `aboutFooter`，`GET /admin/settings` 和 `GET /config` 同步返回。说明为最多 300 字的纯文本，换行统一为 LF，去除首尾空白。省略字段保留原值，空字符串清除。默认留空，关于页只在有说明时显示文字和版本号上方的短横线。
+
 关于卡片默认沿用学校标识。管理员和编辑员可在「展示卡片」上传独立的关于标识或隐藏标识，学校标识仍由管理员在「学校设置」上传。`config.aboutLogoId` 返回关于卡片实际使用的标识 ID，无标识时为 `null`。这两张标识使用同一种圆形裁切器与缓存规则。
 
 猫协负责人在发布包中配置自行注册的小程序 AppID 和图鉴的 HTTPS API 基址，在微信公众平台维护登记名称、合法域名、主体、隐私及审核。后台改图鉴名不会更改微信登记名称。AppSecret、数据库密码和管理密钥不得进入客户端。
@@ -216,7 +218,7 @@ API 服务返回的应用错误使用 `application/problem+json`。其中 `statu
 
 | 接口                  | 约定                                                                                                                                                                                                                                                          |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /settings`       | 返回 `version`、`schoolName`、`displayName`、`logoId`、`theme`、`primaryColor` 和有序校区清单。校区含 `id`、`name`、`enabled`、`used` 和当前公开档案数 `published`。                                                                                          |
+| `GET /settings`       | 返回 `version`、`schoolName`、`displayName`、`aboutFooter`、`logoId`、`theme`、`primaryColor` 和有序校区清单。校区含 `id`、`name`、`enabled`、`used` 和当前公开档案数 `published`。                                                                           |
 | `PUT /settings`       | 将 `version` 的值填入 `expectedVersion`，提交学校字段和完整有序 `campuses`。校区只提交 `id`、`name`、`enabled`，新增项的 `id` 为 `null`，省略已有项表示删除。原子保存并返回与读取接口相同的结构和新版本。                                                     |
 | `GET /school-cards`   | 返回 `version`、`sections`、兼容字段、`schoolLogoId` 和 `aboutLogo`。                                                                                                                                                                                         |
 | `PUT /school-cards`   | 提交 `expectedVersion`、完整 `sections` 和可选的 `aboutLogo`。其 `mode` 为 `school`、`custom` 或 `none`。独立标识提交对应媒体 ID，其余模式的 `id` 为 `null`。省略 `aboutLogo` 沿用现有选择。保存后立即公开并返回与读取接口相同的结构和新版本。                |

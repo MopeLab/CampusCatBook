@@ -649,6 +649,13 @@ namespace Api.Migrations
                         .HasColumnType("jsonb")
                         .HasDefaultValue("[{\"text\":\"校猫志是由校园猫协维护的猫咪图鉴。你可以搜索、查看和分享校园猫咪的档案。\"}]");
 
+                    b.Property<string>("AboutFooter")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasDefaultValue("");
+
                     b.Property<Guid?>("AboutLogoId")
                         .HasColumnType("uuid");
 
@@ -747,6 +754,7 @@ namespace Api.Migrations
                         {
                             Id = 1,
                             AboutBody = "[{\"text\":\"校猫志是由校园猫协维护的猫咪图鉴。你可以搜索、查看和分享校园猫咪的档案。\"}]",
+                            AboutFooter = "",
                             AboutTitle = "关于校猫志",
                             ContactText = "",
                             CopyText = "",
