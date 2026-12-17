@@ -161,13 +161,13 @@
         <image wx:if="{{logoSrc && mode === 'about'}}" class="logo" src="{{logoSrc}}"/>
         <view class="heading">{{card.title}}</view>
         <template is="school-card-body" data="{{card: rendered}}"/>
-        <block wx:if="{{mode === 'about' && (contact.text || contact.copyText || contactSrc)}}">
+        <block wx:if="{{!sectionsEnabled && mode === 'about' && (contact.text || contact.copyText || contactSrc)}}">
           <view class="label">联系我们</view>
           <view class="review">{{contact.text}}</view>
           <image wx:if="{{contactSrc}}" mode="aspectFit" src="{{contactSrc}}"/>
           <view>{{contact.copyText}}</view>
         </block>
-        <view wx:if="{{!rendered.nodes.length && mode === 'notice'}}" class="small">正文为空，首页将隐藏此卡片。</view>
+        <view wx:if="{{!sectionsEnabled && !rendered.nodes.length && mode === 'notice'}}" class="small">正文为空，首页将隐藏此卡片。</view>
       </view>
       <block wx:else>
         <block wx:if="{{mode === 'about'}}">
@@ -186,8 +186,8 @@
           <view wx:for="{{markKeys}}" wx:key="*this" class="{{formats[item] ? 'active' : ''}}" data-mark="{{item}}" bindtap="format">{{markLabels[index]}}</view>
         </view>
         <editor id="body" placeholder="输入正文，可选中文字调整格式" bindready="editorReady" bindinput="body" bindstatuschange="formats"/>
-        <view class="small">最多 4000 字{{mode === 'notice' ? ' · 清空正文可隐藏注意事项' : ''}}</view>
-        <block wx:if="{{mode === 'about'}}">
+        <view class="small">最多 4000 字{{!sectionsEnabled && mode === 'notice' ? ' · 清空正文可隐藏注意事项' : ''}}</view>
+        <block wx:if="{{!sectionsEnabled && mode === 'about'}}">
           <view class="label">联系我们</view>
           <view class="small">信息将公开显示，全部清空可隐藏卡片。</view>
           <textarea maxlength="2000" value="{{contact.text}}" placeholder="联系说明" data-path="contact.text" bindinput="input"/>

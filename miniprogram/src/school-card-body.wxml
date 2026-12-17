@@ -1,5 +1,26 @@
+<template name="card-parts">
+  <block wx:for="{{line.parts}}" wx:for-index="partIndex" wx:key="partIndex">
+    <image wx:if="{{item.src}}" class="card-image" style="{{overlay ? 'opacity:0' : ''}}" src="{{item.src}}" mode="aspectFit" show-menu-by-longpress data-src="{{item.src}}" bindtap="cardTap" aria-label="查看大图"/>
+    <text wx:else class="{{item.copy >= 0 ? 'card-copy' : ''}}" style="{{item.style}};{{overlay ? (item.double ? 'color:transparent;text-decoration:underline solid #4c5f58' : 'color:transparent;text-decoration:none') : ''}}" data-index="{{index}}" data-copy="{{item.copy}}" bindtap="cardTap">{{item.text}}</text>
+  </block>
+</template>
+<template name="card-line">
+  <view wx:if="{{webview}}"><template is="card-parts" data="{{line,index,overlay}}"/></view>
+  <!-- Skyline span forces a break after images, even with room to spare. -->
+  <view wx:elif="{{line.mixed}}" class="card-mixed"><template is="card-parts" data="{{line,index,overlay}}"/></view>
+  <span wx:else><template is="card-parts" data="{{line,index,overlay}}"/></span>
+</template>
 <template name="school-card-body">
-  <view wx:if="{{card.nodes.length}}" class="school-card-body">
+  <view wx:if="{{card.lines}}" class="school-card-body card-inline">
+    <view wx:for="{{card.lines}}" wx:for-item="line" wx:for-index="row" wx:key="row" class="card-line">
+      <text wx:if="{{!line.parts.length}}">　</text>
+      <template wx:else is="card-line" data="{{line,index,webview}}"/>
+      <view wx:if="{{line.double}}" class="school-card-decoration" aria-hidden="true">
+        <template is="card-line" data="{{line,index,webview,overlay:true}}"/>
+      </view>
+    </view>
+  </view>
+  <view wx:elif="{{card.nodes.length}}" class="school-card-body">
     <rich-text nodes="{{card.nodes}}" mode="compat" space="nbsp"/>
     <view wx:if="{{card.underlines.length}}" class="school-card-decoration" aria-hidden="true">
       <rich-text nodes="{{card.underlines}}" mode="compat" space="nbsp"/>

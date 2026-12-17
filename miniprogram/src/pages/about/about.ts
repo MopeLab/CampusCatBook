@@ -1,14 +1,20 @@
 import { editorId, edit, burst, identify, message } from "../../editor";
 import { appearance, navigationMetrics, refresh, school } from "../../api";
-import { base, build } from "../../env";
-import { defaultAbout, renderSchoolCard } from "../../school-cards";
+import { build } from "../../env";
+import {
+  area,
+  cardActions,
+  interactive,
+  defaultAbout,
+  renderSchoolCard,
+} from "../../school-cards";
 import { cachedLogo, loadLogo } from "../../school-logo";
 
 Page({
+  ...cardActions,
   data: {
     editing: false,
-    contact: school()?.contact ?? null,
-    contactSrc: "",
+    cards: area(school(), "about").map(renderSchoolCard),
     openId: "",
     navTop: 24,
     navHeight: 44,
@@ -19,7 +25,9 @@ Page({
     revealCopy: false,
     revealLogo: false,
     build,
-    about: renderSchoolCard(school()?.about ?? defaultAbout),
+    about: school()?.sections
+      ? null
+      : renderSchoolCard(school()?.about ?? defaultAbout),
     logo: cachedLogo(school()?.aboutLogoId),
   },
   alive: true,
@@ -45,13 +53,6 @@ Page({
   onHide() {
     this.setData({ openId: "" });
   },
-  copyContact() {
-    const data = this.data.contact?.copyText;
-    if (data) wx.setClipboardData({ data });
-  },
-  previewContact() {
-    wx.previewImage({ urls: [this.data.contactSrc] });
-  },
   feedback() {
     wx.navigateTo({ url: "/pages/submit/submit" });
   },
@@ -62,6 +63,9 @@ Page({
     if (editorId()) wx.navigateTo({ url: "/pages/inbox/inbox" });
   },
   aboutEdit() {
+    const first = area(school(), "about")[0];
+    if (first && interactive(first))
+      return message(Error("含插图或可复制文字的卡片请在网页后台编辑"));
     edit("about");
   },
   onShow() {
@@ -88,11 +92,10 @@ Page({
     const logo = cachedLogo(id);
     this.setData({
       style: appearance().style,
-      contact: config?.contact ?? null,
-      contactSrc: config?.contact?.imageId
-        ? base + "/media/" + config.contact.imageId + "/contact"
-        : "",
-      about: renderSchoolCard(config?.about ?? defaultAbout),
+      cards: area(config, "about").map(renderSchoolCard),
+      about: config?.sections
+        ? null
+        : renderSchoolCard(config?.about ?? defaultAbout),
       configPending: !config,
       revealCopy: !!config && this.data.configPending,
       logoPending: !!id && !logo,

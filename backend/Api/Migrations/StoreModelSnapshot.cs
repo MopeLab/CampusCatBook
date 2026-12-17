@@ -659,6 +659,9 @@ namespace Api.Migrations
                         .HasColumnType("character varying(60)")
                         .HasDefaultValue("关于校猫志");
 
+                    b.Property<string>("CardSections")
+                        .HasColumnType("jsonb");
+
                     b.Property<Guid?>("ContactImageId")
                         .HasColumnType("uuid");
 

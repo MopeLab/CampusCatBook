@@ -449,3 +449,10 @@ button::after,
   border-radius: 28rpx;
   line-height: 1.6;
 }
+
+.card-mixed { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; }
+.card-mixed text { max-width: 100%; }
+.card-line { position: relative; }
+.card-inline { white-space: pre-wrap; word-break: break-all; }
+.card-image { display: inline-block; vertical-align: middle; width: 180rpx; height: 180rpx; }
+.card-copy { color: var(--accent-strong); font-weight: 600; }

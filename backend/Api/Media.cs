@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SkiaSharp;
 using System.Buffers.Binary;
+using System.Text.Json;
 
 public static class Media
 {
@@ -51,8 +52,14 @@ public static class Media
         if (size == "contact")
         {
             var actor = staff ? Catalog.Actor(ctx) : Guid.Empty;
+            // Check references in PostgreSQL without loading every card for each image.
+            var cards = new[] { new { body = new[] { new { imageId = id } } } };
+            var home = JsonSerializer.Serialize(new { home = cards });
+            var about = JsonSerializer.Serialize(new { about = cards });
             if (!await db.Assets.AnyAsync(a => a.Id == id && a.Purpose == "contact" &&
-                ((staff && a.Author == actor) || db.Set<Settings>().Any(s => s.ContactImageId == id)), ct))
+                ((staff && a.Author == actor) || db.Set<Settings>().Any(s => s.ContactImageId == id ||
+                    (s.CardSections != null && (EF.Functions.JsonContains(s.CardSections, home) ||
+                        EF.Functions.JsonContains(s.CardSections, about))))), ct))
                 return Auth.Error(ctx, 404);
             if (link) return Results.Ok(new { url = $"/api/v1/media/{id}/contact" });
             return images.LocalStore.Read(id, "contact.jpg", "image/jpeg", "no-store", ctx);

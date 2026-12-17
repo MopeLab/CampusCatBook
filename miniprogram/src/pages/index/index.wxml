@@ -74,11 +74,11 @@
         </button>
       </view>
 
-      <view wx:if="{{notice || editing}}" class="panel school-card">
-        <view class="school-card-title" aria-role="heading">{{notice.title || '注意事项'}}</view>
-        <template wx:if="{{notice}}" is="school-card-body" data="{{card: notice}}"/>
-        <button wx:if="{{editing}}" class="edit-link" bindtap="noticeEdit">{{notice ? '编辑注意事项' : '添加注意事项'}}</button>
+      <view wx:for="{{cards}}" wx:key="index" class="panel school-card">
+        <view class="school-card-title" aria-role="heading">{{item.title}}</view>
+        <template is="school-card-body" data="{{card: item, index: index, webview: webview}}"/>
       </view>
+      <button wx:if="{{editing}}" class="edit-link" bindtap="noticeEdit">{{cards.length ? '编辑首张卡片' : '添加首页卡片'}}</button>
     </view>
   </scroll-view>
   <include src="../../archive-transition.wxml"/>

@@ -138,16 +138,49 @@ const dirty = computed(
     currentSettings.value &&
     JSON.stringify(currentSettings.value) !== baseline.value,
 );
+type Card = components["schemas"]["SchoolCard"];
+const areas = [
+  { key: "home", label: "首页" },
+  { key: "about", label: "关于页" },
+] as const;
+const keys = new WeakMap<Card, symbol>();
+function cardKey(card: Card) {
+  if (!keys.has(card)) keys.set(card, Symbol());
+  return keys.get(card)!;
+}
+function moveCard(list: Card[], index: number, delta: number) {
+  list.splice(index + delta, 0, ...list.splice(index, 1));
+}
+function removeCard(list: Card[], index: number) {
+  if (
+    confirm("删除「" + (list[index].title || "未命名卡片") + "」？保存后生效。")
+  )
+    list.splice(index, 1);
+}
+function areaError(list: Card[]) {
+  const runs = list.flatMap((card) => card.body);
+  if (runs.length > 768) return "本区域最多 768 个片段";
+  if (runs.filter((run) => "imageId" in run).length > 24)
+    return "本区域最多 24 张图片";
+  return "";
+}
 const validCards = computed(
   () =>
     cards.value &&
     (cards.value.aboutLogo.mode !== "custom" || cards.value.aboutLogo.id) &&
-    [cards.value.notice, cards.value.about].every(
-      (card) =>
-        card.title.trim() &&
-        [...card.title.trim()].length <= 60 &&
-        card.body.length <= 256 &&
-        card.body.reduce((sum, run) => sum + [...run.text].length, 0) <= 4000,
+    Object.values(cards.value.sections).every(
+      (list) =>
+        !areaError(list) &&
+        list.every(
+          (card) =>
+            card.title.trim() &&
+            [...card.title.trim()].length <= 60 &&
+            card.body.length <= 256 &&
+            card.body.reduce(
+              (n, r) => n + ("text" in r ? [...r.text].length : 0),
+              0,
+            ) <= 4000,
+        ),
     ),
 );
 const aboutLogoPreview = computed(() => {
@@ -234,33 +267,14 @@ async function submissions(before?: number) {
   if (before && inbox.value) page.items.unshift(...inbox.value.items);
   inbox.value = page;
 }
-function contactImage(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  input.value = "";
-  if (!file) return;
-  if (file.size > 10 * 1024 * 1024) {
-    error.value = "联系图片不能超过 10 MiB";
-    return;
-  }
-  run(async () => {
-    const data = new FormData();
-    data.append("file", file);
-    data.append("purpose", "contact");
-    const { id } = await request<{ id: string }>("/admin/media", "POST", data);
-    if (cards.value) cards.value.contact.imageId = id;
-  }, "图片已上传，保存卡片后生效");
-}
 async function schoolCards(save = false) {
   const value = cards.value;
   cards.value =
     save && value
       ? await request("/admin/school-cards", "PUT", {
           expectedVersion: value.version,
-          notice: value.notice,
-          about: value.about,
+          sections: value.sections,
           aboutLogo: value.aboutLogo,
-          contact: value.contact,
         })
       : await request("/admin/school-cards");
   baseline.value = JSON.stringify(cards.value);
@@ -384,21 +398,21 @@ onUnmounted(() => window.removeEventListener("beforeunload", guard));
         v-if="cards"
         @submit.prevent="run(() => schoolCards(true), '卡片已保存')"
       >
-        <SchoolCardEditor
-          label="注意事项"
-          v-model:title="cards.notice.title"
-          v-model:body="cards.notice.body"
-          :busy="busy"
-        />
-        <SchoolCardEditor
-          label="关于卡片"
-          v-model:title="cards.about.title"
-          v-model:body="cards.about.body"
-          :busy="busy"
-        >
-          <div class="row about-logo-settings">
+        <section v-for="{ key, label } in areas" :key="key" class="card-area">
+          <div class="row">
+            <h2>{{ label }}</h2>
+            <small>{{ cards.sections[key].length }} / 12</small>
+            <button
+              type="button"
+              :disabled="cards.sections[key].length >= 12"
+              @click="cards.sections[key].push({ title: '', body: [] })"
+            >
+              ＋ 添加卡片
+            </button>
+          </div>
+          <div v-if="key === 'about'" class="row about-logo-settings">
             <label>
-              关于标识来源
+              首张卡片标识
               <select
                 v-model="cards.aboutLogo.mode"
                 @change="cards.aboutLogo.id = null"
@@ -421,39 +435,47 @@ onUnmounted(() => window.removeEventListener("beforeunload", guard));
               @uploaded="cards.aboutLogo.id = $event"
             />
           </div>
-        </SchoolCardEditor>
-        <section class="entry contact">
-          <h2>联系我们</h2>
-          <small>内容将公开显示在关于页。全部留空时隐藏卡片。</small>
-          <label
-            >联系说明<textarea
-              rows="4"
-              maxlength="2000"
-              v-model="cards.contact.text"
-              placeholder="例如，说明接收消息的时间和方式"
-            />
-          </label>
-          <label
-            >点击可复制的文字<input
-              maxlength="256"
-              v-model="cards.contact.copyText"
-              placeholder="邮箱、微信号或群号"
-          /></label>
-          <label
-            >联系图片（可选，保留原比例）<input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              @change="contactImage"
-          /></label>
-          <div class="row" v-if="cards.contact.imageId">
-            <img
-              :src="'/api/v1/admin/media/' + cards.contact.imageId + '/contact'"
-              alt="联系图片预览"
-            />
-            <button type="button" @click="cards.contact.imageId = null">
-              移除图片
-            </button>
-          </div>
+
+          <small v-if="!cards.sections[key].length"
+            >暂无卡片，访客看不到此区域。</small
+          >
+          <SchoolCardEditor
+            v-for="(card, i) in cards.sections[key]"
+            :key="cardKey(card)"
+            v-model:title="card.title"
+            v-model:body="card.body"
+            :label="label + ' · ' + (i + 1)"
+            :busy="busy"
+            @uploading="busy = $event"
+            @error="error = $event"
+          >
+            <div class="row">
+              <button
+                type="button"
+                :disabled="i === 0"
+                @click="moveCard(cards.sections[key], i, -1)"
+              >
+                上移
+              </button>
+              <button
+                type="button"
+                :disabled="i === cards.sections[key].length - 1"
+                @click="moveCard(cards.sections[key], i, 1)"
+              >
+                下移
+              </button>
+              <button
+                type="button"
+                class="danger"
+                @click="removeCard(cards.sections[key], i)"
+              >
+                删除
+              </button>
+            </div>
+          </SchoolCardEditor>
+          <small role="alert" v-if="areaError(cards.sections[key])">{{
+            areaError(cards.sections[key])
+          }}</small>
         </section>
         <button class="primary" :disabled="!dirty || !validCards">
           保存卡片
@@ -1012,7 +1034,7 @@ figcaption {
 }
 .inbox,
 .inbox article,
-.contact {
+.card-area {
   display: grid;
   gap: 14px;
   min-width: 0;
@@ -1037,12 +1059,6 @@ figcaption {
   height: 104px;
   border-radius: 14px;
   object-fit: cover;
-}
-.contact img {
-  max-width: 100%;
-  width: 220px;
-  max-height: 270px;
-  object-fit: contain;
 }
 .entry {
   border-top: 1px solid var(--line);

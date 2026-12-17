@@ -13,7 +13,7 @@ import {
   thumbnail,
   invalidateCatalog,
 } from "../../editor";
-import { renderSchoolCard } from "../../school-cards";
+import { interactive, renderSchoolCard } from "../../school-cards";
 type S = components["schemas"];
 type Cat = S["AdminCat"];
 type Link = S["CatRelationInput"];
@@ -24,7 +24,7 @@ type Form = S["Draft"] & {
 };
 type Cards = S["SchoolCards"];
 type Target = S["CatRelationTarget"];
-type Run = S["SchoolCardRun"];
+type Run = Extract<S["SchoolCardRun"], { text: string }>;
 type Tap = WechatMiniprogram.TouchEvent;
 type Change = WechatMiniprogram.CustomEvent<{ value: string }>;
 const marks = ["bold", "italic", "underline", "strike"] as const;
@@ -176,6 +176,7 @@ Page({
     more: false,
     campus: 0,
     pairIndexes: {} as Record<string, number>,
+    sectionsEnabled: false,
     card: { title: "", body: [] } as S["SchoolCard"],
     logo: { mode: "school", id: null } as Cards["aboutLogo"],
     contact: { text: "", copyText: "", imageId: null } as Cards["contact"],
@@ -213,7 +214,7 @@ Page({
         mode === "list"
           ? "管理档案"
           : mode === "notice"
-            ? "编辑注意事项"
+            ? "编辑首页卡片"
             : mode === "about"
               ? "编辑关于卡片"
               : id
@@ -274,8 +275,15 @@ Page({
         if (id) this.apply(await staff<Cat>("/cats/" + id));
       } else if (mode === "notice" || mode === "about") {
         const cards = (this.cards = await staff<Cards>("/school-cards"));
+        const first = cards.sections?.[mode === "notice" ? "home" : "about"][0];
+        if (first && interactive(first))
+          throw Error(
+            "这张卡片含图片或可复制文字，请在网页后台的「展示卡片」中编辑。",
+          );
         this.setData({
-          card: cards[mode],
+          sectionsEnabled: !!cards.sections,
+          card:
+            first ?? (cards.sections ? { title: "", body: [] } : cards[mode]),
           version: cards.version,
           logo: cards.aboutLogo,
           contact: cards.contact ?? this.data.contact,
@@ -673,7 +681,7 @@ Page({
       .select("#body")
       .context((r) => {
         this.rich = r.context as WechatMiniprogram.EditorContext;
-        const ops: Op[] = this.data.card.body.map((run) => ({
+        const ops: Op[] = (this.data.card.body as Run[]).map((run) => ({
           insert: run.text,
           attributes: Object.fromEntries(
             (run.marks ?? []).map((m) => [m, true]),
@@ -735,14 +743,29 @@ Page({
       const { form, mode, logo } = this.data;
       if (card && this.cards) {
         const { notice, about, version } = this.cards;
-        const value = await staff<Cards>("/school-cards", "PUT", {
-          expectedVersion: version,
-          notice,
-          about,
-          [mode]: this.data.card,
-          aboutLogo: logo,
-          ...(mode === "about" ? { contact: this.data.contact } : {}),
-        });
+        const key = mode === "notice" ? "home" : "about";
+        const sections = this.cards.sections;
+        const value = await staff<Cards>(
+          "/school-cards",
+          "PUT",
+          sections
+            ? {
+                expectedVersion: version,
+                sections: {
+                  ...sections,
+                  [key]: [this.data.card, ...sections[key].slice(1)],
+                },
+                aboutLogo: logo,
+              }
+            : {
+                expectedVersion: version,
+                notice,
+                about,
+                [mode]: this.data.card,
+                aboutLogo: logo,
+                ...(mode === "about" ? { contact: this.data.contact } : {}),
+              },
+        );
         this.cards = value;
         this.setData({ version: value.version });
       } else {
