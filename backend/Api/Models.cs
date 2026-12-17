@@ -19,7 +19,7 @@ public sealed record Settings(int Id, long Version, string SchoolName, string Di
     public bool UseSchoolLogoOnAbout { get; init; } = true;
 }
 public sealed record Submission(long Id, DateTime CreatedAt, string Kind, string Title, string Content,
-    string Location, string Contact, string? Diagnostics, Guid[] Images);
+    string Location, string Contact, string? Diagnostics, Guid[] Images, string? PhotoCredit);
 
 public sealed record Campus(Guid Id, string Name, string SearchName, bool Enabled, int Position);
 public sealed record Coat(string Code, string Label, int Position, string Guide);
@@ -91,6 +91,7 @@ public sealed partial class Store
         m.Entity<Settings>().HasOne<Asset>().WithMany().HasForeignKey(s => s.LogoId).OnDelete(DeleteBehavior.Restrict);
         m.Entity<Settings>().HasOne<Asset>().WithMany().HasForeignKey(s => s.AboutLogoId).OnDelete(DeleteBehavior.Restrict);
         m.Entity<Settings>().HasOne<Asset>().WithMany().HasForeignKey(s => s.ContactImageId).OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Submission>().Property(s => s.PhotoCredit).HasMaxLength(60);
         m.Entity<Submission>().Property(s => s.Diagnostics).HasColumnType("jsonb");
         m.Entity<Settings>().Property(s => s.ImageProvider).HasDefaultValue(ImageStorage.Local);
         m.Entity<Settings>().Property(s => s.ImageCacheSeconds).HasDefaultValue(ImageStorage.DefaultCacheSeconds);

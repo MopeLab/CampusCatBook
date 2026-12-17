@@ -161,6 +161,7 @@ assert(!other.data.include);
 other.setData({ title: "建议", content: "其他" });
 await other.submit();
 assert.equal(requests[1].data.kind, "other");
+assert(!("photoCredit" in requests[1].data));
 assert(!("diagnostics" in requests[1].data));
 const cat = open({ type: "cat" });
 cat.radio(change("unknown"));
@@ -169,5 +170,17 @@ assert.equal(requests.length, 2);
 cat.setData({ location: "图书馆" });
 await cat.submit();
 assert.equal(requests[2].data.kind, "unknown");
+assert(!("photoCredit" in requests[2].data));
+const credited = open({ type: "cat" });
+credited.setData({
+  location: "北门",
+  photoCredit: "  拍猫同学  ",
+  contact: "private",
+  paths: ["img1"],
+});
+await credited.submit();
+assert.equal(requests[3].data.photoCredit, "拍猫同学");
+assert.equal(requests[3].data.contact, "private");
+assert.deepEqual(requests[3].data.images, ["img1"]);
 assert(!("diagnostics" in requests[2].data));
 console.log("匿名反馈、诊断预览和同意、图片限制和失败重试、目击投稿检查通过");

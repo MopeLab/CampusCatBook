@@ -2912,6 +2912,11 @@
           "content": { "type": "string", "maxLength": 4000 },
           "location": { "type": "string", "maxLength": 200 },
           "contact": { "type": "string", "maxLength": 200 },
+          "photoCredit": {
+            "type": ["string", "null"],
+            "maxLength": 60,
+            "description": "猫猫投稿的可选照片署名，同次投稿的图片共用。单行文字，留空或省略时存为 null。"
+          },
           "images": {
             "type": "array",
             "items": { "type": "string", "format": "uuid" },
@@ -2941,6 +2946,11 @@
           "content": { "type": "string", "maxLength": 4000 },
           "location": { "type": "string", "maxLength": 200 },
           "contact": { "type": "string", "maxLength": 200 },
+          "photoCredit": {
+            "type": ["string", "null"],
+            "maxLength": 60,
+            "description": "猫猫投稿的可选照片署名，同次投稿的图片共用。单行文字，留空或省略时存为 null。"
+          },
           "images": {
             "type": "array",
             "items": { "type": "string", "format": "uuid" },
@@ -2962,6 +2972,7 @@
           "content",
           "location",
           "contact",
+          "photoCredit",
           "images",
           "diagnostics"
         ]

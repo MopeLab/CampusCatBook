@@ -95,6 +95,7 @@ Page({
     content: "",
     location: "",
     contact: "",
+    photoCredit: "",
     include: false,
     previewOpen: false,
     groups: [] as ReturnType<typeof diagnosticGroups>,
@@ -216,6 +217,7 @@ Page({
       location,
       content,
       contact,
+      photoCredit,
       paths,
       include,
     } = this.data;
@@ -246,6 +248,9 @@ Page({
           content,
           contact,
           images,
+          ...(cat && photoCredit.trim()
+            ? { photoCredit: photoCredit.trim() }
+            : {}),
           ...(diagnostics ? { diagnostics } : {}),
         },
         false,

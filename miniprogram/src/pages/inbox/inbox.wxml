@@ -7,6 +7,7 @@
     <view class="chips" wx:if="{{item.images.length}}">
       <button wx:for="{{item.images}}" wx:for-item="id" wx:key="*this" data-id="{{id}}" bindtap="preview">{{downloading === id ? '读取中…' : '图片 ' + (index+1)}}</button>
     </view>
+    <view wx:if="{{item.photoCredit}}" class="body"><text user-select>照片署名 · {{item.photoCredit}}</text></view>
     <view wx:if="{{item.contact}}" class="body"><text user-select>联系方式 · {{item.contact}}</text></view>
     <view wx:if="{{item.info}}" class="body small">诊断信息<view>{{item.info}}</view></view>
   </view>

@@ -380,6 +380,7 @@ onUnmounted(() => window.removeEventListener("beforeunload", guard));
             />
           </a>
         </div>
+        <p v-if="record.photoCredit">照片署名 · {{ record.photoCredit }}</p>
         <p v-if="record.contact">联系方式 · {{ record.contact }}</p>
         <details v-if="record.diagnostics">
           <summary>诊断信息</summary>

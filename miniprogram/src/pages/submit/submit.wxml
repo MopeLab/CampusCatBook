@@ -39,6 +39,11 @@
       </view>
       <button wx:if="{{paths.length < 9}}" bindtap="choose" class="add" aria-label="添加图片">＋</button>
     </view>
+    <block wx:if="{{cat}}">
+      <view class="label">照片署名（选填）</view>
+      <input maxlength="60" placeholder="您希望展示的名字或昵称" value="{{photoCredit}}" data-field="photoCredit" bindinput="input"/>
+      <view class="small">若我们采纳了您的照片，署名将会展示在照片之下</view>
+    </block>
     <view class="label">联系方式（选填）</view>
     <input maxlength="200" placeholder="微信 / QQ / 手机号 / 邮箱..." value="{{contact}}" data-field="contact" bindinput="input"/>
     <view class="line" wx:if="{{kind === 'app'}}">
@@ -46,7 +51,7 @@
       <text class="link" bindtap="previewInfo">{{reading ? '正在读取…' : '预览诊断信息'}}</text>
     </view>
   </view>
-  <view class="small">仅管理员和编辑员可读，避免包含无关个人信息。</view>
+  <view class="small">{{cat ? '联系方式仅管理员和编辑员可读，请勿在署名中填写联系方式。' : '仅管理员和编辑员可读，避免包含无关个人信息。'}}</view>
   <view wx:if="{{error}}" class="warning">{{error}}</view>
   <button class="solid submit" bindtap="submit" disabled="{{busy || reading}}">{{cat ? '提交投稿' : '提交反馈'}}</button>
   <page-container show="{{previewOpen}}" position="bottom" custom-style="border-radius: 40rpx 40rpx 0 0; overflow: hidden;" bind:clickoverlay="closePreview" bind:afterleave="closePreview">

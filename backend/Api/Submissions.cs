@@ -38,7 +38,7 @@ internal static class Submissions
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     internal record Input(string Kind, string? Title, string? Content, string? Location, string? Contact,
-        Dictionary<string, string>? Diagnostics, Guid[]? Images);
+        Dictionary<string, string>? Diagnostics, Guid[]? Images, string? PhotoCredit);
 
     static readonly string[] Fields =
     [
@@ -69,6 +69,9 @@ internal static class Submissions
         if (title.Length > 100 || content.Length > 4000 || location.Length > 200 || contact.Length > 200 ||
             new[] { title, content, location, contact }.Any(s => s.Contains('\0')))
             return Auth.Error(ctx, 400, title: "文字超长或包含无效字符");
+        var credit = string.IsNullOrWhiteSpace(input.PhotoCredit) ? null : input.PhotoCredit.Trim();
+        if (credit != null && (!sighting || credit.Length > 60 || credit.Any(char.IsControl)))
+            return Auth.Error(ctx, 400, title: "照片署名仅用于猫猫投稿，请填写 60 字以内的单行文字", field: "photoCredit");
         var info = input.Diagnostics;
         if (info != null && (input.Kind != "app" || info.Any(x => !Fields.Contains(x.Key) ||
             x.Value is not { Length: <= 128 } || x.Value.Any(char.IsControl))))
@@ -80,7 +83,7 @@ internal static class Submissions
 
         var ct = ctx.RequestAborted;
         var row = new Submission(0, DateTime.UtcNow, input.Kind, title, content, location, contact,
-            info == null ? null : JsonSerializer.Serialize(info), ids);
+            info == null ? null : JsonSerializer.Serialize(info), ids, credit);
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         db.Add(row);
         await db.SaveChangesAsync(ct);
@@ -113,7 +116,7 @@ internal static class Submissions
             next = rows.Count > 20 ? rows[19].Id : (long?)null,
             items = rows.Take(20).Select(s => new
             {
-                s.Id, s.CreatedAt, s.Kind, s.Title, s.Content, s.Location, s.Contact, s.Images,
+                s.Id, s.CreatedAt, s.Kind, s.Title, s.Content, s.Location, s.Contact, s.PhotoCredit, s.Images,
                 diagnostics = s.Diagnostics == null ? null : JsonSerializer.Deserialize<Dictionary<string, string>>(s.Diagnostics)
             })
         });

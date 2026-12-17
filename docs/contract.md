@@ -245,5 +245,5 @@ API 服务返回的应用错误使用 `application/problem+json`。其中 `statu
 卡片图片沿用 `POST /admin/media` 的 `purpose=contact`，按原比例重编码为最长边 1280 像素的 JPEG，存入本地 photos 卷。保存只能引用已公开的卡片图片或本人上传的卡片图片。`GET /media/{id}/contact` 仅公开当前卡片引用的图片，后台也可预览本人上传的图片。
 
 - 匿名 `POST /submissions/images` 每次用 multipart 字段 file 上传一张小于 10 MiB 的单帧 JPEG、PNG 或 WebP，最多 2400 万像素。校验实际解码结果、按方向重绘、去元数据，最长边 1800 像素。返回的随机 ID 仅可使用一次，15 分钟失效。单实例内存暂存上限 64 MiB、256 张，重启失效，失效后重新上传。上传与提交各限每实例每分钟 30 次。
-- 匿名 `POST /submissions` 传入 kind，work、app、other 要求 title 和 content，known、unknown 要求 location，备注使用 content。可附 contact、按顺序排列的 images（最多 9 个不同 ID）。仅 app 接受自愿提供的 diagnostics，字段见 OpenAPI。诊断值沿用字符串格式，尺寸和坐标以 px 为单位，像素比和字体缩放为倍数。safeArea 前缀的字段表示竖屏正方向的安全区域，边界为屏幕坐标。网络仅记录连接类型。设备未提供的字段可省略，旧记录仍可读取。成功返回 204。记录入 PostgreSQL，照片仅写入 photos 私有卷，独立于猫照存储设置。
+- 匿名 `POST /submissions` 传入 kind，work、app、other 要求 title 和 content，known、unknown 要求 location，备注使用 content。仅 known 和 unknown 可填写 `photoCredit`（照片署名，单行，最多 60 字），同次投稿共用。去除首尾空白，未填写时管理端返回 `null`，与联系方式分开保存。可附 contact、按顺序排列的 images（最多 9 个不同 ID）。仅 app 接受自愿提供的 diagnostics，字段见 OpenAPI。诊断值沿用字符串格式，尺寸和坐标以 px 为单位，像素比和字体缩放为倍数。safeArea 前缀的字段表示竖屏正方向的安全区域，边界为屏幕坐标。网络仅记录连接类型。设备未提供的字段可省略，旧记录仍可读取。成功返回 204。记录入 PostgreSQL，照片仅写入 photos 私有卷，独立于猫照存储设置。
 - 管理员或编辑员通过 `GET /admin/submissions?before=…` 倒序读取，首屏省略 before，后续使用 next，null 表示结束。图片通过 `GET /admin/submissions/images/{id}` 鉴权读取。两者均禁止缓存。不得直接映射媒体卷，备份和清理须同时考虑投稿记录、联系方式与附件。
