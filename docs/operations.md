@@ -197,5 +197,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' "$origin/api/v1/admin/auth/me"
 
 不需要发版的 `dev` → `main` PR 可以沿用现有 `VERSION`，通过常规检查后直接合并。
 
+新建 Release 时，工作流从 `main` 上一个正式版本标签之后的提交标题生成中文更新说明，按提交类型分组，跳过合并提交和 `version:` 提交。首次发布包含全部历史。重跑会保留已有草稿的正文，已发布的版本不会被覆盖。
+
 1. 在 `dev` 的 `VERSION` 中填写本次版本号，例如 `1.0.0`。用候选镜像完成上述验收，再从 `dev` 向 `main` 提 PR。通过检查后创建合并提交，保留两个长期分支的共同历史。需要特别处理的数据迁移、停机窗口和回退限制应写入发版说明。
 2. GitHub Actions 给合入 `main` 的提交创建未签名的附注标签 `vX.Y.Z`，推送同标签的 API 和 Web 镜像，并上传 `campuscatbook-deploy-vX.Y.Z.tar.gz` 和 `campuscatbook-mini-vX.Y.Z.zip`。部署包里的 `VERSION`、镜像配置和文件名对应同一次发布。各猫协按[首次部署](#首次部署)步骤接入。发布失败可在 Actions 重跑同一次运行。下个版本须使用新的版本号。
