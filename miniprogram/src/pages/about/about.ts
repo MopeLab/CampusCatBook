@@ -1,12 +1,25 @@
 import { editorId, edit, burst, identify, message } from "../../editor";
 import { appearance, navigationMetrics, refresh, school } from "../../api";
 import { build } from "../../env";
-import { defaultAbout, renderSchoolCard } from "../../school-cards";
+import {
+  area,
+  cardActions,
+  interactive,
+  defaultAbout,
+  renderSchoolCard,
+} from "../../school-cards";
 import { cachedLogo, loadLogo } from "../../school-logo";
 
+function footerLines(value?: string) {
+  return value?.trim() ? value.trim().split("\n") : [];
+}
+
 Page({
+  ...cardActions,
   data: {
     editing: false,
+    cards: area(school(), "about").map(renderSchoolCard),
+    aboutFooter: footerLines(school()?.aboutFooter),
     openId: "",
     navTop: 24,
     navHeight: 44,
@@ -17,12 +30,17 @@ Page({
     revealCopy: false,
     revealLogo: false,
     build,
-    about: renderSchoolCard(school()?.about ?? defaultAbout),
+    about: school()?.sections
+      ? null
+      : renderSchoolCard(school()?.about ?? defaultAbout),
     logo: cachedLogo(school()?.aboutLogoId),
   },
   alive: true,
   onLoad() {
-    this.setData({ ...navigationMetrics(), webview: this.renderer === "webview" });
+    this.setData({
+      ...navigationMetrics(),
+      webview: this.renderer === "webview",
+    });
   },
   versionTap: burst(5),
   async revealId() {
@@ -30,11 +48,31 @@ Page({
     try {
       const openId = await identify(true);
       if (openId) this.setData({ openId });
-    } catch(e) { message(e); }
+    } catch (e) {
+      message(e);
+    }
   },
-  copyId() { if(this.data.openId) wx.setClipboardData({data: this.data.openId}); },
-  onHide() { this.setData({openId: ""}); },
-  aboutEdit() { edit("about"); },
+  copyId() {
+    if (this.data.openId) wx.setClipboardData({ data: this.data.openId });
+  },
+  onHide() {
+    this.setData({ openId: "" });
+  },
+  feedback() {
+    wx.navigateTo({ url: "/pages/submit/submit" });
+  },
+  sighting() {
+    wx.navigateTo({ url: "/pages/submit/submit?type=cat" });
+  },
+  inbox() {
+    if (editorId()) wx.navigateTo({ url: "/pages/inbox/inbox" });
+  },
+  aboutEdit() {
+    const first = area(school(), "about")[0];
+    if (first && interactive(first))
+      return message(Error("含插图或可复制文字的卡片请在网页后台编辑"));
+    edit("about");
+  },
   onShow() {
     this.setData({ editing: !!editorId() });
     const initial = school();
@@ -59,7 +97,11 @@ Page({
     const logo = cachedLogo(id);
     this.setData({
       style: appearance().style,
-      about: renderSchoolCard(config?.about ?? defaultAbout),
+      aboutFooter: footerLines(config?.aboutFooter),
+      cards: area(config, "about").map(renderSchoolCard),
+      about: config?.sections
+        ? null
+        : renderSchoolCard(config?.about ?? defaultAbout),
       configPending: !config,
       revealCopy: !!config && this.data.configPending,
       logoPending: !!id && !logo,

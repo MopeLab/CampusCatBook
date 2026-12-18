@@ -19,7 +19,7 @@ import {
   type TodayCat,
 } from "../../api";
 import { today } from "../../daily";
-import { renderSchoolCard } from "../../school-cards";
+import { area, cardActions, interactive, renderSchoolCard } from "../../school-cards";
 import { cachedLogo, loadLogo } from "../../school-logo";
 import { openCatalogSearch } from "../../catalog-search";
 import { openCatDetail } from "../../cat-route";
@@ -33,6 +33,7 @@ import {
 type Featured = CatCard & ReturnType<typeof cardLabels> & { src: string };
 
 Page({
+  ...cardActions,
   data: {
     editing: false,
     webview: false,
@@ -48,6 +49,7 @@ Page({
     coverPending: false,
     schoolName: school()?.schoolName || "",
     logo: cachedLogo(school()?.logoId),
+    cards: [] as ReturnType<typeof renderSchoolCard>[],
     notice: null as ReturnType<typeof renderSchoolCard> | null,
     calendar: today(),
     featured: null as Featured | null,
@@ -76,7 +78,12 @@ Page({
       this.setData({ editing: !!editorId() });
     } catch (e) { message(e); }
   },
-  noticeEdit() { edit("notice"); },
+  noticeEdit() {
+    const first = area(school(), "home")[0];
+    if (first && interactive(first))
+      return message(Error("含插图或可复制文字的卡片请在网页后台编辑"));
+    edit("notice");
+  },
   onShow() {
     this.setData({ editing: !!editorId() });
     const initial = school();
@@ -135,7 +142,8 @@ Page({
       revealBrand: !!config && this.data.configPending,
       logo,
       logoPending: !!logoId && !logo,
-      notice: config?.notice ? renderSchoolCard(config.notice) : null,
+      cards: area(config, "home").map(renderSchoolCard),
+      notice: !config?.sections && config?.notice ? renderSchoolCard(config.notice) : null,
       featured: featured && { ...featured, ...cardLabels(featured) },
     });
   },

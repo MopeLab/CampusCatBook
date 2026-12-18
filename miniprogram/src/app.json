@@ -4,7 +4,9 @@
     "pages/categories/categories",
     "pages/about/about",
     "pages/cat/detail",
-    "pages/editor/editor"
+    "pages/editor/editor",
+    "pages/submit/submit",
+    "pages/inbox/inbox"
   ],
   "tabBar": {
     "custom": false,

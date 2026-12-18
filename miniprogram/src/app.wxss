@@ -377,8 +377,7 @@ button::after,
 }
 
 .about-footer {
-  flex: none;
-  padding: 18rpx 28rpx 28rpx;
+  padding: 36rpx 28rpx 0;
   color: var(--muted, #4c5f58);
   font-size: 22rpx;
   line-height: 1.5;
@@ -450,3 +449,10 @@ button::after,
   border-radius: 28rpx;
   line-height: 1.6;
 }
+
+.card-mixed { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; }
+.card-mixed text { max-width: 100%; }
+.card-line { position: relative; }
+.card-inline { white-space: pre-wrap; word-break: break-all; }
+.card-image { display: inline-block; vertical-align: middle; width: 180rpx; height: 180rpx; }
+.card-copy { color: var(--accent-strong); font-weight: 600; }

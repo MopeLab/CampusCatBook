@@ -3,34 +3,44 @@
   <view style="height:{{navTop + navHeight}}px" aria-hidden="true"/>
   <scroll-view scroll-y type="list" class="page-scroll">
     <view class="screen">
-      <view class="about-band">
+      <view wx:if="{{cards.length}}" class="about-band">
         <view class="about-cat"><calico-cat/></view>
       </view>
-      <view class="panel school-card about-copy">
-        <view class="about-card-heading brand">
+      <view wx:for="{{cards}}" wx:key="index" class="panel school-card {{index === 0 ? 'about-copy' : ''}}">
+        <view wx:if="{{index === 0}}" class="about-card-heading brand">
           <view wx:if="{{configPending || logoPending}}" class="school-logo bone" aria-hidden="true"><view class="sweep"/></view>
           <image wx:elif="{{logo}}" class="school-logo {{revealLogo ? 'reveal' : ''}}" src="{{logo}}" mode="aspectFill" aria-hidden="true"/>
           <view wx:if="{{configPending}}" class="bone about-title-line" aria-label="正在加载关于信息"><view class="sweep"/></view>
-          <view wx:else class="school-card-title brand-text {{revealCopy ? 'reveal' : ''}}" aria-role="heading">{{about.title}}</view>
+          <view wx:else class="school-card-title brand-text {{revealCopy ? 'reveal' : ''}}" aria-role="heading">{{item.title}}</view>
         </view>
+        <view wx:else class="school-card-title" aria-role="heading">{{item.title}}</view>
         <view wx:if="{{configPending}}" class="school-card-body about-lines" aria-hidden="true">
           <view class="bone about-line"><view class="sweep"/></view>
           <view class="bone about-line"><view class="sweep"/></view>
           <view class="bone about-line about-line-short"><view class="sweep"/></view>
         </view>
         <view wx:else class="{{revealCopy ? 'reveal' : ''}}">
-          <template is="school-card-body" data="{{card: about}}"/>
-          <button wx:if="{{editing}}" class="edit-link" bindtap="aboutEdit">编辑关于卡片</button>
+          <template is="school-card-body" data="{{card: item, index: index, webview: webview}}"/>
         </view>
+      </view>
+      <button wx:if="{{editing}}" class="edit-link" bindtap="aboutEdit">{{cards.length ? '编辑首张卡片与标识' : '添加关于页卡片'}}</button>
+      <view class="actions">
+        <button bindtap="feedback" hover-class="is-pressed"><image src="/assets/home/feedback.svg"/>意见反馈</button>
+        <button bindtap="sighting" hover-class="is-pressed"><image src="/assets/home/sighting.svg"/>猫猫投稿</button>
+      </view>
+      <button wx:if="{{editing}}" class="edit-link inbox-link" bindtap="inbox">查看投稿</button>
+      <view class="about-footer">
+        <view wx:if="{{openId}}" class="edit-link" bindlongpress="copyId">OpenID · 长按复制<view>{{openId}}</view></view>
+        <block wx:if="{{aboutFooter.length}}">
+          <view wx:for="{{aboutFooter}}" wx:key="index" class="footer-note">{{item || '　'}}</view>
+          <view class="footer-divider" aria-hidden="true"/>
+        </block>
+        <view bindtap="revealId">Version {{build.version}}</view>
+        <view>Commit {{build.commit}} · {{build.branch}}</view>
+        <view class="footer-divider" aria-hidden="true"/>
+        <view>Licensed under the MIT License</view>
+        <view>Copyright © 2026 MopeLab</view>
       </view>
     </view>
   </scroll-view>
-  <view class="about-footer">
-    <view wx:if="{{openId}}" class="edit-link" bindlongpress="copyId">OpenID · 长按复制<view>{{openId}}</view></view>
-    <view bindtap="revealId">Version {{build.version}}</view>
-    <view>Commit {{build.commit}} · {{build.branch}}</view>
-    <view class="footer-divider" aria-hidden="true"/>
-    <view>Licensed under the MIT License</view>
-    <view>Copyright © 2026 MopeLab</view>
-  </view>
 </view>

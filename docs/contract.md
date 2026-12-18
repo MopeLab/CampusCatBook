@@ -59,9 +59,33 @@
 
 设置和校区变更同步递增 `config.version`。`GET /config` 返回 ETag。启动及回前台时携带已有的 `If-None-Match`，304 沿用缓存。离线保留上次配置。首次读取失败时使用“校猫志”、柔白底、`#236552` 和空校区，可在分类页重试。
 
-管理员和编辑员可在「展示卡片」即时更新首页找猫入口下方的注意事项和关于页的关于卡片。卡片含 `title` 和有序 `body` 数组。每个正文片段含 `text` 和可选的 `marks`，支持 `bold`、`italic`、`underline`、`strike` 同时生效，采用 LF 换行。标题最多 60 字，正文合计最多 4000 字和 256 个片段。正文是结构化文本，字面内容原样显示。清空注意事项正文会隐藏该卡片，`config.notice` 为 `null`。清空关于正文时仍显示标题。
+管理员和编辑员可通过「展示卡片」管理 `sections.home`（首页找猫入口下方）和 `sections.about`（关于页投稿按钮上方）。每个区域按数组顺序展示，空数组隐藏区域。初始首页为空，关于页只有「关于」。关于标识显示在关于页首张卡片旁。
 
-`config.about` 和 `config.notice` 随同一配置响应及 ETag 更新。小程序复用其持久化配置缓存，弱网时可先显示上次成功加载的内容。首次加载配置失败时沿用默认关于文案，首页隐藏注意事项。
+每区最多 12 张卡片、768 个片段，其中图片最多 24 张。每张卡片的 `title` 去除首尾空白后为 1 至 60 字，`body` 最多 256 个片段、合计 4000 个 Unicode 字符。空正文保留标题。文本片段使用 `text` 和可选的 `marks`，支持同时使用 `bold`、`italic`、`underline`、`strike`、`copy`，换行用 LF。连续标为 `copy` 的片段合并为一次复制，图片或普通文字分隔复制范围。图片片段仅含 `imageId`，由客户端拼接媒体路径，按原比例显示，可点按放大。
+
+```json
+{
+  "expectedVersion": 7,
+  "sections": {
+    "home": [],
+    "about": [
+      {
+        "title": "关于",
+        "body": [
+          { "text": "abc" },
+          { "text": "defgh", "marks": ["bold", "copy"] },
+          { "text": "ijklmnop" },
+          { "imageId": "547120d7-e8ae-4a23-82c2-05c1c2d689e8" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+`GET /config` 和 `GET /admin/school-cards` 返回 `sections`。小程序复用配置缓存与 ETag。升级时将非空注意事项、关于、非空联系方式按原顺序映射，保留图片和复制标记。首次按新格式保存后，兼容字段 `notice`、`about` 仅保留各区首张的普通富文本，`contact` 清空，旧格式写入返回 409。新请求不能混入旧字段。
+
+管理员通过 `PUT /admin/settings` 设置 `aboutFooter`，`GET /admin/settings` 和 `GET /config` 同步返回。说明为最多 300 字的纯文本，换行统一为 LF，去除首尾空白。省略字段保留原值，空字符串清除。默认留空，关于页只在有说明时显示文字和版本号上方的短横线。
 
 关于卡片默认沿用学校标识。管理员和编辑员可在「展示卡片」上传独立的关于标识或隐藏标识，学校标识仍由管理员在「学校设置」上传。`config.aboutLogoId` 返回关于卡片实际使用的标识 ID，无标识时为 `null`。这两张标识使用同一种圆形裁切器与缓存规则。
 
@@ -148,7 +172,7 @@ API 服务返回的应用错误使用 `application/problem+json`。其中 `statu
 ### 微信编辑凭证与绑定
 
 - 小程序调用 `wx.login` 后向 `POST /api/v1/wechat/login` 提交一次性 `code`。仅服务端调用微信 code2Session。传 `identifyOnly: true` 只返回本人 `openId`。默认模式下，未绑定、停用、锁定或无权限返回 204，否则返回 `token`、`userId` 和秒数 `expiresIn`。未配置返回 503，凭证无效返回 401。登录每分钟全实例最多 30 次。
-- 一小时内可用 `Authorization: Bearer <token>` 访问 `/admin/cats`、`/admin/media` 及其子路径和 `/admin/school-cards`。按编辑员授权，无需 Cookie 或 CSRF。每次核验 AppID、绑定、账号、角色和安全戳。管理员也不能用此凭证操作账号、学校设置、学校标识或审计。小程序退出仅清除本机会话。
+- 一小时内可用 `Authorization: Bearer <token>` 访问 `/admin/cats`、`/admin/media` 及其子路径、`/admin/submissions` 及其图片、`/admin/school-cards`。按编辑员授权，无需 Cookie 或 CSRF。每次核验 AppID、绑定、账号、角色和安全戳。管理员也不能用此凭证操作账号、学校设置、学校标识或审计。小程序退出仅清除本机会话。
 - Web 后台 `GET /auth/openids` 返回 `version` 和 `openIds`。用 `PUT /auth/openids` 提交 `expectedVersion`、完整 `openIds` 和当前操作者的 `currentPassword`，成功返回 204，撤销目标账号旧会话。两个接口均默认本人，管理员可用查询参数 `userId` 指定目标。创建账号时也可提交 `openIds`。每个 AppID 下每账号最多三个，区分大小写，空数组解绑，版本冲突或已绑定他人返回 409。使用 Identity 的现有外部登录表，无需迁移。强制重置管理员也会清除其微信绑定。
 
 ### 登录与会话
@@ -194,10 +218,10 @@ API 服务返回的应用错误使用 `application/problem+json`。其中 `statu
 
 | 接口                  | 约定                                                                                                                                                                                                                                                          |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /settings`       | 返回 `version`、`schoolName`、`displayName`、`logoId`、`theme`、`primaryColor` 和有序校区清单。校区含 `id`、`name`、`enabled`、`used` 和当前公开档案数 `published`。                                                                                          |
+| `GET /settings`       | 返回 `version`、`schoolName`、`displayName`、`aboutFooter`、`logoId`、`theme`、`primaryColor` 和有序校区清单。校区含 `id`、`name`、`enabled`、`used` 和当前公开档案数 `published`。                                                                           |
 | `PUT /settings`       | 将 `version` 的值填入 `expectedVersion`，提交学校字段和完整有序 `campuses`。校区只提交 `id`、`name`、`enabled`，新增项的 `id` 为 `null`，省略已有项表示删除。原子保存并返回与读取接口相同的结构和新版本。                                                     |
-| `GET /school-cards`   | 返回 `version`、`notice`、`about`、`schoolLogoId` 和 `aboutLogo`。                                                                                                                                                                                            |
-| `PUT /school-cards`   | 提交 `expectedVersion`、两张卡片和可选的 `aboutLogo`。其 `mode` 为 `school`、`custom` 或 `none`。独立标识提交对应媒体 ID，其余模式的 `id` 为 `null`。省略 `aboutLogo` 沿用现有选择。保存后立即公开并返回与读取接口相同的结构和新版本。                        |
+| `GET /school-cards`   | 返回 `version`、`sections`、兼容字段、`schoolLogoId` 和 `aboutLogo`。                                                                                                                                                                                         |
+| `PUT /school-cards`   | 提交 `expectedVersion`、完整 `sections` 和可选的 `aboutLogo`。其 `mode` 为 `school`、`custom` 或 `none`。独立标识提交对应媒体 ID，其余模式的 `id` 为 `null`。省略 `aboutLogo` 沿用现有选择。保存后立即公开并返回与读取接口相同的结构和新版本。                |
 | `GET /image-settings` | 返回 `version`、`provider`、`cacheEnabled`、`cacheSeconds` 和 `ossConfigured`。                                                                                                                                                                               |
 | `PUT /image-settings` | 提交 `expectedVersion`、`provider`（`local` 或 `oss`）、`cacheEnabled` 和 `cacheSeconds`（1 至 3600）。启用 OSS 前须在服务端配置，成功返回与读取接口相同的结构和新版本。                                                                                      |
 | `GET /users`          | 按用户名列出账号。每项包含 `id`、`username`、`role`、`enabled` 和 `version`。                                                                                                                                                                                 |
@@ -215,3 +239,11 @@ API 服务返回的应用错误使用 `application/problem+json`。其中 `statu
 | ------------------- | -------------------------------------------------------------------------------------------- |
 | `GET /health/live`  | API 进程能响应时返回 200，响应体为空。                                                       |
 | `GET /health/ready` | 数据库可连接、没有待应用迁移且本地媒体目录可写时返回 200，响应体为空。条件未满足时返回 503。 |
+
+## 联系我们与访客投稿
+
+卡片图片沿用 `POST /admin/media` 的 `purpose=contact`，按原比例重编码为最长边 1280 像素的 JPEG，存入本地 photos 卷。保存只能引用已公开的卡片图片或本人上传的卡片图片。`GET /media/{id}/contact` 仅公开当前卡片引用的图片，后台也可预览本人上传的图片。
+
+- 匿名 `POST /submissions/images` 每次用 multipart 字段 file 上传一张小于 10 MiB 的单帧 JPEG、PNG 或 WebP，最多 2400 万像素。校验实际解码结果、按方向重绘、去元数据，最长边 1800 像素。返回的随机 ID 仅可使用一次，15 分钟失效。单实例内存暂存上限 64 MiB、256 张，重启失效，失效后重新上传。上传与提交各限每实例每分钟 30 次。
+- 匿名 `POST /submissions` 传入 kind，work、app、other 要求 title 和 content，known、unknown 要求 location，备注使用 content。仅 known 和 unknown 可填写 `photoCredit`（照片署名，单行，最多 60 字），同次投稿共用。去除首尾空白，未填写时管理端返回 `null`，与联系方式分开保存。可附 contact、按顺序排列的 images（最多 9 个不同 ID）。仅 app 接受自愿提供的 diagnostics，字段见 OpenAPI。诊断值沿用字符串格式，尺寸和坐标以 px 为单位，像素比和字体缩放为倍数。safeArea 前缀的字段表示竖屏正方向的安全区域，边界为屏幕坐标。网络仅记录连接类型。设备未提供的字段可省略，旧记录仍可读取。成功返回 204。记录入 PostgreSQL，照片仅写入 photos 私有卷，独立于猫照存储设置。
+- 管理员或编辑员通过 `GET /admin/submissions?before=…` 倒序读取，首屏省略 before，后续使用 next，null 表示结束。图片通过 `GET /admin/submissions/images/{id}` 鉴权读取。两者均禁止缓存。不得直接映射媒体卷，备份和清理须同时考虑投稿记录、联系方式与附件。

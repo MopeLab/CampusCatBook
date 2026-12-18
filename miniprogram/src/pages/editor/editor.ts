@@ -13,7 +13,7 @@ import {
   thumbnail,
   invalidateCatalog,
 } from "../../editor";
-import { renderSchoolCard } from "../../school-cards";
+import { interactive, renderSchoolCard } from "../../school-cards";
 type S = components["schemas"];
 type Cat = S["AdminCat"];
 type Link = S["CatRelationInput"];
@@ -24,7 +24,7 @@ type Form = S["Draft"] & {
 };
 type Cards = S["SchoolCards"];
 type Target = S["CatRelationTarget"];
-type Run = S["SchoolCardRun"];
+type Run = Extract<S["SchoolCardRun"], { text: string }>;
 type Tap = WechatMiniprogram.TouchEvent;
 type Change = WechatMiniprogram.CustomEvent<{ value: string }>;
 const marks = ["bold", "italic", "underline", "strike"] as const;
@@ -109,6 +109,7 @@ type Local = {
   names: Record<string, string>;
   card: S["SchoolCard"];
   logo: Cards["aboutLogo"];
+  contact?: Cards["contact"];
   time: number;
 };
 type Op = { insert: unknown; attributes?: Record<string, unknown> };
@@ -175,8 +176,11 @@ Page({
     more: false,
     campus: 0,
     pairIndexes: {} as Record<string, number>,
+    sectionsEnabled: false,
     card: { title: "", body: [] } as S["SchoolCard"],
     logo: { mode: "school", id: null } as Cards["aboutLogo"],
+    contact: { text: "", copyText: "", imageId: null } as Cards["contact"],
+    contactSrc: "",
     logoSrc: "",
     schoolLogo: "",
     markKeys: marks,
@@ -210,7 +214,7 @@ Page({
         mode === "list"
           ? "管理档案"
           : mode === "notice"
-            ? "编辑注意事项"
+            ? "编辑首页卡片"
             : mode === "about"
               ? "编辑关于卡片"
               : id
@@ -271,10 +275,18 @@ Page({
         if (id) this.apply(await staff<Cat>("/cats/" + id));
       } else if (mode === "notice" || mode === "about") {
         const cards = (this.cards = await staff<Cards>("/school-cards"));
+        const first = cards.sections?.[mode === "notice" ? "home" : "about"][0];
+        if (first && interactive(first))
+          throw Error(
+            "这张卡片含图片或可复制文字，请在网页后台的「展示卡片」中编辑。",
+          );
         this.setData({
-          card: cards[mode],
+          sectionsEnabled: !!cards.sections,
+          card:
+            first ?? (cards.sections ? { title: "", body: [] } : cards[mode]),
           version: cards.version,
           logo: cards.aboutLogo,
+          contact: cards.contact ?? this.data.contact,
           schoolLogo: cards.schoolLogoId || "",
         });
       }
@@ -296,6 +308,7 @@ Page({
             names: local.names,
             card: local.card,
             logo: local.logo,
+            contact: local.contact ?? this.data.contact,
             dirty: true,
             conflict,
             hint: "已恢复本机草稿",
@@ -332,6 +345,12 @@ Page({
       });
       for (const photo of this.data.form.photoIds) this.photo(photo);
       this.showLogo();
+      const imageId = this.data.contact.imageId;
+      if (mode === "about" && imageId)
+        void thumbnail(imageId, "contact").then((contactSrc) => {
+          if (this.alive && imageId === this.data.contact.imageId)
+            this.setData({ contactSrc });
+        }, message);
     } catch (e) {
       this.setData({
         error: e instanceof Error ? e.message : "加载失败，请重试",
@@ -370,6 +389,7 @@ Page({
         names,
         card,
         logo,
+        contact: this.data.contact,
         time: Date.now(),
       });
       if (this.alive) this.setData({ hint: "已存本机 · 尚未提交" });
@@ -581,6 +601,30 @@ Page({
     this.change({ logo: { mode: e.currentTarget.dataset.mode, id: null } });
     this.showLogo();
   },
+  removeContact() {
+    this.change({ "contact.imageId": null, contactSrc: "" });
+  },
+  async pickContact() {
+    if (this.data.busy) return;
+    try {
+      const { tempFiles } = await wx.chooseMedia({
+        count: 1,
+        mediaType: ["image"],
+      });
+      this.setData({ busy: true });
+      const contactSrc = tempFiles[0].tempFilePath;
+      const id = await upload(contactSrc, "contact");
+      if (this.alive) {
+        this.setData({ "contact.imageId": id, contactSrc, dirty: true });
+        this.persist();
+      }
+    } catch (e) {
+      if (!String((e as { errMsg?: string }).errMsg).includes("cancel"))
+        message(e);
+    } finally {
+      if (this.alive) this.setData({ busy: false });
+    }
+  },
   async pick() {
     if (this.data.busy) return;
     const logo = this.data.mode === "about";
@@ -637,7 +681,7 @@ Page({
       .select("#body")
       .context((r) => {
         this.rich = r.context as WechatMiniprogram.EditorContext;
-        const ops: Op[] = this.data.card.body.map((run) => ({
+        const ops: Op[] = (this.data.card.body as Run[]).map((run) => ({
           insert: run.text,
           attributes: Object.fromEntries(
             (run.marks ?? []).map((m) => [m, true]),
@@ -699,13 +743,29 @@ Page({
       const { form, mode, logo } = this.data;
       if (card && this.cards) {
         const { notice, about, version } = this.cards;
-        const value = await staff<Cards>("/school-cards", "PUT", {
-          expectedVersion: version,
-          notice,
-          about,
-          [mode]: this.data.card,
-          aboutLogo: logo,
-        });
+        const key = mode === "notice" ? "home" : "about";
+        const sections = this.cards.sections;
+        const value = await staff<Cards>(
+          "/school-cards",
+          "PUT",
+          sections
+            ? {
+                expectedVersion: version,
+                sections: {
+                  ...sections,
+                  [key]: [this.data.card, ...sections[key].slice(1)],
+                },
+                aboutLogo: logo,
+              }
+            : {
+                expectedVersion: version,
+                notice,
+                about,
+                [mode]: this.data.card,
+                aboutLogo: logo,
+                ...(mode === "about" ? { contact: this.data.contact } : {}),
+              },
+        );
         this.cards = value;
         this.setData({ version: value.version });
       } else {

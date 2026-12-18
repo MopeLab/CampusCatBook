@@ -13,7 +13,13 @@ export function logout() {
   session = undefined;
   expires = 0;
   const pages = getCurrentPages();
-  if (pages.some((page) => page.route === "pages/editor/editor"))
+  if (
+    pages.some(
+      (page) =>
+        page.route === "pages/editor/editor" ||
+        page.route === "pages/inbox/inbox",
+    )
+  )
     wx.switchTab({ url: "/pages/index/index" });
   for (const page of pages) {
     if ("editing" in page.data) page.setData({ editing: false });
@@ -62,7 +68,7 @@ function failure(status: number, data: unknown, token?: string) {
   if (status === 401 && token && session?.token === token) logout();
   return Error((data as { title?: string })?.title || "请求失败，请重试");
 }
-function send<T>(
+export function send<T>(
   path: string,
   method: "GET" | "POST" | "PUT",
   data?: object,
@@ -153,7 +159,11 @@ export function thumbnail(id: string, size = "card") {
   return new Promise<string>((resolve, reject) => {
     const token = session?.token;
     wx.downloadFile({
-      url: base + "/admin/media/" + id + "/" + size,
+      url:
+        base +
+        (size === "submission"
+          ? "/admin/submissions/images/" + id
+          : "/admin/media/" + id + "/" + size),
       header: headers(),
       success: (r) =>
         r.statusCode === 200 && session?.token === token

@@ -10,6 +10,12 @@ try {
   const saved = wx.getStorageSync(key);
   if (validConfig(saved?.config) && typeof saved.etag === "string") cache = saved;
 } catch {}
+function validCard(card: components["schemas"]["SchoolCard"]) {
+  return typeof card?.title === "string" && Array.isArray(card.body) &&
+    card.body.every(run => run && typeof run === "object" &&
+      ("imageId" in run ? validId(run.imageId) :
+        typeof run.text === "string" && (!run.marks || Array.isArray(run.marks))));
+}
 function validConfig(config?: Config): config is Config {
   return !!config &&
     typeof config.displayName === "string" &&
@@ -18,15 +24,12 @@ function validConfig(config?: Config): config is Config {
     config.campuses.every(c => typeof c?.id === "string" && typeof c.name === "string") &&
     Array.isArray(config.coatColors) &&
     config.coatColors.every(c => typeof c?.code === "string" && typeof c.label === "string") &&
-    [config.notice, config.about].every(card => !card || (
-      Array.isArray(card.body) && card.body.every(part =>
-        typeof part?.text === "string" && (!part.marks || Array.isArray(part.marks)),
-      )
-    ));
+    (!config.sections || [config.sections.home, config.sections.about].every(cards =>
+      Array.isArray(cards) && cards.every(validCard))) &&
+    [config.notice, config.about].every(card => !card || validCard(card));
 }
 export const school = () => cache?.config;
-export const validId = (id: string) =>
-  /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
+export function validId(id: string) { return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id); }
 export type CatPage = components["schemas"]["CatPage"];
 export type CatCard = CatPage["items"][number];
 export type TodayCat = components["schemas"]["TodayCat"];

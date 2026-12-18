@@ -174,7 +174,7 @@ public static partial class Catalog
     {
         await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead);
         var s = await db.Set<Settings>().SingleAsync();
-        var tag = new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"display-{s.Version}\"");
+        var tag = new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"display-cards-{s.Version}\"");
         ctx.Response.GetTypedHeaders().ETag = tag;
         ctx.Response.Headers.CacheControl = "private, no-cache";
         if (ctx.Request.GetTypedHeaders().IfNoneMatch?.Any(t => t.Tag == "*" || t.Compare(tag, false)) == true)
@@ -182,9 +182,9 @@ public static partial class Catalog
         var campuses = await db.Campuses.Where(c => c.Enabled).OrderBy(c => c.Position).Select(c => new { c.Id, c.Name }).ToArrayAsync();
         var coatColors = await db.Coats.OrderBy(c => c.Position).Select(c => new { c.Code, c.Label, c.Guide }).ToArrayAsync();
         var notice = SchoolCards.Notice(s);
-        return Results.Ok(new { s.Version, s.SchoolName, s.DisplayName, s.LogoId, s.Theme, s.PrimaryColor, s.ImageProvider,
-            campuses, coatColors, notice = notice.Body.Any(run => !string.IsNullOrWhiteSpace(run.Text)) ? notice : null,
-            about = SchoolCards.About(s), aboutLogoId = s.AboutLogoId ?? (s.UseSchoolLogoOnAbout ? s.LogoId : null) });
+        return Results.Ok(new { s.Version, s.SchoolName, s.DisplayName, s.AboutFooter, s.LogoId, s.Theme, s.PrimaryColor, s.ImageProvider,
+            campuses, coatColors, sections = SchoolCards.Read(s), notice = notice.Body.Any(run => !string.IsNullOrWhiteSpace(run.Text)) ? notice : null,
+            contact = SchoolCards.ContactCard(s), about = SchoolCards.About(s), aboutLogoId = s.AboutLogoId ?? (s.UseSchoolLogoOnAbout ? s.LogoId : null) });
     }
 
     static async Task<IResult> Change(Store db, Guid id, long expected, HttpContext ctx, Func<Cat, Task<IResult?>> apply)

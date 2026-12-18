@@ -1,0 +1,4 @@
+@import "../editor/editor.wxss";
+.body { margin-top:22rpx; white-space:pre-wrap; line-height:1.75; }
+.chips { margin-top:20rpx; }
+.box .meta { padding-left:0; }

@@ -32,6 +32,7 @@ public partial class Flow
         phone.DefaultRequestHeaders.Authorization = new("Bearer", token);
         (await phone.PostAsync(Admin + "/cats", null)).EnsureSuccessStatusCode();
         (await phone.GetAsync(Admin + "/school-cards")).EnsureSuccessStatusCode();
+        (await phone.GetAsync(Admin + "/submissions")).EnsureSuccessStatusCode();
         const string path = Admin + "/auth/openids";
         foreach (var restricted in new[] { "/users", "/auth/openids", "/settings" })
             Assert.Equal(HttpStatusCode.Unauthorized, (await phone.GetAsync(Admin + restricted)).StatusCode);
